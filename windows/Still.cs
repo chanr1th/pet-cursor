@@ -45,7 +45,7 @@ static class Still
     /// Just the head, for the taskbar corner icon.
     public static Bitmap Head(Style s, int px)
     {
-        float side = s.animal == Animal.bunny ? 106 : s.Pug ? 93 : 78;
+        float side = s.animal == Animal.bunny ? 106 : s.Pug ? s.accessory == Accessory.birthday ? 101 : 93 : 78;
         if (s.animal == Animal.picture) { var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; Sticker.Use(s, img => g.DrawImage(img, 0, 0, px, px)); } return b; }
         return Image(s, Act.sit, 0, -1.75f, px / side + 0.0001f, new RectangleF(120 - side / 2, s.Pug ? 73 : 92, side, side), 0, false, p => { p.headPitch = 0.3f; p.headRoll = 0.1f; p.eyeOpen = 1; p.earBack = 0; return p; });
     }

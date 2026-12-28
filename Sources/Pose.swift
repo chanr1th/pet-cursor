@@ -43,6 +43,7 @@ struct Pose {
     var chestR: Float = 13.5, eyeOpen: Float = 1, mouth: Float = 0, tuck: Float = 0
     var squash: Float = 0, tailWave: Float = 0.1      // squash > 0 is tall and thin, < 0 is short and wide
     var air: Float = 0, pant: Float = 0, drool: Float = 0, slurp: Float = 0      // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = almost on the ground), and the mouth pulling it back in
+    var shades: Float = 0, ribbon: Float = 0, lid: Float = 0, gaze: Float = 0      // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), and eyes looking to the left (1) or right (-1)
 
     /// How fast each joint follows its target, and how much it swings past (1 = not at all). Loose parts swing most.
     static let speed: Pose = {
@@ -50,7 +51,7 @@ struct Pose {
         p.hip = one; p.chest = one; p.head = one * 0.82; p.fl = feet; p.fr = feet; p.hl = feet; p.hr = feet; p.tailBase = one
         p.headYaw = 0.8; p.headPitch = 0.8; p.headRoll = 0.7; p.earBack = 0.95; p.tailUp = 0.55; p.tailCurl = 0.42; p.tailSide = 0.5; p.tailSideCurl = 0.4
         p.rollX = 0.8; p.rollY = 0.8; p.lift = 1; p.hipR = 1; p.chestR = 1; p.eyeOpen = 2; p.mouth = 1.4; p.tuck = 1.2; p.squash = 0.9; p.tailWave = 0.6
-        p.air = 1; p.pant = 1.4; p.drool = 1.5; p.slurp = 1.8
+        p.air = 1; p.pant = 1.4; p.drool = 1.5; p.slurp = 1.8; p.shades = 1; p.ribbon = 0.8; p.lid = 0.8; p.gaze = 0.6
         return p
     }()
     static let calm: Pose = {
@@ -58,7 +59,7 @@ struct Pose {
         p.hip = body; p.chest = body; p.head = V3(repeating: 0.55); p.fl = feet; p.fr = feet; p.hl = feet; p.hr = feet; p.tailBase = V3(repeating: 1)
         p.headYaw = 0.6; p.headPitch = 0.5; p.headRoll = 0.5; p.earBack = 0.35; p.tailUp = 0.75; p.tailCurl = 0.7; p.tailSide = 0.5; p.tailSideCurl = 0.55
         p.rollX = 0.8; p.rollY = 1; p.lift = 0.8; p.hipR = 0.6; p.chestR = 0.6; p.eyeOpen = 1; p.mouth = 0.7; p.tuck = 1; p.squash = 0.34; p.tailWave = 1
-        p.air = 1; p.pant = 0.8; p.drool = 0.5; p.slurp = 0.8
+        p.air = 1; p.pant = 0.8; p.drool = 0.5; p.slurp = 0.8; p.shades = 1; p.ribbon = 0.5; p.lid = 1; p.gaze = 1
         return p
     }()
 
@@ -150,7 +151,7 @@ final class Animator {
         let keepRoll = act == .roll
         Pose.spring(&pose, &motion, goal, rate, min(dt, 0.05))
         if keepRoll { pose.rollY = goal.rollY; motion.rollY = 0 }
-        pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool)
+        pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon)
         pose.earBack = max(-0.15, min(1, pose.earBack))
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
     }
@@ -259,6 +260,7 @@ final class Animator {
         switch act {
         case .sit, .loading, .sleep: p.headYaw = max(-0.5, min(0.5, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         case .idle: p.headYaw = max(-0.25, min(0.25, look))
+        case .play where toy == .juice || toy == .bored: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         default: break
         }
         if act == .idle || act == .walk || act == .run {

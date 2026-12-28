@@ -20,13 +20,13 @@ struct Uniforms
     public V4 p2;       // mouth, spinner (-1 = none), nose, eye size
     public V4 p3;       // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool }
+enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon }
 
 sealed class RigFrame
 {
     public List<Prim> prims = new List<Prim>(80);
     public Uniforms u;
-    public V2 head, earTop, paw;
+    public V2 head, earTop, paw, nose, mouth;
     public List<V2[]> bones = new List<V2[]>();
 }
 
@@ -60,10 +60,11 @@ sealed class Rig
     V2 Flat(V3 p) { var q = Proj(World(p)); return new V2(q.x, q.y); }
     V3 H(float f, float l, float u) => pose.head + (F * f + L * l + U * u) * hs;
 
-    void Add(V3 a, float ra, V3 b, float rb, Part part, float k, V3? up = null, float t0 = 0, float t1 = 1, float side = 0)
+    void Add(V3 a, float ra, V3 b, float rb, Part part, float k, V3? up = null, float t0 = 0, float t1 = 1, float side = 0, float near = 0)
     {
         V3 wa = World(a), wb = World(b); V2 ga = Ground(wa), gb = Ground(wb);
-        o.prims.Add(new Prim { a = new V4(Proj(wa), ra), b = new V4(Proj(wb), rb), sh = new V4(ga.x, ga.y, gb.x, gb.y), up = new V4(ViewDir(up ?? new V3(0, 0, 1)), k), info = new V4((float)part, t0, t1, drawn ? layer : side) });
+        V3 pa = Proj(wa), pb = Proj(wb); pa.z += near; pb.z += near;        // `near` wins from what is just in front of it
+        o.prims.Add(new Prim { a = new V4(pa, ra), b = new V4(pb, rb), sh = new V4(ga.x, ga.y, gb.x, gb.y), up = new V4(ViewDir(up ?? new V3(0, 0, 1)), k), info = new V4((float)part, t0, t1, drawn ? layer : side) });
     }
     void Leg(V3 root, V3 paw, bool front)
     {
@@ -78,7 +79,7 @@ sealed class Rig
 
     RigFrame Run(Style s, EyeMode eyes, float spinner, float time, float shadow)
     {
-        bool pug = s.Pug; if (pug) Breathe(eyes, time);
+        bool pug = s.Pug, dark = pose.shades > 0.5f || s.accessory == Accessory.sunglasses, tied = pose.ribbon > 0.3f; if (pug) Breathe(eyes, time);
 
         // Torso and head frame
         var axis = (pose.chest - pose.hip).Unit;
@@ -90,9 +91,12 @@ sealed class Rig
         var neckEnd = V3.Mix(pose.chest, pose.head, 0.6f);
         float R = 19 * hs; var tail = new List<V2> { Flat(pose.hip) };
         if (pug) LevelHead();
-        if (pug) Pug(s, eyes, time, dorsal, tail); else Bones(s, time, dorsal, hr, cr, neckEnd, tail);
+        if (pug) Pug(s, eyes, time, dorsal, tail, dark); else Bones(s, time, dorsal, hr, cr, neckEnd, tail);
 
-        // Accessories
+        // Accessories. Some games come with sunglasses or a big bow, which take the place of what is there.
+        if (tied) Ribbon(time, pose.ribbon);
+        bool own = !dark || s.accessory == Accessory.sunglasses;
+        if (dark || s.accessory == Accessory.glasses) Glasses(s, dark, own ? Part.acc : Part.line, own ? 1 : min(1.1f, pose.shades));
         if (s.accessory == Accessory.collar || s.accessory == Accessory.bow)
         {
             V3 n = V3.Mix(pose.chest, pose.head, pug ? 0 : 0.42f), f = (pose.head - pose.chest).Unit, fw = (new V3(f.z, 0, -f.x) + new V3(0.001f, 0, 0)).Unit;
@@ -106,7 +110,8 @@ sealed class Rig
                 Over(c, n, 7.3f); Add(c + fw * 2, 2.6f, c + fw * 2, 2.5f, Part.white, 0);
             }
         }
-        else if (s.accessory == Accessory.santa)
+        else if (s.accessory == Accessory.birthday && !tied) PartyHat(time);
+        else if (s.accessory == Accessory.santa && !tied)
         {
             float tilt = sin(time * 2) * 2, brim = pug ? 17.5f : 14.5f; var prev = H(1, 12.5f, brim); layer = 23;
             for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 + 10 * -sin(a), 12.5f * cos(a), brim); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
@@ -119,7 +124,7 @@ sealed class Rig
         var hc = Proj(World(H(1.2f, 0, 0))); var fur = Style.Vec(s.fur); float lum = fur.x * 0.3f + fur.y * 0.59f + fur.z * 0.11f;
         float Line(float x) => lum < 0.25f ? x + (1 - x) * 0.26f : x * 0.72f;
         o.u.headC = new V4(hc, R); o.u.headF = new V4(ViewDir(F), 0); o.u.headL = new V4(ViewDir(L), 0); o.u.headU = new V4(ViewDir(U), 0);
-        o.u.fur = fur; o.u.fur2 = Style.Vec(s.fur2); o.u.eye = Style.Vec(s.eye); o.u.pupil = Style.Vec(s.pupil);
+        o.u.fur = fur; o.u.fur2 = Style.Vec(s.fur2); o.u.eye = Style.Vec(s.eye); o.u.pupil = Style.Vec(s.pupil); o.u.eye.w = pose.lid; o.u.pupil.w = pose.gaze; o.u.headU.w = dark ? 1 : 0;
         o.u.outline = Style.Vec(s.outline); o.u.inner = Style.Vec(s.inner); o.u.acc = Style.Vec(s.accessoryColor);
         o.u.line = new V4(Line(fur.x), Line(fur.y), Line(fur.z), 1);
         o.u.p1 = new V4((int)s.pattern, 3.4f * s.outlineWidth, (int)eyes, pose.eyeOpen);
@@ -127,11 +132,13 @@ sealed class Rig
         o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, pug ? 2 : 0);
         if (pug)
         {
-            var snout = Proj(World(H(12.5f, 0, -7.5f))); o.u.headF.w = snout.x - hc.x; o.u.headL.w = snout.y - hc.y;
+            var flat = Proj(World(H(12.5f, 0, -7.5f))); o.u.headF.w = flat.x - hc.x; o.u.headL.w = flat.y - hc.y;
             o.prims = o.prims.OrderBy(x => x.info.w).ToList();
         }
         o.u.view.z = o.prims.Count; o.u.view.w = time;
         o.head = new V2(hc.x, hc.y); o.earTop = new V2(hc.x, max(Flat(H(-4, 13, 38)).y, Flat(H(-4, -13, 38)).y));
+        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : H(20, 0, -3)); o.mouth = Flat(pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : H(18.4f, 0, -8));
+        if (s.animal == Animal.picture) { float ahead = ch > 0 ? 1 : -1; o.nose = new V2(120 + 2 * ahead, 100); o.mouth = new V2(120 + 12 * ahead, 80); }       // where an emoji has them
         o.paw = Flat(V3.Mix(pose.fl, pose.fr, clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5f)) + new V3(5, 0, -4));
         o.bones.Add(tail.ToArray());
         o.bones.Add(new[] { Flat(pose.hip), Flat(V3.Mix(pose.hip, pose.chest, 0.5f)), Flat(pose.chest), Flat(neckEnd), Flat(pose.head) });
@@ -203,6 +210,53 @@ sealed class Rig
         }
     }
 
+    // ---- Things to wear on the head
+
+    /// Glasses: a lens in front of each eye, a bar between them, and arms to the ears. Dark ones are cut off straight at the top.
+    void Glasses(Style s, bool dark, Part frame, float k)
+    {
+        V3 f = ViewDir(F), l = ViewDir(L), u = ViewDir(U); float head = Depth(pose.head) > Depth(pose.chest) ? 10 : -10, bar = dark ? 0.52f : 0.42f;
+        float r = (drawn ? min(10.2f, 2.6f + 6.5f * s.eyeSize) : min(7.7f, (dark ? 2.6f : 2.4f) + 4.9f * s.eyeSize)) * k, wide = drawn ? 12.4f : 8.2f;
+        foreach (float y in new[] { 1f, -1f })
+        {
+            V3 at = drawn ? H(11.5f, y * wide, 1) : H(19.6f, y * wide, 0.6f), right = l * 0.9f - f * (0.43f * y), up = u; float size = r * hs, seen = f.z * 0.92f + l.z * y * 0.39f;
+            if (drawn) { size *= smooth((seen + 0.04f) * 8); float n = (float)Math.Sqrt(u.x * u.x + u.y * u.y + 1e-6f); right = new V3(u.y / n, -u.x / n, 0); up = new V3(u.x / n, u.y / n, 0); }      // round from every side, like a pug's eyes
+            layer = head + (f.z < 0 ? 0.75f : 4.25f) + y * 0.1f;
+            if (size > 0.5f && (drawn || seen > -0.1f))
+            {
+                Add(at, 1.15f * hs, at, 1.15f * hs, Part.glass, 0, null, frame == Part.line ? 1 : 0, dark ? 1 : 0, 0, 11);
+                var q = o.prims[o.prims.Count - 1]; q.b.x += right.x * size; q.b.y += right.y * size; q.b.z += right.z * size; q.up = new V4(up * size, 0); o.prims[o.prims.Count - 1] = q;
+            }
+            layer = head + (l.z * y + f.z * 0.3f > 0 ? 0.3f : -0.3f);
+            if (drawn) Add(H(9, y * (wide + r * 0.8f), 2 + r * 0.25f), hs, H(-4, y * 24, 6), hs, frame, 0);
+            else if (l.z * y + f.z * 0.3f > 0) Add(H(17.5f - r * 0.4f, y * (wide + r * 0.9f), 0.6f + r * 0.3f), 1.1f, H(1, y * 19.4f, 3), 1.1f, frame, 0);
+        }
+        layer = head + (f.z > -0.2f ? 3.8f : -3.8f); float inner = wide - r * (dark ? 0.75f : 0.9f); V3 c = H(drawn ? 13 : 21, 0, (drawn ? 1 : 0.6f) + r * bar - 1.15f), side = L * (inner * hs);
+        Add(c + side, 1.2f * hs, c - side, 1.2f * hs, frame, 0, near: 11);
+    }
+
+    /// A paper cone with a pompom, a little to one side.
+    void PartyHat(float time)
+    {
+        V3 brim = drawn ? H(1, 1, 19.5f) : H(4, 0, 16), tip = H(drawn ? -2 : 2, 4.5f + sin(time * 2) * 0.7f, drawn ? 41 : 44);
+        layer = 22; Add(brim, (drawn ? 10.5f : 10) * hs, tip, 1.1f * hs, Part.hat, 0);
+        layer = 24; foreach (float y in new[] { 1f, -1f }) Add(tip + (L * (y * 2.3f) + U * 0.8f) * hs, 2.3f * hs, tip + U * (2.8f * hs), 2.3f * hs, Part.trim, 0.8f);
+    }
+
+    /// A big bow with dots, for somebody who is bored in style.
+    void Ribbon(float time, float k)
+    {
+        V3 knot = H(4, 0, 22); float r = hs * k, near = 12 * clamp01(ViewDir(F).z * 2);        // in front of the ears
+        foreach (float y in new[] { 1f, -1f })
+        {
+            V3 At(float f, float l, float u) => knot + (F * f + L * (l * y) + U * u) * r;
+            float flap = sin(time * 2.4f + y) * 0.5f; V3 a = At(0, 2, 0.3f), top = At(-2, 15, 9.5f + flap), low = At(-1, 14, 0.5f - flap);
+            layer = 22 + y * 0.1f; Add(a, 2.2f * r, top, 5.2f * r, Part.ribbon, 2, near: near); Add(a, 2.2f * r, low, 4.8f * r, Part.ribbon, 2, near: near); Add(top, 5.2f * r, low, 4.8f * r, Part.ribbon, 2, near: near);
+            layer = 22.5f; if (drawn) Stroke(At(1, 4, 1.8f), At(1, 8, 3.2f), 0.5f);
+        }
+        layer = 23; Add(knot + (F * 2 + L) * r, 3.7f * r, knot + (F * 2 - L) * r, 3.7f * r, Part.ribbon, 1, near: near);
+    }
+
     // ---- The pug. A few round shapes, painted one over the other from back to front, each with a line of ink around it.
 
     bool drawn; float layer;        // bones with the same layer are one shape, and higher layers are painted later
@@ -232,7 +286,7 @@ sealed class Rig
         f = F; F = F * cos(glance) + L * sin(glance); L = L * cos(glance) - f * sin(glance);
     }
 
-    void Pug(Style s, EyeMode eyes, float time, V3 dorsal, List<V2> tail)
+    void Pug(Style s, EyeMode eyes, float time, V3 dorsal, List<V2> tail, bool dark)
     {
         drawn = true;
         float front = ViewDir(new V3(1, 0, 0)).z, left = ViewDir(new V3(0, 1, 0)).z, high = ViewDir(new V3(0, 0, 1)).z;     // the sides the viewer sees
@@ -292,11 +346,11 @@ sealed class Rig
         }
 
         // Face: eyes like marbles, and a flat snout between them
-        foreach (float y in new[] { 1f, -1f })
+        if (!dark) foreach (float y in new[] { 1f, -1f })      // dark glasses hide them
         {
             V3 n = F * 0.92f + L * (y * 0.39f), at = H(10, y * 12.4f, 1); float seen = ViewDir(n).z;
             layer = head + (face < 0 ? 0.5f : Depth(at) > Depth(H(14, 0, -4)) + 3 ? 4 : 2) + y * 0.1f;      // from behind, the ears are in front of them
-            float r = 4.8f * s.eyeSize * hs * smooth((seen + 0.04f) * 8); if (r > 0.5f) Add(at, r, at, r, Part.eye, 0, n);
+            float r = 4.8f * s.eyeSize * (s.accessory == Accessory.glasses ? 1.12f : 1) * hs * smooth((seen + 0.04f) * 8); if (r > 0.5f) Add(at, r, at, r, Part.eye, 0, n);
         }
         bool there = face > -0.2f;
         layer = head + (there ? 3 : -3);

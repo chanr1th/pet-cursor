@@ -24,7 +24,7 @@ enum Still {
     /// Just the head, for icons.
     static func head(_ s: Style, px: CGFloat) -> CGImage? {
         if s.animal == .picture { return Sticker.image(s) }
-        let tall: CGFloat = s.animal == .bunny ? 106 : s.isPug ? 93 : 78, side = tall, y: CGFloat = s.isPug ? 73 : 58 + 34
+        let pugs: CGFloat = s.accessory == .birthday ? 101 : 93, side: CGFloat = s.animal == .bunny ? 106 : s.isPug ? pugs : 78, y: CGFloat = s.isPug ? 73 : 58 + 34
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
     }
 
@@ -85,7 +85,7 @@ enum Still {
         guard let c = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
         c.setFillColor(NSColor(hex: "F4F4F2").cgColor); c.fill(CGRect(x: 0, y: 0, width: W, height: H))
         for (n, toy) in Plaything.real.enumerated() { for side in 0..<2 {
-            let a = Animator(), s = Style.builtins[[1, 0, 8, 4][(n + side) % 4]]; a.heading = side == 0 ? -2.35 : -0.8; a.toys = toy; a.play(.sit); a.snap(); a.play(.play)
+            let a = Animator(), s = Style.builtins[[1, 0, 8, 4, 9, 6, 10, 10][(n + side) % 8]]; a.heading = side == 0 ? -2.35 : -0.8; a.toys = toy; a.play(.sit); a.snap(); a.play(.play)
             for k in 0..<cols {
                 for _ in 0..<21 { a.step(1 / 60) }
                 let f = buildRig(a.pose, style: s, heading: a.heading, eyes: a.eyes, spinner: -1, time: a.time), row = (n * 2 + side) * 2 + k / 9

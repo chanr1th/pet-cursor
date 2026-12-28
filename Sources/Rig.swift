@@ -22,12 +22,12 @@ struct Uniforms {
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
     var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool }
+enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon }
 
 struct RigFrame {
     var prims: [Prim] = []
     var u = Uniforms()
-    var head = V2(), earTop = V2(), paw = V2()
+    var head = V2(), earTop = V2(), paw = V2(), nose = V2(), mouth = V2()
     var bones: [[V2]] = []
 }
 
@@ -49,6 +49,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     let pug = s.isPug
     var pose = pose                 // a pug breathes, so it changes a copy of its own
     let tongue: Float = pug ? breathe(&pose, eyes, time) : 0
+    let dark = pose.shades > 0.5 || s.accessory == .sunglasses, tied = pose.ribbon > 0.3
     let ch = cos(heading), sh = sin(heading)
     let cx = cos(pose.rollX), sx = sin(pose.rollX), cy = cos(pose.rollY), sy = sin(pose.rollY)
     let pivot: Float = 23
@@ -73,8 +74,9 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     func ground(_ w: V3) -> V2 { V2(w.x + w.z * 0.24 + originU.x, (w.y - w.z * 0.02) * camS + originU.y - 1) }
     func flat(_ p: V3) -> V2 { let q = proj(world(p)); return V2(q.x, q.y) }
 
-    func add(_ a: V3, _ ra: Float, _ b: V3, _ rb: Float, _ part: Part, k: Float, up: V3 = V3(0, 0, 1), t0: Float = 0, t1: Float = 1, side: Float = 0) {
-        let wa = world(a), wb = world(b), pa = proj(wa), pb = proj(wb), ga = ground(wa), gb = ground(wb), u = viewDir(up)
+    func add(_ a: V3, _ ra: Float, _ b: V3, _ rb: Float, _ part: Part, k: Float, up: V3 = V3(0, 0, 1), t0: Float = 0, t1: Float = 1, side: Float = 0, near: Float = 0) {
+        let wa = world(a), wb = world(b), nearer = V3(0, 0, near), pa = proj(wa) + nearer, pb = proj(wb) + nearer        // `near` wins from what is just in front of it
+        let ga = ground(wa), gb = ground(wb), u = viewDir(up)
         out.prims.append(Prim(a: SIMD4(pa, ra), b: SIMD4(pb, rb), sh: SIMD4(ga.x, ga.y, gb.x, gb.y), up: SIMD4(u, k), info: SIMD4(part.rawValue, t0, t1, pug ? layer : side)))
     }
 
@@ -248,12 +250,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         }
 
         // Face: eyes like marbles, and a flat snout between them
-        for y in [Float(1), -1] {
+        for y in [Float(1), -1] where !dark {                                                                 // dark glasses hide them
             let n: V3 = F * 0.92 + L * (y * 0.39), at = H(10, y * 12.4, 1), seen = viewDir(n).z
             var above: Float = depth(at) > depth(H(14, 0, -4)) + 3 ? 4 : 2
             if face < 0 { above = 0.5 }                                                                       // from behind, the ears are in front of them
             layer = head + above + y * 0.1
-            let r: Float = 4.8 * s.eyeSize * hs * smooth((seen + 0.04) * 8)
+            let wide: Float = s.accessory == .glasses ? 1.12 : 1, r: Float = 4.8 * s.eyeSize * wide * hs * smooth((seen + 0.04) * 8)
             if r > 0.5 { add(at, r, at, r, .eye, k: 0, up: n) }
         }
         let there: Float = face > -0.2 ? 1 : -1, lips: Float = -10.8 - 4 * pose.mouth
@@ -295,11 +297,86 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             }
         }
     }
+
+    // ---- Things to wear on the head
+
+    /// Glasses: a lens in front of each eye, a bar between them, and arms to the ears. Dark ones are cut off straight at the top.
+    func glasses(_ dark: Bool, _ frame: Part, _ k: Float) {
+        let f = viewDir(F), l = viewDir(L), u = viewDir(U), head: Float = depth(pose.head) > depth(pose.chest) ? 10 : -10
+        let small: Float = (dark ? 2.6 : 2.4) + 4.9 * s.eyeSize, large: Float = 2.6 + 6.5 * s.eyeSize
+        let r: Float = (pug ? min(10.2, large) : min(7.7, small)) * k, wide: Float = pug ? 12.4 : 8.2
+        for y in [Float(1), -1] {
+            let at = pug ? H(11.5, y * wide, 1) : H(19.6, y * wide, 0.6), seen: Float = f.z * 0.92 + l.z * y * 0.39
+            var right: V3 = l * 0.9 - f * (0.43 * y), top: V3 = u, size: Float = r * hs
+            if pug {                                                                                          // round from every side, like a pug's eyes
+                let n: Float = sqrt(u.x * u.x + u.y * u.y + 1e-6)
+                size *= smooth((seen + 0.04) * 8); right = V3(u.y / n, -u.x / n, 0); top = V3(u.x / n, u.y / n, 0)
+            }
+            layer = head + (f.z < 0 ? 0.75 : 4.25) + y * 0.1
+            if size > 0.5 && (pug || seen > -0.1) {
+                add(at, 1.15 * hs, at, 1.15 * hs, .glass, k: 0, t0: frame == .line ? 1 : 0, t1: dark ? 1 : 0, near: 11)
+                let last = out.prims.count - 1
+                right *= size; top *= size
+                out.prims[last].b += SIMD4<Float>(right, 0); out.prims[last].up = SIMD4<Float>(top, 0)
+            }
+            let shown: Float = l.z * y + f.z * 0.3
+            layer = head + (shown > 0 ? 0.3 : -0.3)
+            if pug {
+                add(H(9, y * (wide + r * 0.8), 2 + r * 0.25), hs, H(-4, y * 24, 6), hs, frame, k: 0)
+            } else if shown > 0 {
+                add(H(17.5 - r * 0.4, y * (wide + r * 0.9), 0.6 + r * 0.3), 1.1, H(1, y * 19.4, 3), 1.1, frame, k: 0)
+            }
+        }
+        layer = head + (f.z > -0.2 ? 3.8 : -3.8)
+        let inner: Float = wide - r * (dark ? 0.75 : 0.9), bar: Float = r * (dark ? 0.52 : 0.42) - 1.15
+        let c = H(pug ? 13 : 21, 0, (pug ? 1 : 0.6) + bar), side = L * (inner * hs)
+        add(c + side, 1.2 * hs, c - side, 1.2 * hs, frame, k: 0, near: 11)
+    }
+
+    /// A paper cone with a pompom, a little to one side.
+    func partyHat() {
+        let sway: Float = 4.5 + sin(time * 2) * 0.7, wide: Float = pug ? 10.5 : 10
+        let brim = pug ? H(1, 1, 19.5) : H(4, 0, 16), tip = pug ? H(-2, sway, 41) : H(2, sway, 44)
+        layer = 22; add(brim, wide * hs, tip, 1.1 * hs, .hat, k: 0)
+        layer = 24
+        for y in [Float(1), -1] {
+            let side: V3 = L * (y * 2.3) + U * 0.8
+            add(tip + side * hs, 2.3 * hs, tip + U * (2.8 * hs), 2.3 * hs, .trim, k: 0.8)
+        }
+    }
+
+    /// A big bow with dots, for somebody who is bored in style.
+    func bigBow(_ k: Float) {
+        let knot = H(4, 0, 22), r: Float = hs * k, near: Float = 12 * clamp01(viewDir(F).z * 2)               // in front of the ears
+        for y in [Float(1), -1] {
+            func at(_ f: Float, _ l: Float, _ u: Float) -> V3 {
+                let way: V3 = F * f + L * (l * y) + U * u
+                return knot + way * r
+            }
+            let flap: Float = sin(time * 2.4 + y) * 0.5
+            let a = at(0, 2, 0.3), top = at(-2, 15, 9.5 + flap), low = at(-1, 14, 0.5 - flap)
+            layer = 22 + y * 0.1
+            add(a, 2.2 * r, top, 5.2 * r, .ribbon, k: 2, near: near); add(a, 2.2 * r, low, 4.8 * r, .ribbon, k: 2, near: near)
+            add(top, 5.2 * r, low, 4.8 * r, .ribbon, k: 2, near: near)
+            layer = 22.5
+            if pug { stroke(at(1, 4, 1.8), at(1, 8, 3.2), 0.5) }
+        }
+        let front: V3 = knot + F * (2 * r), side: V3 = L * r
+        layer = 23; add(front + side, 3.7 * r, front - side, 3.7 * r, .ribbon, k: 1, near: near)
+    }
+
     if pug { drawPug() } else { bones() }
 
-    // Accessories
+    // Accessories. Some games come with sunglasses or a big bow, which take the place of what is there.
+    if tied { bigBow(pose.ribbon) }
+    if dark || s.accessory == .glasses {
+        let own = !dark || s.accessory == .sunglasses
+        glasses(dark, own ? .acc : .line, own ? 1 : min(1.1, pose.shades))
+    }
     switch s.accessory {
-    case .none: break
+    case .none, .glasses, .sunglasses: break
+    case .birthday: if !tied { partyHat() }
+    case .santa where tied: break
     case .collar, .bow:
         let n = simd_mix(pose.chest, pose.head, V3(repeating: pug ? 0 : 0.42)), f = simd_normalize(pose.head - pose.chest)      // a pug has no neck to speak of
         let fw = simd_normalize(V3(f.z, 0, -f.x) + V3(0.001, 0, 0)), r: Float = pug ? cr * 1.02 : 12.6 * max(s.chub, hs), deep: Float = pug ? 1 : 0.9
@@ -344,6 +421,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.u.headC = SIMD4(hc, R)
     out.u.headF = SIMD4(viewDir(F), 0); out.u.headL = SIMD4(viewDir(L), 0); out.u.headU = SIMD4(viewDir(U), 0)
     out.u.fur = furC; out.u.fur2 = NSColorCache.rgba(s.fur2); out.u.eye = NSColorCache.rgba(s.eye); out.u.pupil = NSColorCache.rgba(s.pupil)
+    out.u.eye.w = pose.lid; out.u.pupil.w = pose.gaze; out.u.headU.w = dark ? 1 : 0
     out.u.outline = NSColorCache.rgba(s.outline); out.u.inner = NSColorCache.rgba(s.inner); out.u.acc = NSColorCache.rgba(s.accessoryColor)
     let l3 = V3(furC.x, furC.y, furC.z)
     out.u.line = SIMD4(lum < 0.25 ? l3 + (V3(repeating: 1) - l3) * 0.26 : l3 * 0.72, 1)
@@ -359,6 +437,10 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.head = V2(hc.x, hc.y)
     let e1 = flat(H(-4, 13, 38)), e2 = flat(H(-4, -13, 38))
     out.earTop = V2(hc.x, max(e1.y, e2.y))
+    let snouty = s.animal == .fox || s.animal == .dog
+    out.nose = flat(pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : H(20, 0, -3))
+    out.mouth = flat(pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : H(18.4, 0, -8))
+    if s.animal == .picture { let ahead: Float = ch > 0 ? 1 : -1; out.nose = V2(120 + 2 * ahead, 100); out.mouth = V2(120 + 12 * ahead, 80) }      // where an emoji has them
     let lead = clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5)
     out.paw = flat(simd_mix(pose.fl, pose.fr, V3(repeating: lead)) + V3(5, 0, -4))
     out.bones.append(tailBones)

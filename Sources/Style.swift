@@ -24,7 +24,7 @@ enum Pattern: Int, Codable, CaseIterable, Identifiable {
 }
 
 enum Accessory: String, Codable, CaseIterable, Identifiable {
-    case none, collar, bow, santa, cape
+    case none, collar, bow, santa, cape, glasses, sunglasses, birthday
     var id: String { rawValue }
     var label: String { L("wear.\(rawValue)") }
 }

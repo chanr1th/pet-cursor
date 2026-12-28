@@ -7,18 +7,27 @@ using System.Linq;
 using static M;
 
 /// What the character plays with when it is left alone. The same as Toys.swift on the Mac.
-enum Plaything { none, any, yarn, mouse, feather, fish }
+enum Plaything { none, any, yarn, mouse, feather, fish, bone, ball, juice, bored }
 
-struct Spot { public V3 p; public float turn; public bool back; }
+struct Spot { public V3 p; public float turn; public bool back; public float hold; public V3 face; }      // hold: how much it sticks to the nose or the mouth, which this pose has at `face`
 
 static class Toys
 {
-    public static readonly Plaything[] Real = { Plaything.yarn, Plaything.mouse, Plaything.feather, Plaything.fish };
+    public static readonly Plaything[] Real = { Plaything.yarn, Plaything.mouse, Plaything.feather, Plaything.fish, Plaything.bone, Plaything.ball, Plaything.juice, Plaything.bored };
     public static Plaything Read(string s) => Enum.TryParse(s, out Plaything p) && Enum.IsDefined(typeof(Plaything), p) ? p : Plaything.yarn;
-    public static Plaything Pick(this Plaything p) => p == Plaything.any ? Real[Math.Min(3, (int)random(0, 4))] : p == Plaything.none ? Plaything.yarn : p;
+    public static Plaything Pick(this Plaything p) => p == Plaything.any ? Real[Math.Min(Real.Length - 1, (int)random(0, Real.Length))] : p == Plaything.none ? Plaything.yarn : p;
 
     /// One tap of the ball: from which side, how far along, and whether it flies up this time.
     static void Bat(float t, out float side, out float q, out bool high) { float c = t / 0.75f; int n = (int)c; side = n % 2 == 0 ? 1 : -1; q = frac(c); high = n % 5 == 4; }
+
+    /// Three sips through the straw, a sigh of delight, and the glass is full again. `down`: the glass is lowered, and the straw out of the mouth.
+    public static void Drink(float t, out float sip, out float level, out float down)
+    {
+        float u = t % 8; sip = 0; level = 1; for (int n = 0; n < 3; n++) { float q = clamp01((u - 0.5f - 1.3f * n) / 1.05f); sip += sin(q * PI); level -= 0.29f * smooth(q); }
+        level += 0.87f * smooth((u - 5.9f) / 1.1f); down = smooth((u - 4.5f) / 0.5f) * (1 - smooth((u - 7.2f) / 0.6f));
+    }
+    /// How far the sigh of a bored one has come, 0 to 1.
+    static float Sigh(float t) => clamp01((t % 9 - 5.6f) / 2.2f);
 
     /// Where the toy is after `t` seconds of play, in cat space. The cat's pose follows the same clock.
     public static Spot At(this Plaything toy, float t)
@@ -43,6 +52,29 @@ static class Toys
                 else { float k = smooth((u - 5.4f) / 0.5f); s.p = V3.Mix(held, floor, k) + new V3(0, 0, 10 * sin(k * PI)); s.turn = (1 - k) * 0.25f; }
                 break;
             }
+            case Plaything.bone:            // gnawed between the paws, shaken, tossed up and caught again
+            {
+                float u = t % 6.6f; V3 low = new V3(37, 0, 15), held = new V3(39, 0, 41), floor = new V3(40, 0, 8);
+                if (u < 3.4f) { s.p = low + new V3(0, sin(t * 9) * 0.6f, sin(t * 18) * 0.5f); s.turn = 1.05f + sin(t * 9) * 0.07f; }
+                else if (u < 5) { float k = s.hold = smooth((u - 3.4f) / 0.4f), wild = Between(u, 3.8f, 4.8f); s.p = V3.Mix(low, held, k) + new V3(0, sin(t * 25) * 5.5f * wild, 0); s.turn = 1.05f * (1 - k) + sin(t * 25 + 0.6f) * 0.24f * wild; }
+                else if (u < 6) { float q = u - 5; s.hold = 1 - q; s.p = V3.Mix(held, floor, q) + new V3(0, 0, 230 * q * (1 - q)); s.turn = 2 * PI * q; }
+                else { float k = smooth((u - 6) / 0.5f); s.p = V3.Mix(floor, low, k); s.turn = 1.05f * k; }
+                s.face = held; break;
+            }
+            case Plaything.ball:            // four times up from the nose, down to the floor, and back up with a paw
+            {
+                float u = t % 6.6f; V3 nose = new V3(30, 0, 80), floor = new V3(44, 0, 10); s.face = nose; s.turn = t * 2.2f; s.hold = u < 3.2f ? 1 : u < 5.7f ? 1 - clamp01((u - 3.2f) / 0.7f) : clamp01((u - 5.7f) / 0.9f);
+                if (u < 3.2f) { float q = frac(u / 0.8f); s.p = nose + new V3(0, sin(u * PI / 1.6f) * 2.5f, 144 * q * (1 - q)); }
+                else if (u < 5.7f)
+                {
+                    float v = u - 3.2f, z = v < 0.7f ? 70 + 57.5f * v - 225 * v * v : v < 1.38f ? 225 * (v - 0.7f) * (1.38f - v) : v < 1.78f ? 225 * (v - 1.38f) * (1.78f - v) : 0;
+                    s.p = V3.Mix(nose, floor, min(1, v / 1.78f)); s.p.z = 10 + max(0, z);
+                }
+                else { float v = u - 5.7f; s.p = V3.Mix(floor, nose, v / 0.9f); s.p.z = 10 + 280.3f * v - 225 * v * v; }
+                break;
+            }
+            case Plaything.juice: { Drink(t, out _, out _, out float down); s.p = new V3(25, 0, 26 - 5 * down); s.turn = sin(t * 2.2f) * 0.05f; break; }
+            case Plaything.bored: s.p = new V3(38, 0, 44); break;       // there is nothing here but a sigh
             default:
             {
                 Bat(t, out float a, out float q, out bool high); float e = 1 - (1 - q) * (1 - q);
@@ -109,6 +141,54 @@ static class Toys
                 else Crouch(ref p);
                 break;
             }
+            case Plaything.bone:
+            {
+                float u = t % 6.6f, wild = Between(u, 3.8f, 4.8f);
+                if (u < 3.4f || u > 6.1f)       // lying down with it
+                {
+                    p.hip = new V3(-12, 0, 17); p.chest = new V3(6, 0, 20); p.head = new V3(19, sin(t * 1.9f) * 1.5f, 38 + sin(t * 18) * 0.9f); p.hipR = 17; p.chestR = 14; p.headPitch = -0.16f + sin(t * 9) * 0.05f; p.headRoll = sin(t * 1.9f) * 0.22f;
+                    p.fl = new V3(33, 7, 8); p.fr = new V3(33, -7, 8); p.hl = new V3(-4, 12, 5); p.hr = new V3(-4, -12, 5); p.mouth = u < 3.4f ? 0.22f + 0.2f * sin(t * 18) : 0; p.tailSide = sin(t * 7) * 0.6f;
+                }
+                else
+                {
+                    p.hip = new V3(-13, 0, 31); p.chest = new V3(11, 0, 32); p.head = new V3(21, y * 0.4f, 51); p.headYaw = sin(t * 25) * 0.3f * wild; p.headRoll = sin(t * 25 + 0.6f) * 0.1f * wild; p.headPitch = u < 5 ? 0 : (z - 45) * 0.012f;
+                    p.fl = new V3(17, 7, 5); p.fr = new V3(17, -7, 5); p.hl = new V3(-16, 8, 5); p.hr = new V3(-16, -8, 5); p.earBack = 0.4f * wild; p.tailUp = 0.9f; p.tailSide = sin(t * 12) * 0.5f; if (u > 4.85f && u < 5.1f) { p.head.z += 5; p.headPitch = 0.45f; }
+                }
+                break;
+            }
+            case Plaything.ball:
+            {
+                float u = t % 6.6f, q = frac(u / 0.8f); bool up = u < 3.35f || u > 6;
+                if (up)         // sits and looks up, and pushes when it lands
+                {
+                    float push = u < 3.3f ? max(0, 1 - q / 0.16f) - 0.6f * clamp01((q - 0.8f) / 0.2f) : 0;
+                    p.hip = new V3(-9, 0, 18); p.chest = new V3(3, 0, 38 + push * 2); p.head = new V3(9, y * 0.5f, 62 + push * 5); p.hipR = 18; p.chestR = 14; p.headPitch = 0.4f + (z - 80) * 0.005f; p.headRoll = -y * 0.03f; p.squash = push * 0.05f;
+                    p.fl = new V3(13, 6, 5); p.fr = new V3(13, -6, 5); p.hl = new V3(3, 11, 5); p.hr = new V3(3, -11, 5); p.tailSide = sin(t * 7.85f) * 0.6f;
+                }
+                else
+                {
+                    Crouch(ref p); p.headPitch = -0.25f + (z - 10) * 0.012f; p.head.z += (z - 10) * 0.12f; float wiggle = Between(u, 4.9f, 5.6f);
+                    p.hip += new V3(0, sin(t * 19) * 2.6f, 9) * wiggle; p.head.z -= 8 * wiggle; p.chest.z -= 6 * wiggle; p.tailUp = 0.35f + 0.6f * wiggle;
+                    if (u > 5.6f) p.fr = new V3(41, -2, 6 + min(26, (u - 5.6f) * 90));
+                }
+                break;
+            }
+            case Plaything.juice:
+            {
+                Drink(t, out float sip, out _, out float down); float sway = sin(t * 2.2f);
+                p.shades = 1; p.hip = new V3(-8, 0, 17); p.chest = new V3(1, sway * 0.6f, 38); p.head = new V3(6, sway * 1.4f, 62 + 2 * down - 0.8f * sip); p.hipR = 18.5f; p.chestR = 14.5f + 0.5f * sip; p.headPitch = 0.02f + 0.3f * down; p.headRoll = sway * (0.05f + 0.09f * down);
+                p.fl = new V3(22, 9.5f, z - 2); p.fr = new V3(22, -9.5f, z - 2); p.hl = new V3(11, 13, 5); p.hr = new V3(11, -13, 5); p.mouth = 0.5f * Between(t % 8, 5, 6.3f); p.slurp = 0.4f * sip;
+                p.tailBase = new V3(-13, 0, -10); p.tailUp = -0.1f; p.tailSide = 0.85f + sway * 0.12f; p.tailSideCurl = 0.25f; break;
+            }
+            case Plaything.bored:
+            {
+                float u = t % 9, look = Between(u, 0.6f, 2.6f) - Between(u, 3.1f, 5.3f), q = Sigh(t), breath = Between(u, 5.5f, 6.1f), slump = Between(u, 6.2f, 8.2f), tap = Between(u, 3.3f, 4.9f);
+                p.ribbon = 1; p.gaze = look; p.lid = 0.5f + 0.08f * abs(look) - 0.12f * breath + 0.22f * slump;
+                p.hip = new V3(-8, 0, 17); p.chest = new V3(4, 0, 37 + 2.5f * breath - 3 * slump); p.head = new V3(9 + 2 * slump, look * 2, 61 + 3 * breath - 6 * slump); p.hipR = 18.5f; p.chestR = 14.5f + 1.6f * breath - 0.6f * slump;
+                p.headYaw = look * 0.2f; p.headRoll = -look * 0.1f + 0.16f * slump; p.headPitch = 0.1f + 0.14f * breath - 0.28f * slump; p.earBack = 0.25f + 0.2f * slump;
+                p.fl = new V3(12, 5, 5); p.fr = new V3(13, -6, 5 + 5 * tap * abs(sin(t * 9))); p.hl = new V3(5, 11, 5); p.hr = new V3(5, -11, 5);
+                p.tailBase = new V3(-13, 0, -10); p.tailUp = -0.1f; p.tailSide = 0.85f + sin(t * 1.4f) * 0.25f; p.tailSideCurl = 0.25f; break;
+            }
             default:
             {
                 Bat(t, out float a, out float q, out bool high);
@@ -126,22 +206,47 @@ static class Toys
         p.hip = new V3(-11, 0, 18); p.chest = new V3(6, 0, 30); p.head = new V3(17, 0, 50); p.hipR = 18; p.chestR = 14; p.headPitch = -0.22f;
         p.fl = new V3(19, 7, 5); p.fr = new V3(19, -7, 5); p.hl = new V3(-1, 11, 5); p.hr = new V3(-1, -11, 5);
     }
-    public static bool Happy(this Plaything toy, float t) => toy == Plaything.mouse ? t % 5.6f > 3.2f && t % 5.6f < 4.6f : toy == Plaything.fish && t % 6.4f > 2.6f && t % 6.4f < 5.3f;
+    /// 1 between two moments, 0 outside, with soft ends.
+    static float Between(float x, float from, float to) => smooth((x - from) / 0.2f + 0.5f) * (1 - smooth((x - to) / 0.2f + 0.5f));
+    public static bool Happy(this Plaything toy, float t)
+    {
+        switch (toy)
+        {
+            case Plaything.mouse: return t % 5.6f > 3.2f && t % 5.6f < 4.6f;
+            case Plaything.fish: return t % 6.4f > 2.6f && t % 6.4f < 5.3f;
+            case Plaything.bone: return t % 6.6f > 0.6f && t % 6.6f < 3.2f;
+            case Plaything.juice: return t % 8 > 5 && t % 8 < 6.3f;
+            default: return false;
+        }
+    }
 
     // ---- drawings. Canvas units, y up.
-    public static void Draw(Graphics g, Animator a)
+    public static void Draw(Graphics g, Animator a, RigFrame f)
     {
         var s = a.toy.At(a.toyTime); float h = a.heading, k = a.toyShow;
         PointF On(V3 v) => new PointF(120 + v.x * cos(h) - v.y * sin(h), 58 + (v.x * sin(h) + v.y * cos(h)) * 0.42f + v.z * 0.9075f);
-        PointF p = On(s.p), low = On(new V3(s.p.x, s.p.y, 0)); float far = max(0.4f, 1 - s.p.z / 90), w = a.toy == Plaything.fish ? 26 : 19;
-        using (var b = new SolidBrush(Color.FromArgb((int)(clamp01(0.15f * k * far) * 255), 0, 0, 0))) g.FillEllipse(b, low.X - w / 2 * far + 2, low.Y - 4, w * far, 6.5f * far);
+        PointF p = On(s.p), low = On(new V3(s.p.x, s.p.y, 0)), face = On(s.face), to = a.toy == Plaything.ball ? P(f.nose.x, f.nose.y + 11) : P(f.mouth.x, f.mouth.y);
+        p.X += s.hold * (to.X - face.X); p.Y += s.hold * (to.Y - face.Y); low.X += s.hold * (to.X - face.X);        // the nose and the mouth are somewhere else on every animal
+        if (a.toy == Plaything.juice) p.Y = min(p.Y, f.mouth.y - 18);
+        float far = max(0.4f, 1 - s.p.z / 90), w = a.toy == Plaything.fish || a.toy == Plaything.bone ? 26 : 19;
+        if (a.toy != Plaything.juice && a.toy != Plaything.bored) using (var b = new SolidBrush(Color.FromArgb((int)(clamp01(0.15f * k * far) * 255), 0, 0, 0))) g.FillEllipse(b, low.X - w / 2 * far + 2, low.Y - 4, w * far, 6.5f * far);
         if (a.toy == Plaything.feather)     // the string goes up and fades
         {
             var top = new PointF(120 + (p.X - 120) * 0.45f, Rig.CanvasH - 4); PointF Q(float q) => new PointF(p.X + (top.X - p.X) * q * q, p.Y + (top.Y - p.Y) * q);
             for (int i = 0; i < 14; i++) using (var n = Round(Color.FromArgb((int)(clamp01((1 - i / 14f) * 0.9f * k) * 255), Style.Rgb("8A6A5A")), 1.3f)) g.DrawLine(n, Q(i / 14f), Q((i + 1) / 14f));
         }
-        if (k < 0.02f) return;
-        var st = g.Save(); g.TranslateTransform(p.X, p.Y); g.ScaleTransform(k * (s.back ? -1 : 1), k); g.RotateTransform(s.turn * (cos(h) <= 0 ? -1 : 1) * 57.29578f); a.toy.Paint(g, a.toyTime); g.Restore(st);
+        if (a.toy == Plaything.bored) Puff(g, f, Sigh(a.toyTime), k);
+        if (k < 0.02f || a.toy == Plaything.bored) return;
+        var st = g.Save(); g.TranslateTransform(p.X, p.Y); g.ScaleTransform(k * (s.back ? -1 : 1), k); g.RotateTransform(s.turn * (cos(h) <= 0 ? -1 : 1) * 57.29578f); a.toy.Paint(g, a.toyTime, P((f.mouth.x - p.X) / k, (f.mouth.y - p.Y) / k)); g.Restore(st);
+    }
+    /// A little cloud that drifts away from the mouth.
+    static void Puff(Graphics g, RigFrame f, float q, float k)
+    {
+        k *= smooth(q * 5) * (1 - smooth((q - 0.45f) * 2)); if (k < 0.02f) return;
+        float dx = f.mouth.x - f.head.x, x = f.mouth.x + Math.Sign(dx) * (4 + 15 * q), y = f.mouth.y - 3 - 4 * q, big = 0.6f + 0.7f * q;
+        var l = new[] { (0f, 0f, 4.4f), (4.6f, 1.4f, 3.4f), (3.2f, -2.4f, 2.8f), (-4.2f, -0.8f, 2.8f) };
+        foreach (var (edge, c) in new[] { (0.9f, Color.FromArgb((int)(255 * k), Style.Rgb("B9C6D1"))), (0f, Color.FromArgb((int)(255 * k), Style.Rgb("FAFAF7"))) })
+            using (var b = new SolidBrush(c)) using (var all = new GraphicsPath(FillMode.Winding)) { foreach (var (cx, cy, r) in l) all.AddEllipse(x + (cx - r) * big - edge, y + (cy - r) * big - edge, 2 * r * big + 2 * edge, 2 * r * big + 2 * edge); g.FillPath(b, all); }
     }
     static Pen Round(Color c, float w) => new Pen(c, w) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
     static PointF P(float x, float y) => new PointF(x, y);
@@ -150,8 +255,8 @@ static class Toys
     static GraphicsPath Arc(PointF a, PointF b, PointF c) { var p = new GraphicsPath(); Bow(p, a, b, c); return p; }
     static GraphicsPath Curve(PointF a, PointF b, PointF c, PointF d) { var p = new GraphicsPath(); p.AddBezier(a, b, c, d); return p; }
 
-    /// One toy around (0, 0), about 26 units wide.
-    public static void Paint(this Plaything toy, Graphics g, float t)
+    /// One toy around (0, 0), about 26 units wide. A glass wants to know where the mouth is.
+    public static void Paint(this Plaything toy, Graphics g, float t, PointF? mouth = null)
     {
         var all = new List<GraphicsPath>(); GraphicsPath Keep(GraphicsPath p) { all.Add(p); return p; }
         void Edge(params GraphicsPath[] l) { using (var n = Round(Style.Rgb("FAFAF7"), 3.6f)) foreach (var p in l) g.DrawPath(n, p); }
@@ -180,6 +285,33 @@ static class Toys
                 Edge(fin, body); Fill(fin, "F08A4B"); Fill(body, "4FA9D8"); foreach (float x in new[] { -4.5f, -0.5f, 3.5f }) Line(Keep(Arc(P(x, 4.6f), P(x + 2.6f, 0), P(x, -4.6f))), "FFFFFF", 1.2f, 0.75f);
                 var eye = Keep(new GraphicsPath()); eye.AddLine(7.6f, 3, 10, 0.6f); eye.StartFigure(); eye.AddLine(10, 3, 7.6f, 0.6f); Line(eye, "1D1D1F", 1.1f); break;
             }
+            case Plaything.bone:
+            {
+                var o = Keep(new GraphicsPath()); foreach (var (x, y, from) in new[] { (10.4f, 3.1f, 189), (10.4f, -3.1f, 57), (-10.4f, -3.1f, 9), (-10.4f, 3.1f, -123) }) o.AddArc(x - 3.9f, y - 3.9f, 7.8f, 7.8f, from, -246); o.CloseFigure();
+                Edge(o); Fill(o, "F8E9CB"); Line(o, "A9845A", 0.9f); Line(Keep(Arc(P(-6, 0.9f), P(0, 1.8f), P(5, 1))), "FFFFFF", 1.4f, 0.8f); Line(Keep(Arc(P(9.6f, -3), P(11.6f, -4.2f), P(12.2f, -2.2f))), "D3B183", 1); Line(Keep(Arc(P(-12, 3.4f), P(-10.4f, 4.6f), P(-9.4f, 3))), "D3B183", 1); break;
+            }
+            case Plaything.ball:
+            {
+                var o = Keep(Oval(0, 0, 10, 10)); Edge(o); Fill(o, "FBFAF6"); var st = g.Save(); g.SetClip(o, CombineMode.Intersect); int n = 0;
+                foreach (string k in new[] { "E5483C", "F6C544", "3E8EDE" }) { var p = Keep(new GraphicsPath()); p.AddPie(-24, -17, 44, 44, 120 * n++ + 14, 62); Fill(p, k); }
+                Fill(Keep(Oval(-2, 5, 2.3f, 1.9f)), "FBFAF6"); Line(Keep(Arc(P(4, 8), P(8.4f, 5), P(8.6f, 0))), "FFFFFF", 1.3f, 0.55f); g.Restore(st); Line(o, "000000", 0.8f, 0.25f); break;
+            }
+            case Plaything.juice:
+            {
+                Drink(t, out _, out float level, out float down); if (mouth == null) level = 0.8f;
+                var glass = Keep(new GraphicsPath()); glass.AddLine(-8.4f, 12, -6.4f, -10.5f); glass.AddBezier(P(-6.4f, -10.5f), P(-6.2f, -13), P(6.2f, -13), P(6.4f, -10.5f)); glass.AddLine(6.4f, -10.5f, 8.4f, 12); glass.CloseFigure();
+                float top = -9.5f + 17 * level, half = 5.3f + 1.9f * (top + 9.5f) / 21; var juice = Keep(new GraphicsPath()); juice.AddLine(-half, top, -5.3f, -9); juice.AddBezier(P(-5.3f, -9), P(-5, -10.6f), P(5, -10.6f), P(5.3f, -9)); juice.AddLine(5.3f, -9, half, top); juice.CloseFigure();
+                PointF rest = P(7, 21), to = mouth is PointF m ? P(m.X + (rest.X - m.X) * down, m.Y + (rest.Y - m.Y) * down) : rest; var straw = Keep(new GraphicsPath()); straw.AddLine(P(-2.5f, -7), to); var rim = Keep(Oval(0, 12, 8.4f, 1.9f));
+                Edge(glass, rim); Line(straw, "FAFAF7", 5); Fill(glass, "D9EEF5"); Fill(rim, "EEF8FB"); Line(straw, "3A2A22", 3.4f); Line(straw, "FFFFFF", 2.2f); Fill(juice, "FFA928"); Fill(Keep(Oval(0, top, half, 1.5f)), "FFC861");
+                Line(Keep(Arc(P(-5.6f, 8), P(-5, -1), P(-4.6f, -7.5f))), "FFFFFF", 1.5f, 0.75f); Line(glass, "3A2A22", 1.1f, 0.8f); break;
+            }
+            case Plaything.bored:
+            {
+                var bow = Keep(new GraphicsPath()); foreach (int x in new[] { 1, -1 }) { bow.StartFigure(); bow.AddBezier(P(2 * x, 5), P(7 * x, 10), P(10 * x, 14.5f), P(13.5f * x, 12)); bow.AddBezier(P(13.5f * x, 12), P(15.5f * x, 9), P(14.5f * x, 0), P(12 * x, -1)); bow.AddBezier(P(12 * x, -1), P(9 * x, -1.5f), P(5 * x, 2), P(2 * x, 3)); bow.CloseFigure(); }
+                var knot = Keep(Oval(0, 4, 3.6f, 3.8f)); var lids = Keep(new GraphicsPath()); lids.AddLine(-10.5f, -6, -2, -6); lids.StartFigure(); lids.AddLine(2, -6, 10.5f, -6); Edge(bow, knot, lids); Fill(bow, "F28A22"); Fill(knot, "F28A22"); foreach (var (x, y) in new[] { (7.5f, 7f), (12f, 9.3f), (11.4f, 2.6f), (-7.5f, 7f), (-12f, 9.3f), (-11.4f, 2.6f), (0f, 4.2f) }) Fill(Keep(Oval(x, y, 1.35f, 1.35f)), "FFEDC4");
+                foreach (float x in new[] { -6.2f, 6.2f }) { var e = Keep(new GraphicsPath()); e.AddArc(x - 3.7f, -9.7f, 7.4f, 7.4f, 180, 180); e.CloseFigure(); Edge(e); Fill(e, "FFFFFF"); var w = Keep(new GraphicsPath()); w.AddArc(x - 0.6f, -7.9f, 3.8f, 3.8f, 180, 180); w.CloseFigure(); Fill(w, "1D1D1F"); }
+                Line(lids, "3A2A22", 1.6f); break;
+            }
             default:
             {
                 string k = Model.Accent; var o = Keep(Oval(0, 0, 8.5f, 8.5f)); var end = Keep(Curve(P(6, -6), P(10, -11), P(12, -1), P(17, -5)));
@@ -200,7 +332,7 @@ static class Toys
             Effects.Setup(g, px, px / 38f);
             if (toy == Plaything.any) for (int i = 0; i < 4; i++) { var st = g.Save(); g.TranslateTransform(i % 2 == 0 ? 10.3f : 27.7f, i < 2 ? 28 : 9.5f); g.ScaleTransform(0.52f, 0.52f); if (Real[i] == Plaything.feather) g.TranslateTransform(0, 9); Real[i].Paint(g, 0.1f); g.Restore(st); }
             else if (toy == Plaything.none) using (var n = Round(Color.FromArgb(90, 0, 0, 0), 1.7f)) { g.DrawEllipse(n, 9.9f, 9.9f, 18.2f, 18.2f); g.DrawLine(n, 12.6f, 12.6f, 25.4f, 25.4f); }
-            else { g.TranslateTransform(19 + (toy == Plaything.mouse ? 3 : 0), 19 + (toy == Plaything.feather ? 9 : toy == Plaything.mouse ? -3 : 0)); g.ScaleTransform(1.05f, 1.05f); toy.Paint(g, 0.1f); }
+            else { bool glass = toy == Plaything.juice; g.TranslateTransform(19 + (toy == Plaything.mouse ? 3 : 0), 19 + (toy == Plaything.feather ? 9 : toy == Plaything.mouse ? -3 : glass ? -4.5f : toy == Plaything.bored ? -2 : 0)); g.ScaleTransform(glass ? 0.93f : 1.05f, glass ? 0.93f : 1.05f); toy.Paint(g, 0.1f); }
         }
         return b;
     }
@@ -208,12 +340,12 @@ static class Toys
     public static void Sheet(string path)
     {
         const int cw = 200, chh = 184, cols = 18;
-        using (var o = new Bitmap(cw * 9, chh * 8, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(o))
+        using (var o = new Bitmap(cw * 9, chh * 2 * Real.Length, PixelFormat.Format32bppPArgb)) using (var g = Graphics.FromImage(o))
         {
             g.Clear(Style.Rgb("F4F4F2"));
-            for (int n = 0; n < 4; n++)
+            for (int n = 0; n < Real.Length; n++)
             {
-                var a = new Animator { heading = n % 2 == 0 ? -2.35f : -0.8f, toys = Real[n] }; a.play(Act.play); var s = Style.Builtins[new[] { 1, 0, 8, 4 }[n]];
+                var a = new Animator { heading = n % 2 == 0 ? -2.35f : -0.8f, toys = Real[n] }; a.play(Act.play); var s = Style.Builtins[new[] { 1, 0, 8, 4, 9, 6, 10, 10 }[n]];
                 for (int k = 0; k < cols; k++) { for (int i = 0; i < 21; i++) a.step(1 / 60f); using (var to = new Surface(cw, chh)) { Still.Live(to, a, s, cw / 240f); Native.GdiFlush(); g.DrawImage(to.bmp, k % 9 * cw, (n * 2 + k / 9) * chh); } }
             }
             o.Save(path, ImageFormat.Png);
