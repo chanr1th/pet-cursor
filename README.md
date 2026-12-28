@@ -41,9 +41,11 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a surprise, or nothing.
 
-## 12 characters
+## 13 characters
 
 ![The built-in characters](docs/characters.png)
+
+The 13th is a pug, who missed the photo.
 
 ## 6 superheroes (Mac only for now)
 
