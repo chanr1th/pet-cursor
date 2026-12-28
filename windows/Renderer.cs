@@ -6,7 +6,6 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
 
 /// A picture in memory that both the GPU copy and GDI+ can write to. Premultiplied, top row first.
 sealed class Surface : IDisposable
@@ -33,7 +32,6 @@ sealed unsafe class Renderer
     public bool Software { get; private set; }
 
     IntPtr dev, ctx, vs, ps, pug, cbU, cbP;
-    readonly Task<IntPtr> pugCode = Task.Run(() => Compile("pug", "ps_4_0"));      // both at the same time, so starting takes no longer
     sealed class Target { public int w, h; public IntPtr tex, rtv, staging; public long used; }
     readonly List<Target> targets = new List<Target>(); long clock;
 
@@ -43,7 +41,6 @@ sealed unsafe class Renderer
     [StructLayout(LayoutKind.Sequential)] struct Viewport { public float x, y, w, h, min, max; }
 
     [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(IntPtr adapter, int type, IntPtr sw, uint flags, IntPtr levels, uint nLevels, uint sdk, out IntPtr dev, out int level, out IntPtr ctx);
-    [DllImport("d3dcompiler_47.dll")] static extern int D3DCompile(byte[] src, IntPtr n, string name, IntPtr defines, IntPtr include, string entry, string target, uint f1, uint f2, out IntPtr code, out IntPtr errors);
 
     static void* Fn(IntPtr o, int i) => (*(void***)o)[i];
     static void Ok(int hr, string what) { if (hr < 0) throw new InvalidOperationException(what + " failed (0x" + hr.ToString("X8") + ")"); }
@@ -56,12 +53,7 @@ sealed unsafe class Renderer
         int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx);
         Software = hr < 0;
         if (hr < 0) Ok(D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx), "Starting Direct3D 11");
-        IntPtr a = Compile("vs", "vs_4_0"), b = Compile("fs", "ps_4_0"), s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, Ptr(a), Size(a), IntPtr.Zero, &s), "Vertex shader"); vs = s;
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(b), Size(b), IntPtr.Zero, &s), "Pixel shader"); ps = s;
-        IntPtr c = pugCode.GetAwaiter().GetResult();
-        Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(c), Size(c), IntPtr.Zero, &s), "The pug's pixel shader"); pug = s;
-        Release(ref a); Release(ref b);
+        vs = Shader(12, "vs", "Vertex shader"); ps = Shader(15, "fs", "Pixel shader"); pug = Shader(15, "pug", "The pug's pixel shader");
         cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * 100);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
@@ -69,14 +61,12 @@ sealed unsafe class Renderer
         foreach (var t in targets) Free(t);
         targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref ctx); Release(ref dev); Create();
     }
-    static IntPtr Ptr(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 3))(blob);
-    static IntPtr Size(IntPtr blob) => ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr>)Fn(blob, 4))(blob);
-    static IntPtr Compile(string entry, string target)
+    /// One part of cat.hlsl. It was compiled when the app was built, see CatCursor.csproj.
+    IntPtr Shader(int make, string part, string what)
     {
-        byte[] src; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat.hlsl")) using (var m = new MemoryStream()) { r.CopyTo(m); src = m.ToArray(); }
-        int hr = D3DCompile(src, (IntPtr)src.Length, "cat.hlsl", IntPtr.Zero, IntPtr.Zero, entry, target, 1 << 15, 0, out var code, out var err);
-        if (hr < 0) throw new InvalidOperationException("Shader: " + (err == IntPtr.Zero ? hr.ToString("X8") : Marshal.PtrToStringAnsi(Ptr(err))));
-        Release(ref err); return code;
+        byte[] code; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat." + part)) using (var m = new MemoryStream()) { r.CopyTo(m); code = m.ToArray(); }
+        IntPtr s; fixed (byte* c = code) Ok(((delegate* unmanaged[Stdcall]<IntPtr, byte*, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, make))(dev, c, (IntPtr)code.Length, IntPtr.Zero, &s), what);
+        return s;
     }
     IntPtr Buffer(int size)
     {
