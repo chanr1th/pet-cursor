@@ -276,16 +276,19 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         add(H(17, 0, -1.8), 2.8 * hs, H(17, 0, -3), 2.3 * hs, .nose, k: 2, up: U)
         layer = head + there * 3.5
         if tongue > 0.05 { add(H(18, 0, -11), 2.7 * hs, H(18.5, 0, -11 - 6 * tongue), 2.9 * hs, .tongue, k: 0, up: U) }
-        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end
-        if pose.drool > 0.02 {
-            let d: Float = min(pose.drool, 1), thread: Float = 1.5 - 0.7 * d, drop: Float = 2.1 + 0.9 * d
-            let corner: Float = 4.3 * min(max(ear * 4, -1), 1) * (1 - 0.6 * pose.slurp), lip = H(17, corner, -12)
-            let dx: Float = cos(time * 2.1) * d, dy: Float = sin(time * 2.7) * 1.5 * d, dz: Float = sin(time * 7) * 0.8 * d
-            let end = lip + V3(dx, dy, (5.5 - lip.z) * d + dz)
+        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end. A bulldog has thicker ones at both corners, and a short one between them.
+        let turned: Float = clamp01(-ear * 4), fat: Float = bull ? 1.7 : 1
+        var threads: [V2] = [V2(min(max(ear * 4, -1), 1), 1)]                                                 // where they are, and how long
+        if bull { threads = [V2(jaw, 1 - 0.55 * turned), V2(-jaw, 0.45 + 0.55 * turned), V2(0.2, 0.25)] }
+        if pose.drool > 0.02 { for (i, at) in threads.enumerated() {
+            let n = Float(i), d: Float = min(pose.drool, 1) * at.y, thread: Float = (1.5 - 0.7 * d) * fat, drop: Float = (2.1 + 0.9 * d) * fat
+            let corner: Float = 4.3 * at.x * (1 - 0.6 * pose.slurp), lip = H(17, corner, -12)
+            let dx: Float = cos(time * 2.1 + n) * d, dy: Float = sin(time * 2.7 + n) * 1.5 * d, dz: Float = sin(time * 7 + n) * 0.8 * d
+            let end = lip + V3(dx, dy, (5.5 * fat - lip.z) * d + dz)
             let share: Float = min(0.5, 7 / max(1, simd_length(lip - end))), above = simd_mix(end, lip, V3(repeating: share))
-            layer = there > 0 ? head + 3.55 : -13.55                                                          // seen from behind, everything hides it
+            layer = (there > 0 ? head + 3.55 : -13.55) + n * 0.01                                             // seen from behind, everything hides it
             add(lip, thread + 0.6, above, thread, .drool, k: 0); add(above, thread, end, drop, .drool, k: 2)
-        }
+        } }
 
         // Tail: a curl on the rump
         let big: Float = 7.8 * s.tail * (1 + (s.fluff - 1) * 0.15) * (1 - pose.tuck * 0.35)

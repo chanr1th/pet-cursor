@@ -154,12 +154,13 @@ enum SelfTest {
         func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
         check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
         // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
-        for act in [Act.idle, .sit] {
+        for (dog, act) in [(pug, Act.idle), (pug, .sit), (bulldog, .idle), (bulldog, .sit)] {
             let a = Animator(); a.play(act)
-            var far: Float = 0, gap: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
+            var threads = 0, far: Float = 0, gap: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
             for i in 0..<660 {
                 a.step(1 / 60); far = max(far, a.pose.drool)
-                let p = buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: a.time).prims
+                let p = buildRig(a.pose, style: dog, heading: -1.57, eyes: a.eyes, spinner: -1, time: a.time).prims
+                threads = max(threads, p.filter { $0.info.x == Part.drool.rawValue }.count / 2)
                 for q in p where q.info.x == Part.drool.rawValue { gap = min(gap, q.b.y - q.sh.w - 1 - q.b.w) }        // from the drop down to the ground
                 guard i > 480, i < 580 else { continue }
                 var out: Float = 0
@@ -167,7 +168,7 @@ enum SelfTest {
                 short = min(short, out); long = max(long, out)
                 for q in p where q.info.x == Part.body.rawValue { thin = min(thin, q.b.w); wide = max(wide, q.b.w) }
             }
-            check("a pug drools while it can \(act.rawValue), but never on the floor", far > 0.95 && gap > 0 && gap < 4 && a.pose.drool < 0.01, "\(far) \(gap)")
+            check("a \(dog.id) drools while it can \(act.rawValue), but never on the floor", threads == (dog.bull == true ? 3 : 1) && far > 0.95 && gap > 0 && gap < 4 && a.pose.drool < 0.01, "\(far) \(gap)")
             check("and then it pants", short > 0 && long - short > 2 && wide > thin * 1.05, "\(short) \(long)")
         }
         f = fresh(); _ = run(2.7, f) { _, _ in at(500, 500) }

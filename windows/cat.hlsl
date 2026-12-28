@@ -260,7 +260,7 @@ float4 inked(float2 at) {
     float3 h = onto(p - u.headC.xy, float3(19.5, 24.7, 22) * hs) * float3(1, 1.3, 1.16), z = onto(p - u.headC.xy - float2(u.headF.w, u.headL.w) - u.headF.xy * (6.4 - deep) * hs, float3(deep, bull ? 15.6 : 12.2, 10.6) * hs);
     float2 g = z.yz * float2(13.5, 11.5), j = float2(abs(g.x) - 4.8, g.y + 1.8);                            // places on the muzzle, and on the nearest jowl
     float lip = max(j.y, 4.8 - length(j));                                                                  // below 0 under the jowls, where the mouth is
-    float D = 1e3, wet = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, dorsal = 0; int kind = 0; bool behind = true;
+    float D = 1e3, wet = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, dorsal = 0; int kind = 0; bool behind = true; float4 spit = float4(0, 0, 0, 0);
     [loop] for (int i = 0; i < n; i++) {
         Prim q = pr[i]; int part = int(q.info.x);
         float2 ba = q.b.xy - q.a.xy, pa = p - q.a.xy, gy = float2(1, 2.1);
@@ -269,7 +269,7 @@ float4 inked(float2 at) {
         if (e < near - 1e-3) {                                                                              // where two bones meet, the first one counts
             float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0), r = lerp(q.a.w, q.b.w, t); float2 off = pa - ba * t;
             near = e; kind = part; T = lerp(q.info.y, q.info.z, t);
-            dorsal = dot(float3(off, sqrt(max(r * r - dot(off, off), 0.0))) / r, q.up.xyz);
+            dorsal = dot(float3(off, sqrt(max(r * r - dot(off, off), 0.0))) / r, part == 17 ? float3(-.52, .55, .65) : q.up.xyz);      // for drool, how much light it catches
         }
         if (part < 15 || (part > 18 && part < 22)) { S = smin(S, ds, 6); if (part == 7) contact = min(contact, ds); }
         if (i + 1 < n && pr[min(i + 1, n - 1)].info.w == q.info.w) continue;                                // more of the same shape follows
@@ -306,6 +306,10 @@ float4 inked(float2 at) {
             col = lerp(col, ink, cover(rim - W * .7, aa)); col = lerp(col, q.info.y > 0 ? float3(.13, .13, .15) : u.acc.rgb, cover(rim, aa)); D = min(D, d);
         } else if (part == 22) {                                                                            // a straw, which ends under the lip
             d = max(d, dot(pa, q.up.xy)); col = lerp(col, straw(d, q.info.y, aa), cover(d, aa) * cover(lip * hs + W * .4, aa)); D = min(D, d + W);
+        } else if (part == 17 && bull) {                                                                    // a bulldog's drool is clear as water: all you see is its edge, and the light on it
+            float edge = smoothstep(-W, -W * .15, d), lit = max(smoothstep(.80, .91, dorsal), .7 * smoothstep(-.15, -.5, dorsal) * smoothstep(-W * .2, -W * .6, d));
+            float4 v = float4(lerp(lerp(float3(.80, .92, .97), float3(.27, .47, .60), edge), float3(1, 1, 1), lit), max(lerp(.20, .78, edge), .95 * lit) * cover(d, aa) * cover(lip * hs + W * .4, aa));
+            col = lerp(col, v.rgb, v.a); spit = spit * (1 - v.a) + float4(v.rgb * v.a, v.a);
         } else if (part == 16) {                                                                            // the nose, with a shine on it
             float2 y = normalize(u.headU.xy + float2(0, 1e-4)), k = p - (q.a.xy + q.b.xy) * .5; k = float2(dot(k, float2(y.y, -y.x)), dot(k, y)) / hs;
             col = lerp(col, ink * .75, cover(d, aa)); col = lerp(col, float3(.45, .37, .33), cover((length((k - float2(0, 2.1)) / float2(1.9, .6)) - 1) * .6, ga * 1.5) * .6); D = min(D, d);
@@ -355,7 +359,7 @@ float4 inked(float2 at) {
     float ow = W + u.p1.y, inside = cover(min(D - W, wet - W * .5), aa), rim = cover(min(D - ow, wet - W * .5 - u.p1.y * .5), aa);     // a narrower edge around drool
     float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact)), halo = .10 * smoothstep(ow + 3.5, ow, D);
     float4 c = float4(0, 0, 0, max(shadow, halo));
-    c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
+    c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim; c = c * (1 - spit.a) + spit;
     return c * (1 - inside) + float4(col, 1) * inside;
 }
 // A coat with a pattern has hard edges, so pixels where the colour changes are drawn from four samples.

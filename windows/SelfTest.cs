@@ -92,16 +92,16 @@ static class SelfTest
         bool Tongue(Act act, float t) { var a = new Animator(); a.play(act); a.seek(t); return Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, t).prims.Any(x => x.info.x == (float)Part.tongue); }
         Check("a pug's tongue comes out now and then, not always", !Tongue(Act.idle, 1) && !Tongue(Act.run, 1) && !Tongue(Act.sleep, 2) && Tongue(Act.idle, 7.5f) && Tongue(Act.meow, 0.3f) && Tongue(Act.purr, 0.5f));
         // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
-        foreach (var act in new[] { Act.idle, Act.sit })
+        foreach (var dog in new[] { pug, bulldog }) foreach (var act in new[] { Act.idle, Act.sit })
         {
-            var a = new Animator(); a.play(act); float far = 0, gap = 99; List<float> tongues = new List<float>(), chests = new List<float>();
+            var a = new Animator(); a.play(act); int threads = 0; float far = 0, gap = 99; List<float> tongues = new List<float>(), chests = new List<float>();
             for (int i = 0; i < 660; i++)
             {
-                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, a.time).prims;
+                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, dog, -1.57f, a.eyes, -1, a.time).prims; threads = Math.Max(threads, p.Count(x => x.info.x == (float)Part.drool) / 2);
                 foreach (var q in p.Where(x => x.info.x == (float)Part.drool)) gap = Math.Min(gap, q.b.y - q.sh.w - 1 - q.b.w);        // from the drop down to the ground
                 if (i > 480 && i < 580) { tongues.Add(p.Where(x => x.info.x == (float)Part.tongue).Select(x => x.a.y - x.b.y).DefaultIfEmpty(0).Max()); chests.Add(p.First(x => x.info.x == (float)Part.body).b.w); }
             }
-            Check("a pug drools while it can " + act + ", but never on the floor", far > 0.95f && gap > 0 && gap < 4 && a.pose.drool < 0.01f, far + " " + gap);
+            Check("a " + dog.id + " drools while it can " + act + ", but never on the floor", threads == (dog.bull ? 3 : 1) && far > 0.95f && gap > 0 && gap < 4 && a.pose.drool < 0.01f, far + " " + gap);
             Check("and then it pants", tongues.Min() > 0 && tongues.Max() - tongues.Min() > 2 && chests.Max() > chests.Min() * 1.05f, tongues.Min() + " " + tongues.Max());
         }
         f = Fresh(); Go(2.7, f, (t, i) => At(500, 500)); bool wet = f.anim.pose.drool > 0.8f; var puppy = Style.Builtins.First(x => x.id == "puppy");

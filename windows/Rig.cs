@@ -389,13 +389,14 @@ sealed class Rig
         Add(H(17, 1.7f, -1.5f), 2.4f * hs, H(17, -1.7f, -1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(17, 0, -1.8f), 2.8f * hs, H(17, 0, -3), 2.3f * hs, Part.nose, 2, U);
         layer = head + (there ? 3.5f : -3.5f);
         if (tongue > 0.05f) Add(H(18, 0, -11), 2.7f * hs, H(18.5f, 0, -11 - 6 * tongue), 2.9f * hs, Part.tongue, 0, U);
-        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end
-        if (pose.drool > 0.02f)
+        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end. A bulldog has thicker ones at both corners, and a short one between them.
+        float turned = clamp01(-ear * 4), fat = s.bull ? 1.7f : 1; V2[] threads = s.bull ? new[] { new V2(jaw, 1 - 0.55f * turned), new V2(-jaw, 0.45f + 0.55f * turned), new V2(0.2f, 0.25f) } : new[] { new V2(clamp(ear * 4, -1, 1), 1) };      // where they are, and how long
+        if (pose.drool > 0.02f) for (int n = 0; n < threads.Length; n++)
         {
-            float d = min(pose.drool, 1), corner = 4.3f * clamp(ear * 4, -1, 1) * (1 - 0.6f * pose.slurp), thread = 1.5f - 0.7f * d, drop = 2.1f + 0.9f * d;
-            V3 lip = H(17, corner, -12), sway = new V3(cos(time * 2.1f), sin(time * 2.7f) * 1.5f, sin(time * 7) * 0.8f) * d, end = lip + new V3(0, 0, (5.5f - lip.z) * d) + sway;
+            float d = min(pose.drool, 1) * threads[n].y, corner = 4.3f * threads[n].x * (1 - 0.6f * pose.slurp), thread = (1.5f - 0.7f * d) * fat, drop = (2.1f + 0.9f * d) * fat;
+            V3 lip = H(17, corner, -12), sway = new V3(cos(time * 2.1f + n), sin(time * 2.7f + n) * 1.5f, sin(time * 7 + n) * 0.8f) * d, end = lip + new V3(0, 0, (5.5f * fat - lip.z) * d) + sway;
             V3 above = V3.Mix(end, lip, min(0.5f, 7 / max(1, (lip - end).Length)));
-            layer = there ? head + 3.55f : -13.55f;         // seen from behind, everything hides it
+            layer = (there ? head + 3.55f : -13.55f) + n * 0.01f;         // seen from behind, everything hides it
             Add(lip, thread + 0.6f, above, thread, Part.drool, 0); Add(above, thread, end, drop, Part.drool, 2);
         }
 
