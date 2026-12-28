@@ -43,9 +43,9 @@ sealed class Style
         new Style { id = "bunny", name = "Bunny", animal = Animal.bunny, fur = "FFF9F3", fur2 = "F3DCD3", eye = "3A2B2B", pupil = "241919", pupilSize = 0.9f, outline = "D9C6BF", inner = "F6B8BE", nose = true, accent = "F08CA0", word = "SQUEAK!" },
         new Style { id = "bear", name = "Bear", animal = Animal.bear, fur = "8A5A3A", fur2 = "D9B48C", eye = "20130C", pupil = "160C07", pupilSize = 0.9f, eyeSize = 0.8f, inner = "D9B48C", nose = true, chub = 1.18f, word = "ROAR!" },
         new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
+        new Style { id = "pug", name = "Pug", animal = Animal.dog, pattern = Pattern.points, fur = "EBCB9C", fur2 = "4A3B35", eye = "FFFFFF", pupil = "120B08", pupilSize = 0.79f, eyeSize = 1.15f, inner = "4A3B35", nose = true, accessory = Accessory.collar, chub = 1.25f, head = 1.12f, ears = 0.6f, tail = 0.38f, fluff = 1.5f, word = "WOOF!" },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
-        new Style { id = "pug", name = "Pug", animal = Animal.dog, pattern = Pattern.points, fur = "EBCB9C", fur2 = "4A3B35", eye = "FFFFFF", pupil = "120B08", pupilSize = 0.79f, eyeSize = 1.15f, inner = "4A3B35", nose = true, accessory = Accessory.collar, chub = 1.25f, head = 1.12f, ears = 0.6f, tail = 0.38f, fluff = 1.5f, word = "WOOF!" },
     };
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     public string Title { get { var b = Builtins.FirstOrDefault(x => x.id == id); return b != null && b.name == name ? Lang.L("style." + id) : name; } }

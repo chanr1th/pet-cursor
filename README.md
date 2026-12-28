@@ -45,7 +45,7 @@ Leave the mouse alone for a few seconds and your cat starts to play. Pick its to
 
 ![The built-in characters](docs/characters.png)
 
-The 13th is a pug, who missed the photo.
+There's also a pug, who missed the photo.
 
 ## 6 superheroes (Mac only for now)
 
