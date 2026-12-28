@@ -11,7 +11,7 @@ struct Prim {               // one rounded bone, already projected to the screen
     var b: SIMD4<Float>
     var sh: SIMD4<Float>    // shadow end points on the ground
     var up: SIMD4<Float>    // "back of the cat" direction in view space, w = blend softness
-    var info: SIMD4<Float>  // part, t0, t1, which ear (1 or -1)
+    var info: SIMD4<Float>  // part, t0, t1, which ear (1 or -1), or a pug's layer
 }
 struct Uniforms {
     var view = SIMD4<Float>()       // px per unit, height px, prim count, time
@@ -20,9 +20,9 @@ struct Uniforms {
     var line = SIMD4<Float>(), inner = SIMD4<Float>(), acc = SIMD4<Float>()
     var p1 = SIMD4<Float>()         // pattern, outline width, eye mode, eye open
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
-    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = flat face
+    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue }
+enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose }
 
 struct RigFrame {
     var prims: [Prim] = []
@@ -39,6 +39,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     let cx = cos(pose.rollX), sx = sin(pose.rollX), cy = cos(pose.rollY), sy = sin(pose.rollY)
     let pivot: Float = 23
     let rolling = abs(pose.rollX) > 0.01 || abs(pose.rollY) > 0.01
+    let pug = s.isPug
+    var layer: Float = 0            // a pug's shapes are painted from the lowest to the highest
 
     func rot(_ v: V3) -> V3 {
         guard rolling else { return v }
@@ -60,138 +62,244 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
 
     func add(_ a: V3, _ ra: Float, _ b: V3, _ rb: Float, _ part: Part, k: Float, up: V3 = V3(0, 0, 1), t0: Float = 0, t1: Float = 1, side: Float = 0) {
         let wa = world(a), wb = world(b), pa = proj(wa), pb = proj(wb), ga = ground(wa), gb = ground(wb), u = viewDir(up)
-        out.prims.append(Prim(a: SIMD4(pa, ra), b: SIMD4(pb, rb), sh: SIMD4(ga.x, ga.y, gb.x, gb.y), up: SIMD4(u, k), info: SIMD4(part.rawValue, t0, t1, side)))
+        out.prims.append(Prim(a: SIMD4(pa, ra), b: SIMD4(pb, rb), sh: SIMD4(ga.x, ga.y, gb.x, gb.y), up: SIMD4(u, k), info: SIMD4(part.rawValue, t0, t1, pug ? layer : side)))
     }
 
-    // Torso
+    // Torso and head frame
     let axis = simd_normalize(pose.chest - pose.hip)
     let dorsal = simd_normalize(V3(-axis.z, 0, axis.x) + V3(0, 0, 0.001))
     let hr = pose.hipR * s.chub, cr = pose.chestR * s.chub
-    add(pose.hip, hr, pose.chest, cr, .body, k: 0, up: dorsal)
-
-    // Head frame
     let cyaw = cos(pose.headYaw), syaw = sin(pose.headYaw), cp = cos(pose.headPitch), sp = sin(pose.headPitch), cr2 = cos(pose.headRoll), sr = sin(pose.headRoll)
-    let F = V3(cyaw * cp, syaw * cp, sp), L0 = V3(-syaw, cyaw, 0), U0 = simd_cross(F, L0)
-    let L = L0 * cr2 + U0 * sr, U = U0 * cr2 - L0 * sr
-    let hs = s.head * 1.1
-    func H(_ f: Float, _ l: Float, _ u: Float) -> V3 { pose.head + (F * f + L * l + U * u) * hs }
-    let pug = s.flat == true && s.animal == .dog
-    let neckEnd = simd_mix(pose.chest, pose.head, V3(repeating: 0.6))
-    add(pose.chest, cr * 0.92, neckEnd, (pug ? 11 : 13) * hs, .neck, k: 9, up: dorsal)
-    let R = 19 * hs
-    add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
+    var F = V3(cyaw * cp, syaw * cp, sp); let L0 = V3(-syaw, cyaw, 0), U0 = simd_cross(F, L0)
+    var L = L0 * cr2 + U0 * sr, U = U0 * cr2 - L0 * sr
+    let hs = s.head * 1.1, R = 19 * hs
     if pug {
-        // Two jowls under a short bridge.
-        for y in [Float(1), -1] { add(H(10.5, y * 5.5, -7), 8.6 * hs, H(17, y * 5.4, -8.5), 7.2 * hs, .muzzle, k: 4, up: U) }
-        add(H(11, 0, -2.5), 7 * hs, H(17.5, 0, -3.5), 6 * hs, .muzzle, k: 4, up: U)
-        for y in [Float(1), -1] { add(H(-3, y * 7.5, -1), 16 * hs, H(0, y * 7.5, -3.5), 15 * hs, .head, k: 6, up: U) }     // full cheeks
+        // Stickers show the face: the head is seen straight on, not from above, and looks a little our way when the pug walks past.
+        let b = V3(ch, -sh * cx, sh * sx), a = V3(b.x * cy - b.z * sy, b.y, b.x * sy + b.z * cy)              // the screen's x axis, seen from the pug
+        func turn(_ v: V3) -> V3 { let along = a * simd_dot(a, v); return along + (v - along) * camC - simd_cross(a, v) * camS }
+        let nod: Float = 0.17, f = turn(F), u = turn(U)
+        L = turn(L); F = f * cos(nod) - u * sin(nod); U = u * cos(nod) + f * sin(nod)
+        let side = viewDir(L).z, most: Float = side > 0 ? 1.3 : -1.3, glance: Float = max(0, abs(side) - 0.5) * most, g = F
+        F = g * cos(glance) + L * sin(glance); L = L * cos(glance) - g * sin(glance)
+    }
+    func H(_ f: Float, _ l: Float, _ u: Float) -> V3 { pose.head + (F * f + L * l + U * u) * hs }
+    let neckEnd = simd_mix(pose.chest, pose.head, V3(repeating: 0.6))
+    var tailBones = [flat(pose.hip)]
+
+    /// Every other animal: bones in one coat of fur.
+    func bones() {
+        add(pose.hip, hr, pose.chest, cr, .body, k: 0, up: dorsal)
+        add(pose.chest, cr * 0.92, neckEnd, 13 * hs, .neck, k: 9, up: dorsal)
+        add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
+        if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
+        if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
+
+        // Ears
+        let e = s.ears, back = pose.earBack
+        for side in [Float(1), -1] {
+            switch s.animal {
+            case .bunny:
+                let flop = 0.12 + back * 0.7
+                let mid = H(-3 - 18 * flop, side * 9, 12 + 22 * e), tip = H(-4 - 46 * flop, side * (11 + 6 * flop), 10 + 46 * e * (1 - flop * 0.5))
+                add(H(-1, side * 7, 11), 6, mid, 7.2, .ear, k: 5, up: F, t0: 0, t1: 0.5, side: side)
+                add(mid, 7.2, tip, 3.6, .ear, k: 3, up: F, t0: 0.5, t1: 1, side: side)
+            case .bear:
+                add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, .ear, k: 2, up: F, side: side)
+            case .dog:
+                add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5 * e, .ear, k: 3, up: F, t1: 0.5, side: side)
+                add(H(-3 - 6 * back, side * 20, 6), 7.5 * e, H(-2 - 12 * back, side * 21, 6 - 15 * e), 6 * e, .ear, k: 2, up: F, t0: 0.5, side: side)
+            default:
+                // Two bones, wide in the middle, for a leaf shape instead of a spike.
+                let tall = (24 - 6 * back) * e * (1 - pose.tuck * 0.55)
+                let mid = H(-2.5 - 4 * back, side * (11 + 2 * back), 9 + tall * 0.5), tip = H(-4 - 11 * back, side * (13 + 6 * back), 9 + tall)
+                add(H(-2, side * 9, 7), 10.5, mid, 6.9, .ear, k: 6, up: F, t0: 0, t1: 0.5, side: side)
+                add(mid, 6.9, tip, 1.5 + pose.tuck * 3, .ear, k: 5, up: F, t0: 0.5, t1: 1, side: side)
+            }
+        }
+
+        // Legs: shoulder -> knee -> paw
+        func leg(_ root: V3, _ paw: V3, front: Bool) {
+            let bend: Float = front ? -2 : 4
+            let knee = simd_mix(root, paw, V3(repeating: 0.52)) + V3(bend, 0, 0)
+            let foot = paw + V3(3.2, 0, 0)
+            add(root, front ? 8 : 9.4, knee, 6.7, front ? .foreleg : .hindleg, k: 6, t1: 0.5)
+            add(knee, 6.7, paw, 6, front ? .forelow : .hindlow, k: 4, t0: 0.5)
+            add(paw, 6.2, foot, 6, .paw, k: 2)
+            out.bones.append([flat(root), flat(knee), flat(paw), flat(foot)])
+        }
+        leg(pose.chest + V3(0, 6, -3), pose.fl, front: true); leg(pose.chest + V3(0, -6, -3), pose.fr, front: true)
+        leg(pose.hip + V3(-1, 7, -3), pose.hl, front: false); leg(pose.hip + V3(-1, -7, -3), pose.hr, front: false)
+
+        // Tail
+        var tp = pose.hip + pose.tailBase, el = pose.tailUp, sd = pose.tailSide
+        tailBones.append(flat(tp))
+        let short = s.animal == .bunny || s.animal == .bear
+        if short {
+            let n = pose.hip + V3(-hr * 0.95, 0, 4)
+            add(n, 7 * s.tail, n + V3(-1, 0, 1), 7 * s.tail, s.animal == .bunny ? .white : .tail, k: 1)
+        } else {
+            let n = 18, seg = 60 * s.tail * (1 - pose.tuck * 0.55) / Float(n)
+            for i in 0..<n {
+                let dir = V3(-cos(el) * cos(sd), cos(el) * sin(sd), sin(el))
+                var q = tp + dir * seg
+                if !rolling { q.z = max(q.z, 4.5) }
+                let t0 = Float(i) / Float(n), t1 = Float(i + 1) / Float(n)
+                func rad(_ t: Float) -> Float {
+                    let thin = 5.2 - 2.2 * t
+                    return thin + (s.fluff - 1) * 4.2 * sin(.pi * min(1, 0.12 + t * 0.86)) + (t == 0 ? 0.8 : 0)
+                }
+                add(tp, rad(t0), q, rad(t1), .tail, k: i == 0 ? 7 : 1.5, up: V3(-1, 0, 0), t0: t0, t1: t1)
+                tp = q; tailBones.append(flat(q))
+                // Curls more towards the tip, with a slow wave running down it.
+                let u = Float(i) / Float(n - 1), share = 7 / Float(n) * (0.55 + 0.9 * u)
+                el += pose.tailCurl * 1.16 * share; sd += (pose.tailSideCurl + pose.tailWave * sin(time * 3.2 - u * 3.4)) * share
+            }
+        }
+    }
+
+    func depth(_ p: V3) -> Float { proj(world(p)).z }
+    func over(_ at: V3, _ middle: V3, _ k: Float) { layer = depth(at) > depth(middle) ? k : -k }
+    func stroke(_ a: V3, _ b: V3, _ r: Float) { add(a, r, b, r, .line, k: 0) }
+
+    /// The pug: flat shapes in layers, the way a sticker is drawn.
+    func drawPug() {
+        let front = viewDir(V3(1, 0, 0)).z, left = viewDir(V3(0, 1, 0)).z, high = viewDir(V3(0, 0, 1)).z      // the sides the viewer sees
+        let up = clamp01((axis.z - 0.35) * 2.2)                                                               // sitting
+        let lean: Float = (pose.chest.x - pose.hip.x) * 0.1 * (1 - up)
+        let hip = pose.hip + V3(lean, 0, 0), chest = pose.chest, broad: Float = cr * 1.06
+        layer = 0
+        add(hip, hr, chest, broad, .body, k: 0, up: dorsal)
+        add(chest, broad, simd_mix(chest, pose.head, V3(repeating: 0.5)), 14 * hs, .neck, k: 8, up: dorsal)
+
+        func limb(_ root: V3, _ paw: V3, fore: Bool, side: Float) {
+            // Near legs go over the body, far ones behind it.
+            let far: Float = max(0, -side * left), slim: Float = 1 - 0.45 * far
+            let way = paw - simd_mix(hip, chest, V3(repeating: 0.5)), foot = paw + V3(4, 0, 0)
+            var knee = simd_mix(root, paw, V3(repeating: 0.5))
+            let ahead: Float = way.x * front * (0.4 + 1.4 * up), beside: Float = way.y * left * 1.6, above: Float = way.z * high * 0.25
+            layer = ahead + beside + above > 0 ? 2 : -4
+            if fore == (front > 0) { layer += 0.5 }
+            if side * left > 0 { layer += 0.2 }
+            if fore {
+                add(root, 6.8, knee, 5.4, .foreleg, k: 3, t1: 0.5)
+            } else {
+                // Sitting down, the thigh is a round haunch over a long flat foot.
+                knee.x += 2
+                let bent = simd_mix(knee, root + V3(4, side, -2), V3(repeating: up)), thick: Float = (7.4 + 2.6 * up) * slim
+                add(root, 11 * slim, bent, thick, .hindleg, k: 3, up: V3(up, 0, 0.3 * up), t0: 0.5 * up, t1: 0.5)
+                knee = simd_mix(knee, paw - V3(12, 0, 0), V3(repeating: up))
+                if up > 0.5 { layer += 0.02 }
+            }
+            let from: Float = fore || up < 0.5 ? 0.5 : 0
+            add(knee, 5.4, paw, 5.2, fore ? .forelow : .hindlow, k: 4, t0: from)
+            add(paw, 5.6, foot, 5.5, .paw, k: 2, t0: 1)
+            out.bones.append([flat(root), flat(knee), flat(paw), flat(foot)])
+            layer += 0.05
+            let beyond: Float = far > 0 ? 0 : 0.6
+            if front + abs(left) * beyond > 0.2 {
+                for turn in [Float(-0.34), 0.34] {                                                            // toes
+                    let y: Float = atan2(left, front) * 0.45 + turn
+                    func toe(_ z: Float, _ r: Float) -> V3 { foot + V3(cos(y) * r, sin(y) * r, z) }
+                    stroke(toe(-2.8, 4.6), toe(1.2, 5.3), 0.5)
+                }
+            }
+        }
+        for side in [Float(1), -1] {
+            let away: Float = max(0, -side * left) * (1 - up), ahead: Float = 7 * away                        // the far legs show beside the near ones
+            let fp = side > 0 ? pose.fl : pose.fr, hp = side > 0 ? pose.hl : pose.hr
+            let shoulder = V3(1 + 5 * up, side * (10.5 + up), -5), reach = V3(1 + up + ahead, side * (5.2 + 1.4 * up), 0)
+            limb(chest + shoulder, fp + reach, fore: true, side: side)
+            let back: Float = (hip.x - pose.hip.x) * 0.8 - 3 - 4 * up + ahead, wide: Float = side * (4 + 4 * up + 5.5 * away)
+            let thigh = V3(-1 - up + ahead * 0.7, side * (10 + 6 * up), -3 - 2.5 * up)
+            limb(hip + thigh, hp + V3(back, wide, 0), fore: false, side: side)
+        }
+
+        // Head: a wide skull on full cheeks
+        let face = viewDir(F).z, ear = viewDir(L).z, head: Float = depth(pose.head) > depth(chest) ? 10 : -10
+        layer = head
+        add(H(-2, 0, 2.5), 18.6 * hs, H(1, 0, -4.5), 17 * hs, .head, k: 0, up: U)
+        for y in [Float(1), -1] { add(H(-1, y * 6, 2), 16 * hs, H(0, y * 9.4, -5), 15.2 * hs, .head, k: 8, up: U) }
+
+        // Ears: flaps that fold over at the corners of the head
+        for y in [Float(1), -1] {
+            let turned: Float = y * ear, e: Float = s.ears * min(1, 1 + 0.65 * turned), back = pose.earBack   // the far one looks smaller
+            let toward: Float = min(max(face * 2, -1), 1), x: Float = -1 - 8 * turned * toward
+            layer = head + y * 0.1
+            layer += turned + 0.6 * face > -0.1 ? 1 : -1
+            let bf: Float = x - 1 - 6 * back, bl: Float = y * (16.5 + 11.5 * e), bu: Float = 14.5 - 5 * e + 4 * back
+            let cf: Float = x + 1 - 7 * back, cl: Float = y * (16.5 + 8.5 * e), cu: Float = 14.5 - 11.5 * e + 5 * back
+            let a = H(x, y * 16.5, 14.5), b = H(bf, bl, bu), c = H(cf, cl, cu), r: Float = 6.2 * e * hs
+            let m = (a + b + c) * Float(1.0 / 3)
+            add(a, 3 * hs, b, 3.8 * hs, .ear, k: 0, up: F); add(a, 3 * hs, c, 3.6 * hs, .ear, k: 3, up: F)
+            add(b, 3.8 * hs, c, 3.6 * hs, .ear, k: 3, up: F); add(m, r, m, r, .ear, k: 3, up: F)
+        }
+
+        // Face: eyes like marbles, and a flat snout between them
+        for y in [Float(1), -1] {
+            let n: V3 = F * 0.92 + L * (y * 0.39), at = H(10, y * 12.4, 1), seen = viewDir(n).z
+            var above: Float = depth(at) > depth(H(14, 0, -4)) + 3 ? 4 : 2
+            if face < 0 { above = 0.5 }                                                                       // from behind, the ears are in front of them
+            layer = head + above + y * 0.1
+            let r: Float = 4.8 * s.eyeSize * hs * smooth((seen + 0.04) * 8)
+            if r > 0.5 { add(at, r, at, r, .eye, k: 0, up: n) }
+        }
+        let there: Float = face > -0.2 ? 1 : -1, lips: Float = -10.8 - 4 * pose.mouth
+        layer = head + there * 3
+        add(H(12.5, 5.4, -8.5), 6.2 * hs, H(12.5, -5.4, -8.5), 6.2 * hs, .muzzle, k: 0, up: U)
+        add(H(12.5, 0.4, -1.8), 5.6 * hs, H(12.5, -0.4, -1.8), 5.6 * hs, .muzzle, k: 4, up: U)
+        add(H(11.5, 0.8, lips), 7 * hs, H(11.5, -0.8, lips), 7 * hs, .muzzle, k: 4, up: U)
+        layer = head + there * 3.6
+        add(H(17, 1.7, -1.5), 2.4 * hs, H(17, -1.7, -1.5), 2.4 * hs, .nose, k: 0, up: U)
+        add(H(17, 0, -1.8), 2.8 * hs, H(17, 0, -3), 2.3 * hs, .nose, k: 2, up: U)
         // The tongue stays in, except for a happy pug, a woof, and a quick lick now and then.
         let lick = time.truncatingRemainder(dividingBy: 9) - 7
         var show: Float = eyes == .happy ? 0.8 : 0
-        if eyes == .open { show = min(max(min(lick, 1.1 - lick) * 6, 0), 1) * 0.7 }
+        if eyes == .open { show = clamp01(min(lick, 1.1 - lick) * 6) * 0.7 }
         show = max(show, min(1, pose.mouth * 1.5))
-        if show > 0.05 { add(H(19 + show, 0, -12.5), 2.7 * hs, H(19.5 + show, 0, -12.5 - 3.6 * show), 2.9 * hs, .tongue, k: 0, up: U) }
-    } else if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
-    if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
+        layer = head + there * 3.5
+        if show > 0.05 { add(H(18, 0, -11), 2.7 * hs, H(18.5, 0, -11 - 6 * show), 2.9 * hs, .tongue, k: 0, up: U) }
 
-    // Ears
-    let e = s.ears, back = pose.earBack
-    for side in [Float(1), -1] {
-        switch s.animal {
-        case .bunny:
-            let flop = 0.12 + back * 0.7
-            let mid = H(-3 - 18 * flop, side * 9, 12 + 22 * e), tip = H(-4 - 46 * flop, side * (11 + 6 * flop), 10 + 46 * e * (1 - flop * 0.5))
-            add(H(-1, side * 7, 11), 6, mid, 7.2, .ear, k: 5, up: F, t0: 0, t1: 0.5, side: side)
-            add(mid, 7.2, tip, 3.6, .ear, k: 3, up: F, t0: 0.5, t1: 1, side: side)
-        case .bear:
-            add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, .ear, k: 2, up: F, side: side)
-        case .dog where pug:
-            // Small and folded over at the top.
-            let fold = H(-1 - 4 * back, side * 18.5, 12), tip = H(2 - 8 * back, side * 22.5, 12 - 9.5 * e)
-            add(H(-2, side * 13, 12), 5.6, fold, 5.6, .ear, k: 2, up: F, t1: 0.5, side: side)
-            add(fold, 5.6, tip, 4.2, .ear, k: 1, up: F, t0: 0.5, side: side)
-        case .dog:
-            add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5 * e, .ear, k: 3, up: F, t1: 0.5, side: side)
-            add(H(-3 - 6 * back, side * 20, 6), 7.5 * e, H(-2 - 12 * back, side * 21, 6 - 15 * e), 6 * e, .ear, k: 2, up: F, t0: 0.5, side: side)
-        default:
-            // Two bones, wide in the middle, for a leaf shape instead of a spike.
-            let tall = (24 - 6 * back) * e * (1 - pose.tuck * 0.55)
-            let mid = H(-2.5 - 4 * back, side * (11 + 2 * back), 9 + tall * 0.5), tip = H(-4 - 11 * back, side * (13 + 6 * back), 9 + tall)
-            add(H(-2, side * 9, 7), 10.5, mid, 6.9, .ear, k: 6, up: F, t0: 0, t1: 0.5, side: side)
-            add(mid, 6.9, tip, 1.5 + pose.tuck * 3, .ear, k: 5, up: F, t0: 0.5, t1: 1, side: side)
-        }
-    }
-
-    // Legs: shoulder -> knee -> paw
-    func leg(_ root: V3, _ paw: V3, front: Bool) {
-        let bend: Float = front ? -2 : 4
-        let knee = simd_mix(root, paw, V3(repeating: 0.52)) + V3(bend, 0, 0)
-        let foot = paw + V3(3.2, 0, 0)
-        add(root, front ? 8 : 9.4, knee, 6.7, front ? .foreleg : .hindleg, k: 6, t1: 0.5)
-        add(knee, 6.7, paw, 6, front ? .forelow : .hindlow, k: 4, t0: 0.5)
-        add(paw, 6.2, foot, 6, .paw, k: 2)
-        out.bones.append([flat(root), flat(knee), flat(paw), flat(foot)])
-    }
-    leg(pose.chest + V3(0, 6, -3), pose.fl, front: true); leg(pose.chest + V3(0, -6, -3), pose.fr, front: true)
-    leg(pose.hip + V3(-1, 7, -3), pose.hl, front: false); leg(pose.hip + V3(-1, -7, -3), pose.hr, front: false)
-
-    // Tail
-    var tp = pose.hip + pose.tailBase, el = pose.tailUp, sd = pose.tailSide
-    var tailBones = [flat(pose.hip), flat(tp)]
-    let short = s.animal == .bunny || s.animal == .bear
-    if short {
-        let n = pose.hip + V3(-hr * 0.95, 0, 4)
-        add(n, 7 * s.tail, n + V3(-1, 0, 1), 7 * s.tail, s.animal == .bunny ? .white : .tail, k: 1)
-    } else if pug {
-        // A tight curl on the rump. It wags as a whole.
-        let c = pose.hip + V3(-hr * 0.95, 0, 7), wag = sd * 5 + pose.tailWave * sin(time * 6) * 2, r = 5.6 * s.tail
-        var prev = c + V3(r, 0, -r)
-        for i in 0...9 {
-            let j = Float(i), a: Float = -0.9 - j / 9 * 5.2
-            var q = c + V3(cos(a) * r, wag * j / 9 + j * 0.35, sin(a) * r)
-            if !rolling { q.z = max(q.z, 3.5) }
-            add(prev, 3.4, q, 3.4 - j * 0.1, .tail, k: i == 0 ? 4 : 0.5, up: V3(-1, 0, 0), t0: j / 10, t1: (j + 1) / 10)
-            prev = q; tailBones.append(flat(q))
-        }
-    } else {
-        let n = 18, seg = 60 * s.tail * (1 - pose.tuck * 0.55) / Float(n)
-        for i in 0..<n {
-            let dir = V3(-cos(el) * cos(sd), cos(el) * sin(sd), sin(el))
-            var q = tp + dir * seg
-            if !rolling { q.z = max(q.z, 4.5) }
-            let t0 = Float(i) / Float(n), t1 = Float(i + 1) / Float(n)
-            func rad(_ t: Float) -> Float {
-                let thin = 5.2 - 2.2 * t
-                return thin + (s.fluff - 1) * 4.2 * sin(.pi * min(1, 0.12 + t * 0.86)) + (t == 0 ? 0.8 : 0)
+        // Tail: a curl on the rump
+        let big: Float = 7.8 * s.tail * (1 + (s.fluff - 1) * 0.15) * (1 - pose.tuck * 0.35)
+        let wag: Float = pose.tailSide * 5 + pose.tailWave * sin(time * 6) * 2, aside: Float = 7 * min(max(left * 2, -1), 1)
+        let curl = hip + V3(-hr * 0.9 - 5, aside + wag, 2 - 7 * up), rump = front < -0.25
+        let root = rump ? curl : hip - V3(hr * 0.6, 0, 0), thin: Float = rump ? big : 4
+        layer = rump ? 6 : -6
+        add(root, thin, curl, big, .tail, k: 0, up: V3(-1, 0, 0)); tailBones.append(flat(curl))
+        layer += 0.05
+        if abs(left) > 0.3 {
+            var last = curl
+            for i in 0...8 {
+                let t = Float(i) / 8, a: Float = t * 4.6 - 0.6, r: Float = big * (0.16 + 0.5 * t)
+                let q = curl + V3(-cos(a) * r, 0, sin(a) * r)
+                if i > 0 { stroke(last, q, 0.55) }
+                last = q
             }
-            add(tp, rad(t0), q, rad(t1), .tail, k: i == 0 ? 7 : 1.5, up: V3(-1, 0, 0), t0: t0, t1: t1)
-            tp = q; tailBones.append(flat(q))
-            // Curls more towards the tip, with a slow wave running down it.
-            let u = Float(i) / Float(n - 1), share = 7 / Float(n) * (0.55 + 0.9 * u)
-            el += pose.tailCurl * 1.16 * share; sd += (pose.tailSideCurl + pose.tailWave * sin(time * 3.2 - u * 3.4)) * share
         }
     }
+    if pug { drawPug() } else { bones() }
 
     // Accessories
     switch s.accessory {
     case .none: break
     case .collar, .bow:
-        let n = simd_mix(pose.chest, pose.head, V3(repeating: 0.42)), f = simd_normalize(pose.head - pose.chest)
-        let fw = simd_normalize(V3(f.z, 0, -f.x) + V3(0.001, 0, 0)), r = 12.6 * max(s.chub, hs)
-        var prev = n + fw * r * 0.9
+        let n = simd_mix(pose.chest, pose.head, V3(repeating: pug ? 0 : 0.42)), f = simd_normalize(pose.head - pose.chest)      // a pug has no neck to speak of
+        let fw = simd_normalize(V3(f.z, 0, -f.x) + V3(0.001, 0, 0)), r: Float = pug ? cr * 1.02 : 12.6 * max(s.chub, hs), deep: Float = pug ? 1 : 0.9
+        var prev = n + fw * r * deep
         for i in 1...10 {
-            let a = Float(i) / 10 * 2 * .pi, q = n + (fw * cos(a) * 0.9 + V3(0, 1, 0) * sin(a)) * r
-            add(prev, 2.6, q, 2.6, .acc, k: 0); prev = q
+            let a = Float(i) / 10 * 2 * .pi, q = n + (fw * cos(a) * deep + V3(0, 1, 0) * sin(a)) * r
+            over(q, n, 5.3); add(prev, 2.6, q, 2.6, .acc, k: 0); prev = q
         }
-        let c = n + fw * (r + 2.5) - f * 1
+        let c = n + fw * (r + 2.5) - f * 1; over(c, n, 6.3)
         if s.accessory == .collar { add(c - f * 2.5, 4, c - f * 3, 4, .white, k: 0) }
         else {
             for y in [Float(1), -1] { add(c + V3(0, y * 1, 0), 1.6, c + V3(0, y * 8.5, 0) + f * 0.5, 5, .acc, k: 0) }
-            add(c + fw * 2, 2.6, c + fw * 2, 2.5, .white, k: 0)
+            over(c, n, 7.3); add(c + fw * 2, 2.6, c + fw * 2, 2.5, .white, k: 0)
         }
     case .cape:
         // Three soft strands from the shoulders, close enough to read as one cloth.
-        let back = simd_normalize(pose.hip - pose.chest), n = simd_mix(pose.chest, pose.head, V3(repeating: 0.3))
+        let back = simd_normalize(pose.hip - pose.chest), n = simd_mix(pose.chest, pose.head, V3(repeating: 0.3)), spine = simd_mix(pose.chest, pose.hip, V3(repeating: 0.5))
+        over(spine + dorsal * hr, spine, 4.6)
         for y in [Float(0), -1, 1] {
             let flap = sin(time * (4 + 13 * wind) + y * 1.3) * (0.6 + 4.4 * wind)
             let a = n + V3(-3, y * 7, 3), b = simd_mix(pose.chest, pose.hip, V3(repeating: 0.55)) + dorsal * (hr + 1.5 + 5 * wind) + V3(0, y * 9, flap * 0.4)
@@ -200,16 +308,16 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             if !rolling { c.z = max(c.z, 7); d.z = max(d.z, 5) }
             add(a, 5, b, 5.5, .acc, k: 3); add(b, 5.5, c, 6, .acc, k: 3); add(c, 6, d, 5, .acc, k: 3)
         }
-        let f = simd_normalize(pose.head - pose.chest), fw = simd_normalize(V3(f.z, 0, -f.x) + V3(0.001, 0, 0)), r = 12.4 * max(s.chub, hs), o = simd_mix(pose.chest, pose.head, V3(repeating: 0.4))
-        var prev = o + fw * r * 0.9
-        for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * 0.9 + V3(0, 1, 0) * sin(g)) * r; add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
+        let f = simd_normalize(pose.head - pose.chest), fw = simd_normalize(V3(f.z, 0, -f.x) + V3(0.001, 0, 0)), r: Float = pug ? cr * 1.02 : 12.4 * max(s.chub, hs), o = simd_mix(pose.chest, pose.head, V3(repeating: pug ? 0 : 0.4)), deep: Float = pug ? 1 : 0.9
+        var prev = o + fw * r * deep
+        for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * deep + V3(0, 1, 0) * sin(g)) * r; over(q, o, 5.3); add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
     case .santa:
-        let tilt = sin(time * 2) * 2
-        var prev = H(1, 12.5, 14.5)
-        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 + 10 * -sin(a), 12.5 * cos(a), 14.5); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
-        add(H(0, 0, 17), 11.5, H(-5, 4, 33), 5.5, .acc, k: 0)
+        let tilt = sin(time * 2) * 2, brim: Float = pug ? 17.5 : 14.5
+        var prev = H(1, 12.5, brim); layer = 23
+        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 + 10 * -sin(a), 12.5 * cos(a), brim); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
+        layer = 22; add(H(0, 0, pug ? 24.5 : 17), pug ? 10 : 11.5, H(-5, 4, 33), 5.5, .acc, k: 0)
         add(H(-5, 4, 33), 5.5, H(-12, 14 + tilt, 34), 2.6, .acc, k: 1)
-        add(H(-13, 18 + tilt, 30), 4.8, H(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
+        layer = 24; add(H(-13, 18 + tilt, 30), 4.8, H(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
     }
 
     // Face frame, colours and switches for the shader
@@ -224,6 +332,11 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.u.p1 = SIMD4(Float(s.pattern.rawValue), 3.4 * s.outlineWidth, eyes.rawValue, pose.eyeOpen)
     out.u.p2 = SIMD4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize)
     out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), pug ? 2 : 0)
+    if pug {
+        let snout = proj(world(H(12.5, 0, -7.5)))
+        out.u.headF.w = snout.x - hc.x; out.u.headL.w = snout.y - hc.y
+        out.prims = out.prims.enumerated().sorted { ($0.element.info.w, $0.offset) < ($1.element.info.w, $1.offset) }.map { $0.element }
+    }
     out.u.view.z = Float(out.prims.count); out.u.view.w = time
     out.head = V2(hc.x, hc.y)
     let e1 = flat(H(-4, 13, 38)), e2 = flat(H(-4, -13, 38))

@@ -333,7 +333,7 @@ sealed class Studio : Window
             }
             Pick(L("edit.pattern"), Skin.PatternLabels, x => (int)x.pattern, (x, i) => x.pattern = (Pattern)i);
             Tint(L("edit.mainColour"), x => x.fur, (x, v) => x.fur = v);
-            if (s.pattern != Pattern.solid || s.animal == Animal.bear || (s.flat && s.animal == Animal.dog)) Tint(L("edit.secondColour"), x => x.fur2, (x, v) => x.fur2 = v);
+            if (s.pattern != Pattern.solid || s.animal == Animal.bear || s.Pug) Tint(L("edit.secondColour"), x => x.fur2, (x, v) => x.fur2 = v);
             Tint(L("edit.insideEars"), x => x.inner, (x, v) => x.inner = v);
         }
         else if (open == 1)

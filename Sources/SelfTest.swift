@@ -128,6 +128,19 @@ enum SelfTest {
         check("a pug keeps its face when saved", pug.flat == true && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(pug))) == pug)
         func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
         check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
+        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
+        func kind(_ part: Float) -> Float { if part <= 1 { return 0 }; return part >= 3 && part <= 7 ? 3 : part }
+        var mixed = 0
+        for w in Accessory.allCases {
+            for act in [Act.sit, .walk, .roll] {
+                for k in 0..<16 {
+                    var worn = pug; worn.accessory = w; let a = Animator(); a.play(act); a.seek(0.6)
+                    let p = buildRig(a.pose, style: worn, heading: Float(k) * .pi / 8, eyes: a.eyes, spinner: -1, time: 0.6).prims
+                    for i in 1..<p.count { let was = p[i - 1].info, now = p[i].info; if now.w < was.w || (now.w == was.w && kind(now.x) != kind(was.x)) { mixed += 1 } }
+                }
+            }
+        }
+        check("a pug's shapes are painted one at a time", mixed == 0, "\(mixed)")
         for s in Style.builtins {
             let p = Powers(), hero = s.power != .none; f = fresh(); var most = 0, slow = 0.0
             func go(_ secs: Double, _ g: (Double, Int) -> MouseSample) { for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); let t = CACurrentMediaTime(); p.step(1 / 60, s.power, style: s, feet: f.pos, k: 0.72, act: f.anim.act, cue: f.cue, paw: f.pos); most = max(most, p.sparks(s, k: 0.72).count); slow = max(slow, CACurrentMediaTime() - t) } }
