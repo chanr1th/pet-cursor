@@ -20,9 +20,9 @@ struct Uniforms {
     var line = SIMD4<Float>(), inner = SIMD4<Float>(), acc = SIMD4<Float>()
     var p1 = SIMD4<Float>()         // pattern, outline width, eye mode, eye open
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
-    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, unused
+    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = flat face
 }
-enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle }
+enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue }
 
 struct RigFrame {
     var prims: [Prim] = []
@@ -79,7 +79,13 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     add(pose.chest, cr * 0.92, neckEnd, 13 * hs, .neck, k: 9, up: dorsal)
     let R = 19 * hs
     add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
-    if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
+    let pug = s.flat == true && s.animal == .dog
+    if pug {
+        // Two jowls under a short bridge, and a tongue that never quite fits.
+        for y in [Float(1), -1] { add(H(10.5, y * 5.5, -7), 8.6 * hs, H(17, y * 5.4, -8.5), 7.2 * hs, .muzzle, k: 4, up: U) }
+        add(H(11, 0, -2.5), 7 * hs, H(17.5, 0, -3.5), 6 * hs, .muzzle, k: 4, up: U)
+        add(H(21, 0.8, -14 - 2 * pose.mouth), 3.2 * hs, H(21, 1.2, -18.5 - 3 * pose.mouth), 3.4 * hs, .tongue, k: 0, up: U)
+    } else if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
     if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
 
     // Ears
@@ -93,6 +99,11 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             add(mid, 7.2, tip, 3.6, .ear, k: 3, up: F, t0: 0.5, t1: 1, side: side)
         case .bear:
             add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, .ear, k: 2, up: F, side: side)
+        case .dog where pug:
+            // Small and folded over at the top.
+            let fold = H(-1 - 4 * back, side * 16.5, 13), tip = H(2 - 8 * back, side * 20, 13 - 11 * e)
+            add(H(-2, side * 11, 12), 6, fold, 5.6, .ear, k: 2, up: F, t1: 0.5, side: side)
+            add(fold, 5.6, tip, 4.2, .ear, k: 1, up: F, t0: 0.5, side: side)
         case .dog:
             add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5 * e, .ear, k: 3, up: F, t1: 0.5, side: side)
             add(H(-3 - 6 * back, side * 20, 6), 7.5 * e, H(-2 - 12 * back, side * 21, 6 - 15 * e), 6 * e, .ear, k: 2, up: F, t0: 0.5, side: side)
@@ -125,6 +136,17 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     if short {
         let n = pose.hip + V3(-hr * 0.95, 0, 4)
         add(n, 7 * s.tail, n + V3(-1, 0, 1), 7 * s.tail, s.animal == .bunny ? .white : .tail, k: 1)
+    } else if pug {
+        // A tight curl on the rump. It wags as a whole.
+        let c = pose.hip + V3(-hr * 0.95, 0, 7), wag = sd * 5 + pose.tailWave * sin(time * 6) * 2, r = 5.6 * s.tail
+        var prev = c + V3(r, 0, -r)
+        for i in 0...9 {
+            let j = Float(i), a: Float = -0.9 - j / 9 * 5.2
+            var q = c + V3(cos(a) * r, wag * j / 9 + j * 0.35, sin(a) * r)
+            if !rolling { q.z = max(q.z, 3.5) }
+            add(prev, 3.4, q, 3.4 - j * 0.1, .tail, k: i == 0 ? 4 : 0.5, up: V3(-1, 0, 0), t0: j / 10, t1: (j + 1) / 10)
+            prev = q; tailBones.append(flat(q))
+        }
     } else {
         let n = 18, seg = 60 * s.tail * (1 - pose.tuck * 0.55) / Float(n)
         for i in 0..<n {
@@ -195,7 +217,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.u.line = SIMD4(lum < 0.25 ? l3 + (V3(repeating: 1) - l3) * 0.26 : l3 * 0.72, 1)
     out.u.p1 = SIMD4(Float(s.pattern.rawValue), 3.4 * s.outlineWidth, eyes.rawValue, pose.eyeOpen)
     out.u.p2 = SIMD4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize)
-    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), 0)
+    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), pug ? 2 : 0)
     out.u.view.z = Float(out.prims.count); out.u.view.w = time
     out.head = V2(hc.x, hc.y)
     let e1 = flat(H(-4, 13, 38)), e2 = flat(H(-4, -13, 38))

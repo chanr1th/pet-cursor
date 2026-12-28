@@ -17,9 +17,9 @@ struct Uniforms
     public V4 view, headC, headF, headL, headU, fur, fur2, eye, pupil, outline, line, inner, acc;
     public V4 p1;       // pattern, outline width, eye mode, eye open
     public V4 p2;       // mouth, spinner (-1 = none), nose, eye size
-    public V4 p3;       // shadow alpha, pupil size, animal, unused
+    public V4 p3;       // shadow alpha, pupil size, animal, 2 = flat face
 }
-enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle }
+enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue }
 
 sealed class RigFrame
 {
@@ -91,8 +91,14 @@ sealed class Rig
         Add(pose.chest, cr * 0.92f, neckEnd, 13 * hs, Part.neck, 9, dorsal);
         float R = 19 * hs;
         Add(H(-1.5f, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, Part.head, 8, U);
-        bool fox = s.animal == Animal.fox;
-        if (fox || s.animal == Animal.dog) Add(H(8, 0, -6), 10 * hs, H(fox ? 23 : 19, 0, -7), (fox ? 3.2f : 7) * hs, Part.muzzle, 5, U);
+        bool fox = s.animal == Animal.fox, flat = s.flat && s.animal == Animal.dog;
+        if (flat)
+        {   // Two jowls under a short bridge, and a tongue that never quite fits.
+            foreach (float y in new[] { 1f, -1f }) Add(H(10.5f, y * 5.5f, -7), 8.6f * hs, H(17, y * 5.4f, -8.5f), 7.2f * hs, Part.muzzle, 4, U);
+            Add(H(11, 0, -2.5f), 7 * hs, H(17.5f, 0, -3.5f), 6 * hs, Part.muzzle, 4, U);
+            Add(H(21, 0.8f, -14 - 2 * pose.mouth), 3.2f * hs, H(21, 1.2f, -18.5f - 3 * pose.mouth), 3.4f * hs, Part.tongue, 0, U);
+        }
+        else if (fox || s.animal == Animal.dog) Add(H(8, 0, -6), 10 * hs, H(fox ? 23 : 19, 0, -7), (fox ? 3.2f : 7) * hs, Part.muzzle, 5, U);
         if (s.animal == Animal.bear) Add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, Part.muzzle, 3, U);
 
         // Ears
@@ -107,6 +113,12 @@ sealed class Rig
                 Add(mid, 7.2f, tip, 3.6f, Part.ear, 3, F, 0.5f, 1, side);
             }
             else if (s.animal == Animal.bear) Add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, Part.ear, 2, F, side: side);
+            else if (flat)
+            {   // Small and folded over at the top.
+                V3 fold = H(-1 - 4 * back, side * 16.5f, 13), tip = H(2 - 8 * back, side * 20, 13 - 11 * e);
+                Add(H(-2, side * 11, 12), 6, fold, 5.6f, Part.ear, 2, F, t1: 0.5f, side: side);
+                Add(fold, 5.6f, tip, 4.2f, Part.ear, 1, F, t0: 0.5f, side: side);
+            }
             else if (s.animal == Animal.dog)
             {
                 Add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5f * e, Part.ear, 3, F, t1: 0.5f, side: side);
@@ -131,6 +143,11 @@ sealed class Rig
         {
             var n = pose.hip + new V3(-hr * 0.95f, 0, 4);
             Add(n, 7 * s.tail, n + new V3(-1, 0, 1), 7 * s.tail, s.animal == Animal.bunny ? Part.white : Part.tail, 1);
+        }
+        else if (flat)
+        {   // A tight curl on the rump. It wags as a whole.
+            var c = pose.hip + new V3(-hr * 0.95f, 0, 7); float wag = sd * 5 + pose.tailWave * sin(time * 6) * 2, r = 5.6f * s.tail; var prev = c + new V3(r, 0, -r);
+            for (int i = 0; i <= 9; i++) { float a = -0.9f - i / 9f * 5.2f; var q = c + new V3(cos(a) * r, wag * i / 9f + i * 0.35f, sin(a) * r); if (!rolling) q.z = max(q.z, 3.5f); Add(prev, 3.4f, q, 3.4f - i * 0.1f, Part.tail, i == 0 ? 4 : 0.5f, new V3(-1, 0, 0), i / 10f, (i + 1) / 10f); prev = q; tail.Add(Flat(q)); }
         }
         else
         {
@@ -181,7 +198,7 @@ sealed class Rig
         o.u.line = new V4(Line(fur.x), Line(fur.y), Line(fur.z), 1);
         o.u.p1 = new V4((int)s.pattern, 3.4f * s.outlineWidth, (int)eyes, pose.eyeOpen);
         o.u.p2 = new V4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize);
-        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, 0);
+        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, flat ? 2 : 0);
         o.u.view.z = o.prims.Count; o.u.view.w = time;
         o.head = new V2(hc.x, hc.y); o.earTop = new V2(hc.x, max(Flat(H(-4, 13, 38)).y, Flat(H(-4, -13, 38)).y));
         o.paw = Flat(V3.Mix(pose.fl, pose.fr, clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5f)) + new V3(5, 0, -4));

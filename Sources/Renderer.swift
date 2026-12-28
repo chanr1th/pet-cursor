@@ -117,12 +117,14 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
         }
         if (u.p3.z == 1 && part == 7 && pat < 6) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.rgb;                       // bear muzzle
+        if (u.p3.w == 2 && (part == 8 || (part == 12 && (best > -9e3 || nearest < .7)))) col = u.fur2.rgb;        // pug ears and muzzle
         if (part == 8 && u.p3.z != 4) {                                        // inside of the ear
             float d = w.info.w > 0 ? dEar : dEar2, low = u.p3.z == 3 ? 1.0 : smoothstep(.12, .5, T);
             col = mix(col, u.inner.rgb, cover(d + 2.9, aa * 2) * smoothstep(.15, .4, vF.z) * low);
         }
     } else if (part == 10) col = u.acc.rgb * mix(.86, 1.0, clamp(nrm.y + .7, 0.0, 1.0));
     else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
+    if (part == 13) col = float3(.93, .50, .50) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));      // tongue
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
     // Gently darker towards the ground, which gives light coats some volume
@@ -134,13 +136,15 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
 
     // Face
     if (isHead && hh > 0 && f > 0) {
-        float es = .245 * u.p2.w, ex = .43;
-        float2 e = float2(abs(l) - ex, uu - .03) / es; float fw = max(aa / u.headC.w / es * 1.1 / max(.3, abs(f)), .02);
-        if (abs(l) < 1) {
+        bool flat = u.p3.w == 2;
+        float es = .245 * u.p2.w, ex = flat ? .50 : .43, ey = flat ? .15 : .03;
+        float2 e = float2(abs(l) - ex, uu - ey) / es; float fw = max(aa / u.headC.w / es * 1.1 / max(.3, abs(f)), .02);
+        if (abs(l) < 1 && !(flat && part == 12)) {                              // a flat muzzle sits in front of the eyes
             int mode = int(u.p1.z); float open = u.p1.w;
             if (mode == 0 && open < .25) mode = 2;
             if (mode == 0) {
                 float2 g = float2(e.x, e.y / mix(.4, 1.0, open)); float r = length(g);
+                if (flat) col = mix(col, u.pupil.rgb, cover(r - 1.13, fw));
                 col = mix(col, u.eye.rgb, cover(r - 1, fw));
                 col = mix(col, u.pupil.rgb, cover(r - u.p3.y, fw));
                 float gl = u.p3.y > .8 ? .24 : .15;                              // a glint, on the same side in both eyes
@@ -148,7 +152,7 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             } else if (mode == 3) {
                 float r = length(e), a = atan2(e.y, e.x) / 6.28318 * (l > 0 ? 1 : -1);
                 float sp = abs(fract(r * 2.1 - a - u.view.w * 1.5) - .5) * 2;
-                col = mix(col, u.eye.rgb, cover(r - 1.05, fw) * smoothstep(.35, .6, sp));
+                col = mix(col, flat ? u.pupil.rgb : u.eye.rgb, cover(r - 1.05, fw) * smoothstep(.35, .6, sp));
             } else {
                 float sg = mode == 1 ? 1 : -1; float2 g = float2(e.x, (e.y * sg + .45));
                 float arc = max(abs(length(g) - 1) - .17, -(g.y - .25));
@@ -158,7 +162,8 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             }
         }
         float fa = aa / u.headC.w * 1.2;
-        if (u.p2.x > .03) {                                                     // open mouth
+        if (flat && part == 2 && u.p2.y < 0) col = mix(col, u.line.rgb, cover(max(abs(abs(l) - .09 - .10 * (uu - .5)) - .016, abs(uu - .60) - .13), fa) * .8);   // wrinkles
+        if (u.p2.x > .03 && !flat) {                                                     // open mouth
             float k = u.p2.x; float2 g = float2(l, uu + .42);
             float mth = max(length(g / float2(.20, .30 * k)) - 1, (g.y - .12 * k) / .2) * .2;
             col = mix(col, float3(.66, .13, .18), cover(mth, fa));
@@ -174,11 +179,21 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             col = mix(col, sc, cover(length(g - c) - .036, fa) * mix(.15, 1.0, on * on) * step(r, .3));
         }
     }
+    if (u.p3.w == 2 && part == 12 && vF.z > .15) {                              // a pug's smile, flat on the front of the muzzle
+        float2 q = (p - u.headC.xy) / u.headC.w - vF.xy * 1.25;
+        float2 g = float2(cross2(q, vU.xy), cross2(vL.xy, q)) / cross2(vL.xy, vU.xy); float x = abs(g.x), fa = aa / u.headC.w * 1.3;
+        float3 ink = u.fur2.rgb * .25; float k = u.p2.x;
+        if (k > .03) col = mix(col, float3(.50, .10, .13), cover((length((g + float2(0, .60 + .10 * k)) / float2(.24, .04 + .16 * k)) - 1) * .15, fa));
+        float smile = abs(length(float2(x - .17, g.y + .50)) - .17) - .03; if (g.y > -.50) smile = max(smile, g.y + .50);
+        col = mix(col, ink, cover(min(smile, max(x - .025, abs(g.y + .42) - .10)), fa));
+        float dots = min(length(float2(x - .27, g.y + .40)), min(length(float2(x - .36, g.y + .47)), length(float2(x - .36, g.y + .34))));
+        col = mix(col, ink, cover(dots - .022, fa));
+    }
     if ((u.p2.z > 0 || u.p3.z == 1 || u.p3.z == 4) && isHead && vF.z > -.25) { // nose, sits on the muzzle tip
-        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? 1.36 : (u.p3.z == 3 ? 1.12 : .97));
-        float2 c = u.headC.xy + (vF.xy * reach - vU.xy * (reach > 1.05 ? .24 : .26)) * u.headC.w;
+        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? (u.p3.w == 2 ? 1.27 : 1.36) : (u.p3.z == 3 ? 1.12 : .97));
+        float2 c = u.headC.xy + (vF.xy * reach - vU.xy * (u.p3.w == 2 ? .14 : reach > 1.05 ? .24 : .26)) * u.headC.w;
         float2 g = (p - c) / u.headC.w; float3 nc = reach > 1.05 ? float3(.1, .07, .07) : float3(.93, .50, .55);
-        float w2 = (reach > 1.05 ? .15 : .085) * max(.55, abs(vF.z)), h2 = reach > 1.05 ? .11 : .06;
+        float w2 = (u.p3.w == 2 ? .20 : reach > 1.05 ? .15 : .085) * max(.55, abs(vF.z)), h2 = reach > 1.05 ? .11 : .06;
         col = mix(col, nc, cover((length(g / float2(w2, h2)) - 1) * h2, aa / u.headC.w));
     }
 
