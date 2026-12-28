@@ -18,7 +18,7 @@ struct Uniforms
     public V4 view, headC, headF, headL, headU, fur, fur2, eye, pupil, outline, line, inner, acc;
     public V4 p1;       // pattern, outline width, eye mode, eye open
     public V4 p2;       // mouth, spinner (-1 = none), nose, eye size
-    public V4 p3;       // shadow alpha, pupil size, animal, 2 = drawn as a pug
+    public V4 p3;       // shadow alpha, pupil size, animal, 2 = drawn as a pug, 3 = as a bulldog
 }
 enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon, straw }
 
@@ -134,7 +134,7 @@ sealed class Rig
         o.u.line = new V4(Line(fur.x), Line(fur.y), Line(fur.z), 1);
         o.u.p1 = new V4((int)s.pattern, 3.4f * s.outlineWidth, (int)eyes, pose.eyeOpen);
         o.u.p2 = new V4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize);
-        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, pug ? 2 : 0);
+        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, pug ? s.bull ? 3 : 2 : 0);
         if (pug)
         {
             var flat = Proj(World(H(12.5f, 0, -7.5f))); o.u.headF.w = flat.x - hc.x; o.u.headL.w = flat.y - hc.y;
@@ -320,7 +320,7 @@ sealed class Rig
         float front = ViewDir(new V3(1, 0, 0)).z, left = ViewDir(new V3(0, 1, 0)).z, high = ViewDir(new V3(0, 0, 1)).z;     // the sides the viewer sees
         float up = clamp01(((pose.chest - pose.hip).Unit.z - 0.35f) * 2.2f);                                                  // sitting
         V3 hip = pose.hip + new V3((pose.chest.x - pose.hip.x) * 0.1f * (1 - up), 0, 0), chest = pose.chest;
-        float hr = pose.hipR * s.chub, cr = pose.chestR * s.chub * 1.06f;
+        float hr = pose.hipR * s.chub * (s.bull ? 0.94f : 1), cr = pose.chestR * s.chub * (s.bull ? 1.14f : 1.06f), jaw = s.bull ? 1.28f : 1, stance = s.bull ? 2.5f : 0;
         layer = 0;
         Add(hip, hr, chest, cr, Part.body, 0, dorsal);
         Add(chest, cr, V3.Mix(chest, pose.head, 0.5f), 14 * hs, Part.neck, 8, dorsal);
@@ -353,7 +353,7 @@ sealed class Rig
         {
             float away = max(0, -side * left) * (1 - up), ahead = 7 * away;        // the far legs show beside the near ones
             V3 fp = side > 0 ? pose.fl : pose.fr, hp = side > 0 ? pose.hl : pose.hr;
-            Limb(chest + new V3(1 + 5 * up, side * (10.5f + up), -5), fp + new V3(1 + up + ahead, side * (5.2f + 1.4f * up), 0), true, side);
+            Limb(chest + new V3(1 + 5 * up, side * (10.5f + up + stance), -5), fp + new V3(1 + up + ahead, side * (5.2f + 1.4f * up + stance), 0), true, side);
             Limb(hip + new V3(-1 - up + ahead * 0.7f, side * (10 + 6 * up), -3 - 2.5f * up), hp + new V3((hip.x - pose.hip.x) * 0.8f - 3 - 4 * up + ahead, side * (4 + 4 * up + 5.5f * away), 0), false, side);
         }
 
@@ -382,9 +382,9 @@ sealed class Rig
         }
         bool there = face > -0.2f;
         layer = head + (there ? 3 : -3);
-        Add(H(12.5f, 5.4f, -8.5f), 6.2f * hs, H(12.5f, -5.4f, -8.5f), 6.2f * hs, Part.muzzle, 0, U);
+        Add(H(12.5f, 6.8f * jaw - 1.4f, -8.5f), 6.2f * jaw * hs, H(12.5f, 1.4f - 6.8f * jaw, -8.5f), 6.2f * jaw * hs, Part.muzzle, 0, U);
         Add(H(12.5f, 0.4f, -1.8f), 5.6f * hs, H(12.5f, -0.4f, -1.8f), 5.6f * hs, Part.muzzle, 4, U);
-        Add(H(11.5f, 0.8f, -10.8f - 4 * pose.mouth), 7 * hs, H(11.5f, -0.8f, -10.8f - 4 * pose.mouth), 7 * hs, Part.muzzle, 4, U);
+        Add(H(11.5f, 14 * jaw - 13.2f, -10.8f - 4 * pose.mouth), 7 * hs, H(11.5f, 13.2f - 14 * jaw, -10.8f - 4 * pose.mouth), 7 * hs, Part.muzzle, 4, U);
         layer = head + (there ? dark || s.accessory == Accessory.glasses ? 4.5f : 3.6f : -3.6f);       // glasses sit behind the nose
         Add(H(17, 1.7f, -1.5f), 2.4f * hs, H(17, -1.7f, -1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(17, 0, -1.8f), 2.8f * hs, H(17, 0, -3), 2.3f * hs, Part.nose, 2, U);
         layer = head + (there ? 3.5f : -3.5f);

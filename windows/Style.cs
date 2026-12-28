@@ -27,6 +27,7 @@ sealed class Style
     public float chub = 1, head = 1, ears = 1, tail = 1, fluff = 1;
     public string word = "MEOW!", emoji = "\U0001F438", imageFile = null;
     public bool flat = false;       // a pug's face, for dogs
+    public bool bull = false;       // and with it, a bulldog's broad jaw
     public bool Pug => flat && animal == Animal.dog;
 
     public static string[] AnimalLabels => Enum.GetNames(typeof(Animal)).Select(n => Lang.L("animal." + n)).ToArray();
@@ -46,6 +47,7 @@ sealed class Style
         new Style { id = "bear", name = "Bear", animal = Animal.bear, fur = "8A5A3A", fur2 = "D9B48C", eye = "20130C", pupil = "160C07", pupilSize = 0.9f, eyeSize = 0.8f, inner = "D9B48C", nose = true, chub = 1.18f, word = "ROAR!" },
         new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
         new Style { id = "pug", name = "Pug", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "FFFFFF", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true },
+        new Style { id = "bulldog", name = "Bulldog", animal = Animal.dog, pattern = Pattern.patches, fur = "FBF6EC", fur2 = "6B7C92", eye = "FFFFFF", pupil = "1B2430", pupilSize = 0.7f, eyeSize = 0.92f, inner = "6B7C92", nose = true, chub = 1.4f, head = 1.16f, ears = 0.72f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
     };

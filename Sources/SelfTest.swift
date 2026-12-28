@@ -129,6 +129,9 @@ enum SelfTest {
         check("styles saved before heroes still open", (try? JSONDecoder().decode(Style.self, from: Data(old.utf8)))?.power == Power.none)
         let pug = Style.builtins.first { $0.id == "pug" }!
         check("a pug keeps its face when saved", pug.flat == true && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(pug))) == pug)
+        let bulldog = Style.builtins.first { $0.id == "bulldog" }!
+        func drawn(_ x: Style) -> Float { buildRig(Animator().pose, style: x, heading: -1.57, eyes: .open, spinner: -1, time: 0).u.p3.w }
+        check("a bulldog keeps its jaw when saved, and a pug has none", bulldog.isPug && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(bulldog))) == bulldog && drawn(bulldog) == 3 && drawn(pug) == 2)
         func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
         check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
         // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
