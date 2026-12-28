@@ -81,6 +81,7 @@ sealed class Animator
     float blinkAt = 2, twitchAt = 3, rest;      // rest: how long it has been standing or sitting around
     bool resting => act == Act.idle || act == Act.sit;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
+    public Animal who;                  // what a surprise has to suit
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
 
     public bool finished => act.Duration() is float d && t >= d;
@@ -97,7 +98,7 @@ sealed class Animator
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
-        if (a == Act.play) toy = toys.Pick();
+        if (a == Act.play) toy = toys.Pick(who);
     }
     public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; }
 

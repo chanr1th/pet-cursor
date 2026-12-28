@@ -37,13 +37,22 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 ## Toys
 
-![Batting yarn, stalking a wind-up mouse, swatting a feather, hugging a plush fish](docs/toys.png)
+![Batting yarn, stalking a wind-up mouse, swatting a feather, looking for the laser dot on its own nose, hugging a plush fish](docs/toys.png)
 
-Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a bone, a ball, a surprise, or nothing.
+Leave the mouse alone for a few seconds and your pet starts to play. Pick its toy in the **Cursor** tab, or a surprise, or nothing. Every kind of pet has its own:
+
+| Pet | Toys |
+|---|---|
+| Cat | Yarn ball, wind-up mouse, feather, laser dot, plush fish |
+| Dog | Ball, bone |
+| Fox | Wind-up mouse, feather, ball |
+| Bunny | Ball, yarn ball |
+| Bear | Plush fish, ball |
+| Other | All of them |
 
 ![A puppy with its bone, a fox bouncing a ball on its nose, a pug in sunglasses sipping juice, and a bored pug with a big bow](docs/more-toys.png)
 
-It can also put on sunglasses and sip a glass of juice, or tie on a big bow and be thoroughly bored.
+Any pet can also put on sunglasses and sip a glass of juice, or tie on a big bow and be thoroughly bored.
 
 ## 14 characters
 
@@ -55,7 +64,7 @@ There's also a pug and a bulldog, who missed the photo. Leave them alone for a m
 
 ![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw and Novahound](docs/heroes.png)
 
-Move fast or click to see their powers: lightning, fire, ice, earthquakes, shadow smoke and stars. They're at the end of the **Styles** row. You can also give a cape, a hero suit or a power to your own characters.
+Move fast or click to see their powers: lightning, fire, ice, earthquakes, shadow smoke and stars. Each is at the end of the **Styles** row of its own kind of pet. You can also give a cape, a hero suit or a power to your own characters.
 
 [Watch them in action](https://www.youtube.com/shorts/15-0VEQwVsY)
 
@@ -68,6 +77,8 @@ English, 简体中文, Français, 日本語 and Español. The app follows your c
 Yours isn't there? Click the speech bubble, then **Create a language…**. You get a small text file to translate, and **Add a language…** puts it in the app right away. To share it with everyone, see [how to translate](Languages/README.md).
 
 ## Make your own
+
+The tabs at the top of the window choose the kind of pet: Cat, Dog, Fox, Bunny, Bear or Other, which is for emoji and your own pictures. They decide which styles and toys you see.
 
 Change the colours, pattern, eyes, ears, tail and accessories (glasses, sunglasses and a birthday hat, for example), use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
 

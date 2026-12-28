@@ -100,6 +100,7 @@ final class Animator {
     private var rest: Float = 0      // how long it has been standing or sitting around
     private var resting: Bool { act == .idle || act == .sit }
     var toys = Plaything.yarn        // what it may play with
+    var who = Animal.cat             // what a surprise has to suit
     private(set) var toy = Plaything.yarn, toyTime: Float = 0, toyShow: Float = 0      // the toy in use; it pops in, and shrinks away when play stops
 
     var finished: Bool { act.duration.map { t >= $0 } ?? false }
@@ -117,7 +118,7 @@ final class Animator {
         default: break
         }
         act = a; t = 0
-        if a == .play { toy = toys.pick }
+        if a == .play { toy = toys.pick(who) }
         if a == .roll { rollAngle = 0 }
     }
     func snap() { pose = target(); motion = Pose.still }

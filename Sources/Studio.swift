@@ -98,8 +98,9 @@ struct Studio: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(nsImage: Still.badge(model.current, px: 72, look: model.look).map { NSImage(cgImage: $0, size: NSSize(width: 36, height: 36)) } ?? NSImage()).accessibilityHidden(true)
-                Text("Pet Cursor").font(.system(size: 17, weight: .bold))
-                Spacer()
+                Text("Pet Cursor").font(.system(size: 17, weight: .bold)).lineLimit(1).fixedSize()
+                kinds
+                Spacer(minLength: 0)
                 looks; languages
                 Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.system(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: model.look, style: model.current, plain: true))
                     .accessibilityLabel("Pet cursor")
@@ -117,7 +118,7 @@ struct Studio: View {
                             Button(L("stage.bones")) { stage.bones.toggle() }.buttonStyle(Pill(look: model.look, on: stage.bones)).disabled(model.current.animal == .picture)
                         }
                     }
-                    Flow { ForEach(Act.allCases) { a in Button(a.label) { stage.toys = model.toy; stage.play(a); model.sound(a) }.buttonStyle(Pill(look: model.look, on: stage.act == a)) } }
+                    Flow { ForEach(Act.allCases) { a in Button(a.label) { play(a); model.sound(a) }.buttonStyle(Pill(look: model.look, on: stage.act == a)) } }
                 }.frame(maxWidth: .infinity)
 
                 Settings(model: model, tab: $tab).frame(width: 330)
@@ -125,11 +126,29 @@ struct Studio: View {
 
             gallery.padding(.top, 12)
         }
-        .frame(minWidth: 860, minHeight: 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
-        .onChange(of: model.toy) { _, n in if n != .none { stage.toys = n; stage.play(.play) } }      // show it at once
+        .frame(minWidth: 910, minHeight: 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
+        .onChange(of: model.toy) { _, n in if n != .none { play(.play) } }      // show it at once
+        .onChange(of: model.current.animal) { _, _ in if stage.act == .play { play(.play) } }      // another pet, another toy
         .confirmationDialog(L("delete.ask", ["name": confirmDelete?.name ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
             Button(L("delete.title"), role: .destructive) { if let s = confirmDelete { model.remove(s) }; confirmDelete = nil }
         } message: { Text(L("delete.warning")) }
+    }
+
+    private func play(_ a: Act) { let who = model.current.animal; stage.anim.who = who; stage.toys = model.toy.fit(who); stage.play(a) }
+
+    /// The white pill behind the chosen one.
+    private func knob(_ on: Bool) -> some View { Capsule().fill(on ? Color.white : .clear).shadow(color: .black.opacity(on ? 0.2 : 0), radius: 1.5, y: 0.5) }
+
+    /// The kinds of pet. They decide which styles and toys there are to choose from.
+    private var kinds: some View {
+        HStack(spacing: 0) {
+            ForEach([Animal.cat, .dog, .fox, .bunny, .bear, .picture]) { a in
+                let on = model.current.animal == a, name = a == .picture ? L("group.other") : a.label
+                Button { model.visit(a) } label: {
+                    Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28).background(knob(on)).contentShape(Capsule())
+                }.buttonStyle(.plain).foregroundStyle(.black).accessibilityLabel(L("edit.character") + ": " + name).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.padding(2).background(Capsule().fill(.black.opacity(0.08)))
     }
 
     /// Which way the settings look and move.
@@ -137,7 +156,7 @@ struct Studio: View {
         HStack(spacing: 2) {
             ForEach(Look.allCases) { k in
                 Button { withAnimation(.easeOut(duration: 0.15)) { model.look = k } } label: {
-                    Group { if k == .yarn { Ball(side: 22) } else { BitView(part: .ears, f: 0.8, style: model.current, side: 24) } }.frame(width: 36, height: 28).background(Capsule().fill(model.look == k ? .white : .clear).shadow(color: .black.opacity(model.look == k ? 0.2 : 0), radius: 1.5, y: 0.5)).contentShape(Capsule())
+                    Group { if k == .yarn { Ball(side: 22) } else { BitView(part: .ears, f: 0.8, style: model.current, side: 24) } }.frame(width: 36, height: 28).background(knob(model.look == k)).contentShape(Capsule())
                 }.buttonStyle(.plain).help(L("look.title") + ": " + L("look.\(k.rawValue)")).accessibilityLabel(L("look.title") + ": " + L("look.\(k.rawValue)")).accessibilityAddTraits(model.look == k ? .isSelected : [])
             }
         }.padding(2).background(Capsule().fill(.black.opacity(0.08)))
@@ -159,14 +178,14 @@ struct Studio: View {
             HStack(spacing: 8) {
                 Text(L("gallery.title")).font(.system(size: 13, weight: .bold))
                 Spacer()
-                Button(L("gallery.surprise")) { model.add(.random()) }.buttonStyle(Pill(look: model.look))
+                Button(L("gallery.surprise")) { model.add(.random(model.current.animal)) }.buttonStyle(Pill(look: model.look))
                 Button(L("gallery.copy")) { model.duplicate() }.buttonStyle(Pill(look: model.look))
                 if !model.current.isBuiltin { Button(L("gallery.delete")) { confirmDelete = model.current }.buttonStyle(Pill(look: model.look)) }
             }.padding(.horizontal, 20)
             ScrollViewReader { sc in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(model.custom.reversed() + Style.builtins) { s in
+                        ForEach(model.shelf(model.current.animal)) { s in
                             Button { model.selected = s.id } label: {
                                 VStack(spacing: 2) {
                                     Image(nsImage: Thumbs.image(s)).frame(width: 78, height: 72)
@@ -272,11 +291,16 @@ struct CursorSettings: View {
     @ObservedObject var model: Model
     private func slider(_ t: String, _ p: Bit, _ b: Binding<Double>, _ r: ClosedRange<Double>, _ done: (() -> Void)? = nil) -> some View { PlaySlider(label: L(t), part: p, look: model.look, style: model.current, range: r, value: b, done: done) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
+    /// What this pet can play with.
+    private var toys: [Tiles.Item] {
+        let who = model.current.animal, now = model.toy.fit(who), all = [Plaything.none, .any] + Plaything.of(who)
+        return all.map { k in Tiles.Item(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46, who), on: k == now, pick: { model.toy = k }) }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             slider("cursor.size", .size, $model.size, 36...150); slider("cursor.opacity", .opacity, $model.opacity, 0.3...1)
             Divider()
-            Tiles(label: L("toy.title"), look: model.look, tint: model.look.accent, items: Plaything.allCases.map { k in .init(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46), on: k == model.toy, pick: { model.toy = k }) }, across: 3)
+            Tiles(label: L("toy.title"), look: model.look, tint: model.look.accent, items: toys, across: 3)
             Text(L("toy.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
             Divider()
             toggle("cursor.hideArrow", $model.hidePointer)

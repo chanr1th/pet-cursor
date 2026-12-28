@@ -68,7 +68,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func openStudio() {
         if window == nil {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 940, height: 730), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 990, height: 730), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Pet Cursor"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; w.delegate = self
             w.backgroundColor = NSColor(hex: model.look.pageHex); w.contentView = NSHostingView(rootView: Studio(model: model)); w.center(); window = w
         }

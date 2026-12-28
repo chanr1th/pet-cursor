@@ -23,6 +23,7 @@ final class Model: ObservableObject {
     @Published var loginError: String?
     var onToggle: ((Bool) -> Void)?, onStyle: (() -> Void)?, onLanguage: (() -> Void)?, onLook: (() -> Void)?
     private var saving: DispatchWorkItem?
+    private var last: [Animal: String] = [:]      // the pet you had of every kind
 
     init() {
         d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
@@ -36,9 +37,14 @@ final class Model: ObservableObject {
             if let l = try? JSONDecoder().decode([Style].self, from: x) { custom = l }
             else { try? FileManager.default.copyItem(at: file, to: Store.folder.appendingPathComponent("styles-unreadable-\(Int(Date().timeIntervalSince1970)).json")) }
         }
+        last[current.animal] = current.id
     }
     var all: [Style] { Style.builtins + custom }
     var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
+    /// All pets of one kind, your own first.
+    func shelf(_ a: Animal) -> [Style] { (custom.reversed() + Style.builtins).filter { $0.animal == a } }
+    /// Changes to another kind of pet: the one you had last, or else the first on the shelf.
+    func visit(_ a: Animal) { let l = shelf(a), had = last[a]; if a != current.animal { selected = l.first { $0.id == had }?.id ?? l[0].id } }
 
     /// Changing a built-in style makes a copy first, so the originals always stay.
     func edit(_ change: (inout Style) -> Void) {
@@ -54,7 +60,7 @@ final class Model: ObservableObject {
         let around = L("edit.copyName").components(separatedBy: "{name}"), a = around.first ?? "", b = around.last ?? ""
         return !(a + b).isEmpty && n.hasPrefix(a) && n.hasSuffix(b) && n.count > a.count + b.count ? n : L("edit.copyName", ["name": n])
     }
-    func remove(_ s: Style) { custom.removeAll { $0.id == s.id }; if selected == s.id { selected = "midnight" } }
+    func remove(_ s: Style) { custom.removeAll { $0.id == s.id }; if selected == s.id { selected = shelf(s.animal)[0].id } }
 
     func choosePicture() {
         let p = NSOpenPanel(); p.allowedContentTypes = [.png, .jpeg, .gif, .webP, .heic, .tiff]; p.message = L("picture.pick")
@@ -89,7 +95,7 @@ final class Model: ObservableObject {
         }
     }
     func sound(_ a: Act) { if sounds { Sounds.shared.play(a, current.animal, volume: soundVolume) } }
-    private func changed() { onStyle?() }
+    private func changed() { last[current.animal] = current.id; onStyle?() }
     private func scheduleSave() {
         saving?.cancel(); let w = DispatchWorkItem { [weak self] in self?.save() }; saving = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)

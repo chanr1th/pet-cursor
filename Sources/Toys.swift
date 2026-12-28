@@ -3,11 +3,24 @@ import simd
 
 /// What the character plays with when it is left alone.
 enum Plaything: String, CaseIterable, Identifiable {
-    case none, any, yarn, mouse, feather, fish, bone, ball, juice, bored
+    case none, any, yarn, mouse, feather, laser, fish, bone, ball, juice, bored
     var id: String { rawValue }
     var label: String { L("toy.\(rawValue)") }
-    static let real: [Plaything] = [.yarn, .mouse, .feather, .fish, .bone, .ball, .juice, .bored]
-    var pick: Plaything { self == .any ? Self.real.randomElement()! : self == .none ? .yarn : self }
+    static let real: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish, .bone, .ball, .juice, .bored]
+    /// What suits each animal. Juice and being bored are for everybody, and a picture can be anything.
+    static func of(_ a: Animal) -> [Plaything] {
+        switch a {
+        case .cat: return [.yarn, .mouse, .feather, .laser, .fish, .juice, .bored]
+        case .dog: return [.ball, .bone, .juice, .bored]
+        case .fox: return [.mouse, .feather, .ball, .juice, .bored]
+        case .bunny: return [.ball, .yarn, .juice, .bored]
+        case .bear: return [.fish, .ball, .juice, .bored]
+        case .picture: return real
+        }
+    }
+    /// The chosen toy, or the first one of an animal that it doesn't suit.
+    func fit(_ a: Animal) -> Plaything { self == .none || self == .any || Self.of(a).contains(self) ? self : Self.of(a)[0] }
+    func pick(_ a: Animal) -> Plaything { self == .any ? Self.of(a).randomElement()! : self == .none ? Self.of(a)[0] : self }
 
     /// Where the toy is after `t` seconds of play, in cat space (x forward, y left, z up). The cat's pose follows the same clock.
     /// `hold`: how much it sticks to the nose or the mouth, which this pose has at `face`.
@@ -21,6 +34,19 @@ enum Plaything: String, CaseIterable, Identifiable {
             if u > 3.1, u < 4.6 { s.p.y = sin(t * 42) * 0.7; s.turn = sin(t * 31) * 0.05 }
         case .feather:
             s.p = V3(37 + 3 * sin(t * 2.3), 15 * sin(t * 1.9), 47 + 9 * sin(t * 3.1)); s.turn = 0.45 * sin(t * 1.9 + 1.2) + 0.12 * sin(t * 9)
+        case .laser:                                            // darts about, lets itself be caught, and then sits on the nose, where nobody looks for it
+            let u: Float = fmod(t, 7), n: Int = min(4, Int(u / 0.62)), wait: V3 = Self.stops[4], paws: V3 = wait + V3(0, 0, 9)
+            s.face = V3(30, 0, 62)
+            if u < 3.3 {
+                let from: V3 = Self.stops[(n + 4) % 5], k: Float = smooth((u - 0.62 * Float(n)) / 0.19)
+                s.p = from + (Self.stops[n] - from) * k; s.p.y += sin(t * 31) * 0.4
+            } else if u < 4.2 {
+                let k: Float = smooth((u - 3.3) / 0.15)
+                s.p = wait + (paws - wait) * k
+            } else {
+                let k: Float = smooth((u - 4.2) / 0.3), back: Float = smooth((u - 6.3) / 0.3), up: V3 = paws + (s.face - paws) * k
+                s.hold = k * (1 - back); s.p = up + (wait - up) * back
+            }
         case .fish:
             let u = fmod(t, 6.4), floor = V3(42, 0, 6), held = V3(-1, 0, 53)
             if u < 2.1 { let q = frac(u / 0.7), hop = 4 * q * (1 - q); s.p = floor + V3(0, 0, 13 * hop); s.turn = sin(q * 2 * .pi) * 0.5 }
@@ -82,6 +108,8 @@ enum Plaything: String, CaseIterable, Identifiable {
     }
     /// How far the sigh of a bored one has come, 0 to 1.
     static func sigh(_ t: Float) -> Float { clamp01((fmod(t, 9) - 5.6) / 2.2) }
+    /// Where the laser dot stops on the floor. It waits for the jump at the last one.
+    static let stops: [V3] = [V3(46, 17, 1), V3(50, -15, 1), V3(40, 12, 1), V3(52, -18, 1), V3(44, 0, 1)]
     /// 1 between two moments, 0 outside, with soft ends.
     static func between(_ x: Float, _ from: Float, _ to: Float) -> Float { smooth((x - from) / 0.2 + 0.5) * (1 - smooth((x - to) / 0.2 + 0.5)) }
 
@@ -115,6 +143,26 @@ enum Plaything: String, CaseIterable, Identifiable {
                 let k = sin(q / 0.6 * .pi); p.lift = 9 * k; p.hip.z += 8 * k; p.squash = 0.06 * k; p.fl = V3(31, y + 5, z - 8); p.fr = V3(31, y - 5, z - 8)
             } else if q < 0.45 { let to = V3(30, y, z - 6 + 6 * cos(q / 0.45 * .pi)); if left { p.fl = to } else { p.fr = to } }
             else { let up = V3(23, left ? 8 : -8, 27); if left { p.fl = up } else { p.fr = up } }
+        case .laser:
+            let u: Float = fmod(t, 7), q: Float = frac(u / 0.62), look: Float = Self.between(u, 4.6, 5.3) - Self.between(u, 5.5, 6.2)
+            if u < 3.1 || u > 6.5 {                             // low in front, always one swipe too late
+                let w: Float = u > 2.3 && u < 3.1 ? 1 : 0.3
+                p.tailBase = V3(-11, 0, 5); p.tailUp = 1; p.tailSide = sin(t * 9) * 0.5; p.gaze = max(-1, min(1, y / 14))
+                p.hip = V3(-15, sin(t * 17) * 2.6 * w, 31); p.chest = V3(8, 0, 21); p.head = V3(19, y * 0.22, 37); p.headPitch = -0.16; p.headYaw = y * 0.034; p.fl = V3(24, 6, 5); p.fr = V3(24, -6, 5)
+                if u < 2.4 && q > 0.5 {
+                    let hit = V3(37, y * 0.7, q < 0.72 ? 19 : 7)
+                    if y > 0 { p.fl = hit } else { p.fr = hit }
+                }
+            } else if u < 3.4 {                                 // jump
+                p.lift = 14 * sin((u - 3.1) / 0.3 * .pi); p.squash = 0.07
+                p.hip = V3(-10, 0, 35); p.chest = V3(15, 0, 33); p.head = V3(28, 0, 49); p.headPitch = -0.25; p.fl = V3(36, 5, 20); p.fr = V3(36, -5, 20)
+            } else if u < 4.3 {                                 // got it
+                p.hip = V3(-13, 0, 35); p.chest = V3(15, 0, 21); p.head = V3(25, 0, 39); p.headPitch = -0.32; p.fl = V3(41, 5, 7); p.fr = V3(41, -5, 7)
+                p.squash = u < 3.55 ? -0.1 : 0; p.tailUp = 0.9; p.tailSide = sin(t * 11) * 0.5
+            } else {                                            // where did it go?
+                p.hip = V3(-9, 0, 18); p.chest = V3(3, 0, 38); p.head = V3(9, look * 3, 62); p.hipR = 18; p.chestR = 14; p.gaze = look; p.headYaw = look * 0.38; p.headRoll = look * 0.16; p.headPitch = 0.06
+                p.fl = V3(13, 6, 5); p.fr = V3(13, -6, 5); p.hl = V3(3, 11, 5); p.hr = V3(3, -11, 5)
+            }
         case .fish:
             let u = fmod(t, 6.4)
             if u < 2.1 {
@@ -180,6 +228,7 @@ enum Plaything: String, CaseIterable, Identifiable {
     func happy(_ t: Float) -> Bool {
         switch self {
         case .mouse: let u = fmod(t, 5.6); return u > 3.2 && u < 4.6
+        case .laser: let u = fmod(t, 7); return u > 3.5 && u < 4.2
         case .fish: let u = fmod(t, 6.4); return u > 2.6 && u < 5.3
         case .bone: let u = fmod(t, 6.6); return u > 0.6 && u < 3.2
         case .juice: let u = fmod(t, 8); return u > 5 && u < 6.3
@@ -192,14 +241,14 @@ enum Plaything: String, CaseIterable, Identifiable {
         let s = a.toy.spot(a.toyTime), h = a.heading, k = CGFloat(a.toyShow)
         func on(_ v: V3) -> CGPoint { CGPoint(x: 120 + CGFloat(v.x * cos(h) - v.y * sin(h)), y: 58 + CGFloat((v.x * sin(h) + v.y * cos(h)) * 0.42 + v.z * 0.9075)) }
         // The nose and the mouth are somewhere else on every animal.
-        let mouth = CGPoint(x: CGFloat(f.mouth.x), y: CGFloat(f.mouth.y)), nose = CGPoint(x: CGFloat(f.nose.x), y: CGFloat(f.nose.y) + 11)
-        let face = on(s.face), goal = a.toy == .ball ? nose : mouth, hold = CGFloat(s.hold), shift: CGFloat = hold * (goal.x - face.x)
+        let mouth = CGPoint(x: CGFloat(f.mouth.x), y: CGFloat(f.mouth.y)), nose = CGPoint(x: CGFloat(f.nose.x), y: CGFloat(f.nose.y) + (a.toy == .ball ? 11 : 0))
+        let face = on(s.face), goal = a.toy == .ball || a.toy == .laser ? nose : mouth, hold = CGFloat(s.hold), shift: CGFloat = hold * (goal.x - face.x)
         var p = on(s.p), low = on(V3(s.p.x, s.p.y, 0))
         p.x += shift; p.y += hold * (goal.y - face.y); low.x += shift
         var turn: CGFloat = CGFloat(s.turn) * (cos(h) <= 0 ? -1 : 1)
         if a.toy == .juice { p = CGPoint(x: CGFloat(f.cup.x), y: CGFloat(f.cup.y)); turn = CGFloat(f.lean) }
         let far = max(0.4, 1 - CGFloat(s.p.z) / 90), wide = a.toy == .fish || a.toy == .bone
-        if a.toy != .juice && a.toy != .bored { c.saveGState(); c.setFillColor(NSColor(white: 0, alpha: 0.15 * k * far).cgColor); let w: CGFloat = wide ? 26 : 19; c.fillEllipse(in: CGRect(x: low.x - w / 2 * far + 2, y: low.y - 4, width: w * far, height: 6.5 * far)); c.restoreGState() }
+        if a.toy != .juice && a.toy != .bored && a.toy != .laser { c.saveGState(); c.setFillColor(NSColor(white: 0, alpha: 0.15 * k * far).cgColor); let w: CGFloat = wide ? 26 : 19; c.fillEllipse(in: CGRect(x: low.x - w / 2 * far + 2, y: low.y - 4, width: w * far, height: 6.5 * far)); c.restoreGState() }
         if a.toy == .feather {                                  // the string goes up and fades
             let top = CGPoint(x: 120 + (p.x - 120) * 0.45, y: CGFloat(canvasH) - 4)
             for i in 0..<14 { let f = CGFloat(i) / 14, g = CGFloat(i + 1) / 14; c.setStrokeColor(NSColor(hex: "8A6A5A").withAlphaComponent((1 - f) * 0.9 * k).cgColor); c.setLineWidth(1.3)
@@ -251,6 +300,15 @@ enum Plaything: String, CaseIterable, Identifiable {
             edge(l + [oval(0, 0, 2.8, 2.8)]); for (p, k) in zip(l, ["37A6A0", "F0A33A", "E0567A"]) { fill(p, k) }
             for g in [-0.62 - spread, 0.62 + spread, 0] { line(path { $0.move(to: pt(0, 0)); $0.addLine(to: pt(sin(g) * 11, -cos(g) * 11)) }, "FFFFFF", 0.9, 0.7) }
             fill(oval(0, 0, 2.8, 2.8), "7A4B2E")
+        case .laser:                                            // only light. The tile also shows where it comes from
+            let x: CGFloat = f == nil ? 9 : 0, big: CGFloat = 1 + 0.08 * sin(t * 21)
+            func bar(_ a: CGFloat, _ b: CGFloat) -> CGPath { path { $0.move(to: pt(a, -a)); $0.addLine(to: pt(b, -b)) } }
+            func glow(_ k: String, _ r: CGFloat, _ al: CGFloat) { c.setFillColor(NSColor(hex: k).withAlphaComponent(al).cgColor); c.fillEllipse(in: CGRect(x: x - r, y: -x - r * 0.8, width: 2 * r, height: 1.6 * r)) }
+            if f == nil {
+                line(bar(-3, x), "FF3B30", 1.5, 0.6); line(bar(-14, -5), "FAFAF7", 10.4); line(bar(-7, -3.8), "FAFAF7", 7.6)
+                line(bar(-7, -3.8), "C3CCD6", 4.4); line(bar(-14, -7), "3F4A5A", 7); fill(oval(-10.5, 10.5, 1.8, 1.8), "E5483C")
+            }
+            glow("FF3B30", 8 * big, 0.2); glow("FF3B30", 5.6 * big, 0.35); glow("FF2A20", 3.6, 1); glow("FFE4DE", 1.6, 1)
         case .fish:
             let w = sin(t * 13) * 2, fin = path { $0.move(to: pt(-8, 0)); $0.addLine(to: pt(-16.5, 6.5 + w)); $0.addQuadCurve(to: pt(-16.5, -6.5 + w), control: pt(-12.5, w)); $0.closeSubpath() }
             let body = path { $0.move(to: pt(14, 0)); $0.addCurve(to: pt(-10, 0), control1: pt(8, 10.5), control2: pt(-4, 9)); $0.addCurve(to: pt(14, 0), control1: pt(-4, -9), control2: pt(8, -10.5)); $0.closeSubpath() }
@@ -307,18 +365,19 @@ enum Plaything: String, CaseIterable, Identifiable {
             c.restoreGState()
         }
     }
-    /// For the tiles in the settings.
-    static func picture(_ k: Plaything, _ side: CGFloat) -> NSImage {
+    /// For the tiles in the settings. A surprise shows the first four toys of the animal.
+    static func picture(_ k: Plaything, _ side: CGFloat, _ a: Animal) -> NSImage {
         NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
-            let one = r.width / 38
-            if k == .any {
-                for (i, t) in real.prefix(4).enumerated() { c.saveGState(); c.translateBy(x: side * (i % 2 == 0 ? 0.27 : 0.73), y: side * (i < 2 ? 0.74 : 0.25)); c.scaleBy(x: one * 0.52, y: one * 0.52); if t == .feather { c.translateBy(x: 0, y: 9) }; t.paint(c, 0.1); c.restoreGState() }
-            } else if k == .none { c.setStrokeColor(NSColor(white: 0, alpha: 0.35).cgColor); c.setLineWidth(2); let o = r.insetBy(dx: side * 0.26, dy: side * 0.26); c.strokeEllipse(in: o); c.move(to: CGPoint(x: side * 0.33, y: side * 0.33)); c.addLine(to: CGPoint(x: side * 0.67, y: side * 0.67)); c.strokePath() }
-            else {
-                let up: [Plaything: CGFloat] = [.feather: 9, .mouse: -3, .juice: -4.5, .bored: -2], big: CGFloat = one * (k == .juice ? 0.93 : 1.05)
-                c.translateBy(x: side / 2 + (k == .mouse ? 3 : 0) * one, y: side / 2 + (up[k] ?? 0) * one); c.scaleBy(x: big, y: big); k.paint(c, 0.1)
+            let one = r.width / 38, up: [Plaything: CGFloat] = [.feather: 9, .mouse: -3, .juice: -4.5, .bored: -2]
+            func put(_ t: Plaything, _ x: CGFloat, _ y: CGFloat, _ big: CGFloat) {
+                c.saveGState(); c.translateBy(x: side * x, y: side * y); c.scaleBy(x: one * big, y: one * big)
+                c.translateBy(x: t == .mouse ? 3 : 0, y: up[t] ?? 0); t.paint(c, 0.1); c.restoreGState()
             }
+            if k == .any {
+                for (i, t) in of(a).prefix(4).enumerated() { put(t, i % 2 == 0 ? 0.27 : 0.73, i < 2 ? 0.74 : 0.25, 0.52) }
+            } else if k == .none { c.setStrokeColor(NSColor(white: 0, alpha: 0.35).cgColor); c.setLineWidth(2); let o = r.insetBy(dx: side * 0.26, dy: side * 0.26); c.strokeEllipse(in: o); c.move(to: CGPoint(x: side * 0.33, y: side * 0.33)); c.addLine(to: CGPoint(x: side * 0.67, y: side * 0.67)); c.strokePath() }
+            else { put(k, 0.5, 0.5, k == .juice ? 0.93 : 1.05) }
             return true
         }
     }
