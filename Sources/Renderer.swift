@@ -377,11 +377,12 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
     c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
     return c * (1 - inside) + float4(col, 1) * inside;
 }
-// A coat with a pattern has hard edges, so it is drawn from four samples.
+// A coat with a pattern has hard edges, so pixels where the colour changes are drawn from four samples.
 fragment float4 pug(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim *pr [[buffer(1)]]) {
-    float4 c = float4(0, 0, 0, 0); int n = u.p1.x < 1 ? 1 : 4;
-    for (int k = 0; k < n; k++) c += inked(in.pos.xy + (n > 1 ? float2((k < 2 ? -.125 : -1.375) + k * .5, k * .25 - .375) : float2(0, 0)), u, pr);
-    return c / float(n);
+    float4 c = inked(in.pos.xy, u, pr); float3 e = fwidth(c.rgb);
+    if (u.p1.x < 1 || max(e.x, max(e.y, e.z)) < .06) return c;
+    c = float4(0, 0, 0, 0); for (int k = 0; k < 4; k++) c += inked(in.pos.xy + float2((k < 2 ? -.125 : -1.375) + k * .5, k * .25 - .375), u, pr);
+    return c * .25;
 }
 
 // Coat markings have hard edges, so pixels where the colour changes are drawn from four samples.
