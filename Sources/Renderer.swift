@@ -49,7 +49,7 @@ static float3 coat(constant U &u, int part, float T, float dorsal, float side, f
         if (part == 2 && hh > 0 && f > 0) m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * (u.p3.z == 1 ? 0.0 : 1.0));
         if (part == 12) m = step(dorsal, .25);
     } else if (pat == 3) {
-        if (part == 0) m = step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);
+        if (part == 0) m = u.p3.w > 2 ? step(T, .4) * step(-.1, dorsal) : step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);      // a bulldog has one big patch on its rump
         if (part == 2 && hh > 0) m = step(.0, l * 1.1 + uu * .55 - .28 + .06 * sin(uu * 9));
         if (part == 8) m = side > 0 ? 1 : 0;
         if (part == 9) m = step(.35, T);
@@ -275,8 +275,8 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
     float s = u.view.x, aa = 1.3 / s, W = clamp(1.25 / s, 1.55, 2.6), hs = u.headC.w / 19, ga = aa / hs;     // W: width of the ink, hs: size of the head
     float2 p = float2(at.x, u.view.y - at.y) / s, hq = (p - u.headC.xy) / u.headC.w; int n = int(u.view.z);
     float3 ink = u.fur2.rgb * .42, dim = float3(.88, .79, .69), col = ink;
-    float deep = 5.5 + 4.5 * smoothstep(.5, .95, abs(u.headL.z));                                           // the snout is flat in front, and rounder from the side
-    float3 h = onto(u, p - u.headC.xy, float3(19.5, 24.7, 22) * hs) * float3(1, 1.3, 1.16), z = onto(u, p - u.headC.xy - float2(u.headF.w, u.headL.w) - u.headF.xy * (6.4 - deep) * hs, float3(deep, 12.2, 10.6) * hs);
+    bool bull = u.p3.w > 2; float deep = 5.5 + 4.5 * smoothstep(.5, .95, abs(u.headL.z));                                           // the snout is flat in front, and rounder from the side
+    float3 h = onto(u, p - u.headC.xy, float3(19.5, 24.7, 22) * hs) * float3(1, 1.3, 1.16), z = onto(u, p - u.headC.xy - float2(u.headF.w, u.headL.w) - u.headF.xy * (6.4 - deep) * hs, float3(deep, bull ? 15.6 : 12.2, 10.6) * hs);
     float2 g = z.yz * float2(13.5, 11.5), j = float2(abs(g.x) - 4.8, g.y + 1.8);                            // places on the muzzle, and on the nearest jowl
     float lip = max(j.y, 4.8 - length(j));                                                                  // below 0 under the jowls, where the mouth is
     float D = 1e3, wet = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, dorsal = 0; int kind = 0; bool behind = true;
@@ -346,14 +346,18 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
                 if (u.p2.y >= 0) c = spin(u, c, h.y, h.z, fa);
             }
             if (part == 12) {
-                float k = u.p2.x, l = W / hs * .46;
-                c *= mix(.88, 1.06, smoothstep(-9.0, 8.0, g.y)); c = mix(c, c * .84, cover(lip, ga) * smoothstep(1.0, -4.0, j.y));
+                float k = u.p2.x, l = W / hs * .46; if (bull) c = u.fur.rgb;
+                c *= mix(.88, 1.06, smoothstep(-9.0, 8.0, g.y)); c = mix(c, c * (bull ? dim : float3(.84, .84, .84)), cover(lip, ga) * smoothstep(1.0, -4.0, j.y));
                 if (k > .03) c = mix(c, float3(.36, .12, .10), cover(max(lip, (length((g + float2(0, 2)) / float2(8, 2 + 7 * k)) - 1) * 3), ga));
                 float2 b = float2(j.x * .985 + j.y * .17, j.y * .985 - j.x * .17);
                 float heavy = smoothstep(.2, .45, u.eye.w); float2 m = float2(g.x - 1.2, g.y + 6.4);        // the corners of the mouth, or a pout
                 c = mix(c, ink, cover(min(arc(float2(b.x, -b.y), 1.72, 4.8), seg(g, float2(0, 4), float2(0, -1.8))) - l, ga) * (1 - heavy));
                 c = mix(c, ink, cover(min(min(arc(m, 1.25, 3), arc(m - float2(3.4, 1.4), 1.5, 1.3)), seg(g, float2(0, 4), float2(.6, -1.6))) - l, ga) * heavy);
                 c = mix(c, ink, cover(min(length(j - float2(.2, 3.4)), length(j - float2(2.6, 2.6))) - .5, ga) * smoothstep(.3, .5, z.x));
+                if (bull) {                                                                                 // two teeth of the lower jaw stick out
+                    float2 t = float2(abs(abs(g.x) - 5.2), g.y + 6.9 + 5 * k); float fang = max(t.x * .93 + t.y * .37 - 1.45, -t.y);
+                    c = mix(mix(c, ink, cover(fang - l * 1.6, ga)), float3(1, 1, .97), cover(fang, ga));
+                }
             }
             if (part == 13) { w *= .8; on = cover(lip * hs + W * .4, aa); c = mix(c, ink, cover(max(abs(g.x) - .3, (T - .5) * 5), ga)); }
             if (part == 17) {                                                                               // drool: a thin blue line, and a shine on the drop
@@ -422,7 +426,7 @@ final class Renderer {
             }
             u.headC.x -= offset.x; u.headC.y -= offset.y
         }
-        e.setRenderPipelineState(u.p3.w == 2 ? pug : pipe)
+        e.setRenderPipelineState(u.p3.w > 1 ? pug : pipe)
         e.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
         let buf = device.makeBuffer(bytes: prims, length: MemoryLayout<Prim>.stride * prims.count, options: .storageModeShared)
         e.setFragmentBuffer(buf, offset: 0, index: 1)

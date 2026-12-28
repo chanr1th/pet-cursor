@@ -20,7 +20,7 @@ struct Uniforms {
     var line = SIMD4<Float>(), inner = SIMD4<Float>(), acc = SIMD4<Float>()
     var p1 = SIMD4<Float>()         // pattern, outline width, eye mode, eye open
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
-    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug
+    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug, 3 = as a bulldog
 }
 enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon, straw }
 
@@ -186,9 +186,10 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let front = viewDir(V3(1, 0, 0)).z, left = viewDir(V3(0, 1, 0)).z, high = viewDir(V3(0, 0, 1)).z      // the sides the viewer sees
         let up = clamp01((axis.z - 0.35) * 2.2)                                                               // sitting
         let lean: Float = (pose.chest.x - pose.hip.x) * 0.1 * (1 - up)
-        let hip = pose.hip + V3(lean, 0, 0), chest = pose.chest, broad: Float = cr * 1.06
+        let bull = s.bull == true, jaw: Float = bull ? 1.28 : 1, stance: Float = bull ? 2.5 : 0, rear: Float = bull ? hr * 0.94 : hr
+        let hip = pose.hip + V3(lean, 0, 0), chest = pose.chest, broad: Float = cr * (bull ? 1.14 : 1.06)
         layer = 0
-        add(hip, hr, chest, broad, .body, k: 0, up: dorsal)
+        add(hip, rear, chest, broad, .body, k: 0, up: dorsal)
         add(chest, broad, simd_mix(chest, pose.head, V3(repeating: 0.5)), 14 * hs, .neck, k: 8, up: dorsal)
 
         func limb(_ root: V3, _ paw: V3, fore: Bool, side: Float) {
@@ -227,7 +228,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         for side in [Float(1), -1] {
             let away: Float = max(0, -side * left) * (1 - up), ahead: Float = 7 * away                        // the far legs show beside the near ones
             let fp = side > 0 ? pose.fl : pose.fr, hp = side > 0 ? pose.hl : pose.hr
-            let shoulder = V3(1 + 5 * up, side * (10.5 + up), -5), reach = V3(1 + up + ahead, side * (5.2 + 1.4 * up), 0)
+            let shoulder = V3(1 + 5 * up, side * (10.5 + up + stance), -5), reach = V3(1 + up + ahead, side * (5.2 + 1.4 * up + stance), 0)
             limb(chest + shoulder, fp + reach, fore: true, side: side)
             let back: Float = (hip.x - pose.hip.x) * 0.8 - 3 - 4 * up + ahead, wide: Float = side * (4 + 4 * up + 5.5 * away)
             let thigh = V3(-1 - up + ahead * 0.7, side * (10 + 6 * up), -3 - 2.5 * up)
@@ -265,9 +266,10 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         }
         let there: Float = face > -0.2 ? 1 : -1, lips: Float = -10.8 - 4 * pose.mouth
         layer = head + there * 3
-        add(H(12.5, 5.4, -8.5), 6.2 * hs, H(12.5, -5.4, -8.5), 6.2 * hs, .muzzle, k: 0, up: U)
+        let jowl: Float = 6.8 * jaw - 1.4, chin: Float = 14 * jaw - 13.2, thick: Float = 6.2 * jaw * hs
+        add(H(12.5, jowl, -8.5), thick, H(12.5, -jowl, -8.5), thick, .muzzle, k: 0, up: U)
         add(H(12.5, 0.4, -1.8), 5.6 * hs, H(12.5, -0.4, -1.8), 5.6 * hs, .muzzle, k: 4, up: U)
-        add(H(11.5, 0.8, lips), 7 * hs, H(11.5, -0.8, lips), 7 * hs, .muzzle, k: 4, up: U)
+        add(H(11.5, chin, lips), 7 * hs, H(11.5, -chin, lips), 7 * hs, .muzzle, k: 4, up: U)
         let tip: Float = dark || s.accessory == .glasses ? 4.5 : 3.6
         layer = head + (there > 0 ? tip : -3.6)                                                               // glasses sit behind the nose
         add(H(17, 1.7, -1.5), 2.4 * hs, H(17, -1.7, -1.5), 2.4 * hs, .nose, k: 0, up: U)
@@ -288,8 +290,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         // Tail: a curl on the rump
         let big: Float = 7.8 * s.tail * (1 + (s.fluff - 1) * 0.15) * (1 - pose.tuck * 0.35)
         let wag: Float = pose.tailSide * 5 + pose.tailWave * sin(time * 6) * 2, aside: Float = 7 * min(max(left * 2, -1), 1)
-        let curl = hip + V3(-hr * 0.9 - 5, aside + wag, 2 - 7 * up), rump = front < -0.25
-        let root = rump ? curl : hip - V3(hr * 0.6, 0, 0), thin: Float = rump ? big : 4
+        let curl = hip + V3(-rear * 0.9 - 5, aside + wag, 2 - 7 * up), rump = front < -0.25
+        let root = rump ? curl : hip - V3(rear * 0.6, 0, 0), thin: Float = rump ? big : 4
         layer = rump ? 6 : -6
         add(root, thin, curl, big, .tail, k: 0, up: V3(-1, 0, 0)); tailBones.append(flat(curl))
         layer += 0.05
@@ -468,7 +470,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.u.line = SIMD4(lum < 0.25 ? l3 + (V3(repeating: 1) - l3) * 0.26 : l3 * 0.72, 1)
     out.u.p1 = SIMD4(Float(s.pattern.rawValue), 3.4 * s.outlineWidth, eyes.rawValue, pose.eyeOpen)
     out.u.p2 = SIMD4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize)
-    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), pug ? 2 : 0)
+    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), pug ? (s.bull == true ? 3 : 2) : 0)
     if pug {
         let snout = proj(world(H(12.5, 0, -7.5)))
         out.u.headF.w = snout.x - hc.x; out.u.headL.w = snout.y - hc.y

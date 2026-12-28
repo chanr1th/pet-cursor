@@ -45,11 +45,11 @@ Leave the mouse alone for a few seconds and your cat starts to play. Pick its to
 
 It can also put on sunglasses and sip a glass of juice, or tie on a big bow and be thoroughly bored.
 
-## 13 characters
+## 14 characters
 
 ![The built-in characters](docs/characters.png)
 
-There's also a pug, who missed the photo. Leave it alone for a moment and it drools almost down to the floor, then slurps it all back up.
+There's also a pug and a bulldog, who missed the photo. Leave them alone for a moment and they drool almost down to the floor, then slurp it all back up.
 
 ## 6 superheroes (Mac only for now)
 

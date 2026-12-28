@@ -58,6 +58,7 @@ struct Style: Codable, Identifiable, Equatable {
     var imageFile: String? = nil
     var hero: Power? = nil          // optional, so styles saved before heroes existed still open
     var flat: Bool? = nil           // a pug's face, for dogs; optional for the same reason
+    var bull: Bool? = nil           // and with it, a bulldog's broad jaw
     var isPug: Bool { flat == true && animal == .dog }
     var power: Power { get { hero ?? .none } set { hero = newValue == .none ? nil : newValue } }
 
@@ -73,6 +74,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bear", name: "Bear", animal: .bear, pattern: .solid, fur: "8A5A3A", fur2: "D9B48C", eye: "20130C", pupil: "160C07", pupilSize: 0.9, eyeSize: 0.8, inner: "D9B48C", nose: true, chub: 1.18, word: "ROAR!"),
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
         Style(id: "pug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
+        Style(id: "bulldog", name: "Bulldog", animal: .dog, pattern: .patches, fur: "FBF6EC", fur2: "6B7C92", eye: "FFFFFF", pupil: "1B2430", pupilSize: 0.7, eyeSize: 0.92, inner: "6B7C92", nose: true, chub: 1.4, head: 1.16, ears: 0.72, tail: 0.6, word: "WOOF!", flat: true, bull: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
