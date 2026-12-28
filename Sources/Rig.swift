@@ -75,16 +75,22 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     let L = L0 * cr2 + U0 * sr, U = U0 * cr2 - L0 * sr
     let hs = s.head * 1.1
     func H(_ f: Float, _ l: Float, _ u: Float) -> V3 { pose.head + (F * f + L * l + U * u) * hs }
+    let pug = s.flat == true && s.animal == .dog
     let neckEnd = simd_mix(pose.chest, pose.head, V3(repeating: 0.6))
-    add(pose.chest, cr * 0.92, neckEnd, 13 * hs, .neck, k: 9, up: dorsal)
+    add(pose.chest, cr * 0.92, neckEnd, (pug ? 11 : 13) * hs, .neck, k: 9, up: dorsal)
     let R = 19 * hs
     add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
-    let pug = s.flat == true && s.animal == .dog
     if pug {
-        // Two jowls under a short bridge, and a tongue that never quite fits.
+        // Two jowls under a short bridge.
         for y in [Float(1), -1] { add(H(10.5, y * 5.5, -7), 8.6 * hs, H(17, y * 5.4, -8.5), 7.2 * hs, .muzzle, k: 4, up: U) }
         add(H(11, 0, -2.5), 7 * hs, H(17.5, 0, -3.5), 6 * hs, .muzzle, k: 4, up: U)
-        add(H(21, 0.8, -14 - 2 * pose.mouth), 3.2 * hs, H(21, 1.2, -18.5 - 3 * pose.mouth), 3.4 * hs, .tongue, k: 0, up: U)
+        for y in [Float(1), -1] { add(H(-3, y * 7.5, -1), 16 * hs, H(0, y * 7.5, -3.5), 15 * hs, .head, k: 6, up: U) }     // full cheeks
+        // The tongue stays in, except for a happy pug, a woof, and a quick lick now and then.
+        let lick = time.truncatingRemainder(dividingBy: 9) - 7
+        var show: Float = eyes == .happy ? 0.8 : 0
+        if eyes == .open { show = min(max(min(lick, 1.1 - lick) * 6, 0), 1) * 0.7 }
+        show = max(show, min(1, pose.mouth * 1.5))
+        if show > 0.05 { add(H(19 + show, 0, -12.5), 2.7 * hs, H(19.5 + show, 0, -12.5 - 3.6 * show), 2.9 * hs, .tongue, k: 0, up: U) }
     } else if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
     if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
 
@@ -101,8 +107,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, .ear, k: 2, up: F, side: side)
         case .dog where pug:
             // Small and folded over at the top.
-            let fold = H(-1 - 4 * back, side * 16.5, 13), tip = H(2 - 8 * back, side * 20, 13 - 11 * e)
-            add(H(-2, side * 11, 12), 6, fold, 5.6, .ear, k: 2, up: F, t1: 0.5, side: side)
+            let fold = H(-1 - 4 * back, side * 18.5, 12), tip = H(2 - 8 * back, side * 22.5, 12 - 9.5 * e)
+            add(H(-2, side * 13, 12), 5.6, fold, 5.6, .ear, k: 2, up: F, t1: 0.5, side: side)
             add(fold, 5.6, tip, 4.2, .ear, k: 1, up: F, t0: 0.5, side: side)
         case .dog:
             add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5 * e, .ear, k: 3, up: F, t1: 0.5, side: side)

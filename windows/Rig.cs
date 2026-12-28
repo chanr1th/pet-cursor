@@ -88,15 +88,18 @@ sealed class Rig
         F = new V3(cyaw * cp, syaw * cp, sp); V3 L0 = new V3(-syaw, cyaw, 0), U0 = V3.Cross(F, L0);
         L = L0 * cr2 + U0 * sr; U = U0 * cr2 - L0 * sr; hs = s.head * 1.1f;
         var neckEnd = V3.Mix(pose.chest, pose.head, 0.6f);
-        Add(pose.chest, cr * 0.92f, neckEnd, 13 * hs, Part.neck, 9, dorsal);
+        Add(pose.chest, cr * 0.92f, neckEnd, (s.flat && s.animal == Animal.dog ? 11 : 13) * hs, Part.neck, 9, dorsal);
         float R = 19 * hs;
         Add(H(-1.5f, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, Part.head, 8, U);
         bool fox = s.animal == Animal.fox, flat = s.flat && s.animal == Animal.dog;
         if (flat)
-        {   // Two jowls under a short bridge, and a tongue that never quite fits.
+        {   // Two jowls under a short bridge.
             foreach (float y in new[] { 1f, -1f }) Add(H(10.5f, y * 5.5f, -7), 8.6f * hs, H(17, y * 5.4f, -8.5f), 7.2f * hs, Part.muzzle, 4, U);
             Add(H(11, 0, -2.5f), 7 * hs, H(17.5f, 0, -3.5f), 6 * hs, Part.muzzle, 4, U);
-            Add(H(21, 0.8f, -14 - 2 * pose.mouth), 3.2f * hs, H(21, 1.2f, -18.5f - 3 * pose.mouth), 3.4f * hs, Part.tongue, 0, U);
+            foreach (float y in new[] { 1f, -1f }) Add(H(-3, y * 7.5f, -1), 16 * hs, H(0, y * 7.5f, -3.5f), 15 * hs, Part.head, 6, U);     // full cheeks
+            // The tongue stays in, except for a happy pug, a woof, and a quick lick now and then.
+            float lick = time % 9 - 7, show = max(min(1, pose.mouth * 1.5f), eyes == EyeMode.happy ? 0.8f : eyes == EyeMode.open ? clamp01(min(lick, 1.1f - lick) * 6) * 0.7f : 0);
+            if (show > 0.05f) Add(H(19 + show, 0, -12.5f), 2.7f * hs, H(19.5f + show, 0, -12.5f - 3.6f * show), 2.9f * hs, Part.tongue, 0, U);
         }
         else if (fox || s.animal == Animal.dog) Add(H(8, 0, -6), 10 * hs, H(fox ? 23 : 19, 0, -7), (fox ? 3.2f : 7) * hs, Part.muzzle, 5, U);
         if (s.animal == Animal.bear) Add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, Part.muzzle, 3, U);
@@ -115,8 +118,8 @@ sealed class Rig
             else if (s.animal == Animal.bear) Add(H(-2, side * 12, 12), 7 * e, H(-3 - 4 * back, side * 14, 17), 7 * e, Part.ear, 2, F, side: side);
             else if (flat)
             {   // Small and folded over at the top.
-                V3 fold = H(-1 - 4 * back, side * 16.5f, 13), tip = H(2 - 8 * back, side * 20, 13 - 11 * e);
-                Add(H(-2, side * 11, 12), 6, fold, 5.6f, Part.ear, 2, F, t1: 0.5f, side: side);
+                V3 fold = H(-1 - 4 * back, side * 18.5f, 12), tip = H(2 - 8 * back, side * 22.5f, 12 - 9.5f * e);
+                Add(H(-2, side * 13, 12), 5.6f, fold, 5.6f, Part.ear, 2, F, t1: 0.5f, side: side);
                 Add(fold, 5.6f, tip, 4.2f, Part.ear, 1, F, t0: 0.5f, side: side);
             }
             else if (s.animal == Animal.dog)

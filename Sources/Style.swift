@@ -71,7 +71,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bunny", name: "Bunny", animal: .bunny, pattern: .solid, fur: "FFF9F3", fur2: "F3DCD3", eye: "3A2B2B", pupil: "241919", pupilSize: 0.9, outline: "D9C6BF", inner: "F6B8BE", nose: true, accent: "F08CA0", word: "SQUEAK!"),
         Style(id: "bear", name: "Bear", animal: .bear, pattern: .solid, fur: "8A5A3A", fur2: "D9B48C", eye: "20130C", pupil: "160C07", pupilSize: 0.9, eyeSize: 0.8, inner: "D9B48C", nose: true, chub: 1.18, word: "ROAR!"),
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
-        Style(id: "pug", name: "Pug", animal: .dog, fur: "F2D6A6", fur2: "5E4336", eye: "FFFFFF", pupil: "1C120E", pupilSize: 0.81, eyeSize: 1.1, inner: "5E4336", nose: true, chub: 1.22, head: 1.12, word: "WOOF!", flat: true),
+        Style(id: "pug", name: "Pug", animal: .dog, fur: "F2D6A6", fur2: "5E4336", eye: "FFFFFF", pupil: "1C120E", pupilSize: 0.81, eyeSize: 1.1, inner: "5E4336", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
