@@ -24,7 +24,7 @@ enum Pattern: Int, Codable, CaseIterable, Identifiable {
 }
 
 enum Accessory: String, Codable, CaseIterable, Identifiable {
-    case none, collar, bow, santa, cape
+    case none, collar, bow, santa, cape, glasses, sunglasses, birthday
     var id: String { rawValue }
     var label: String { L("wear.\(rawValue)") }
 }
@@ -57,6 +57,8 @@ struct Style: Codable, Identifiable, Equatable {
     var emoji = "🐸"
     var imageFile: String? = nil
     var hero: Power? = nil          // optional, so styles saved before heroes existed still open
+    var flat: Bool? = nil           // a pug's face, for dogs; optional for the same reason
+    var isPug: Bool { flat == true && animal == .dog }
     var power: Power { get { hero ?? .none } set { hero = newValue == .none ? nil : newValue } }
 
     static let builtins: [Style] = [
@@ -70,6 +72,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bunny", name: "Bunny", animal: .bunny, pattern: .solid, fur: "FFF9F3", fur2: "F3DCD3", eye: "3A2B2B", pupil: "241919", pupilSize: 0.9, outline: "D9C6BF", inner: "F6B8BE", nose: true, accent: "F08CA0", word: "SQUEAK!"),
         Style(id: "bear", name: "Bear", animal: .bear, pattern: .solid, fur: "8A5A3A", fur2: "D9B48C", eye: "20130C", pupil: "160C07", pupilSize: 0.9, eyeSize: 0.8, inner: "D9B48C", nose: true, chub: 1.18, word: "ROAR!"),
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
+        Style(id: "pug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.

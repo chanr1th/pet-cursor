@@ -42,6 +42,8 @@ struct Pose {
     var rollX: Float = 0, rollY: Float = 0, lift: Float = 0, hipR: Float = 14.5
     var chestR: Float = 13.5, eyeOpen: Float = 1, mouth: Float = 0, tuck: Float = 0
     var squash: Float = 0, tailWave: Float = 0.1      // squash > 0 is tall and thin, < 0 is short and wide
+    var air: Float = 0, pant: Float = 0, drool: Float = 0, slurp: Float = 0      // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = almost on the ground), and the mouth pulling it back in
+    var shades: Float = 0, ribbon: Float = 0, lid: Float = 0, gaze: Float = 0, straw: Float = 0      // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), eyes looking to the left (1) or right (-1), and a glass of juice between the paws (its size)
 
     /// How fast each joint follows its target, and how much it swings past (1 = not at all). Loose parts swing most.
     static let speed: Pose = {
@@ -49,6 +51,7 @@ struct Pose {
         p.hip = one; p.chest = one; p.head = one * 0.82; p.fl = feet; p.fr = feet; p.hl = feet; p.hr = feet; p.tailBase = one
         p.headYaw = 0.8; p.headPitch = 0.8; p.headRoll = 0.7; p.earBack = 0.95; p.tailUp = 0.55; p.tailCurl = 0.42; p.tailSide = 0.5; p.tailSideCurl = 0.4
         p.rollX = 0.8; p.rollY = 0.8; p.lift = 1; p.hipR = 1; p.chestR = 1; p.eyeOpen = 2; p.mouth = 1.4; p.tuck = 1.2; p.squash = 0.9; p.tailWave = 0.6
+        p.air = 1; p.pant = 1.4; p.drool = 1.5; p.slurp = 1.8; p.shades = 1; p.ribbon = 0.8; p.lid = 0.8; p.gaze = 0.6; p.straw = 1
         return p
     }()
     static let calm: Pose = {
@@ -56,6 +59,7 @@ struct Pose {
         p.hip = body; p.chest = body; p.head = V3(repeating: 0.55); p.fl = feet; p.fr = feet; p.hl = feet; p.hr = feet; p.tailBase = V3(repeating: 1)
         p.headYaw = 0.6; p.headPitch = 0.5; p.headRoll = 0.5; p.earBack = 0.35; p.tailUp = 0.75; p.tailCurl = 0.7; p.tailSide = 0.5; p.tailSideCurl = 0.55
         p.rollX = 0.8; p.rollY = 1; p.lift = 0.8; p.hipR = 0.6; p.chestR = 0.6; p.eyeOpen = 1; p.mouth = 0.7; p.tuck = 1; p.squash = 0.34; p.tailWave = 1
+        p.air = 1; p.pant = 0.8; p.drool = 0.5; p.slurp = 0.8; p.shades = 1; p.ribbon = 0.5; p.lid = 1; p.gaze = 1; p.straw = 1
         return p
     }()
 
@@ -93,6 +97,8 @@ final class Animator {
     var loudness: Float = 0.7
     private(set) var wind: Float = 0 // lifts a cape: 0 hangs, 1 flies straight back
     private var blinkAt: Float = 2, twitchAt: Float = 3
+    private var rest: Float = 0      // how long it has been standing or sitting around
+    private var resting: Bool { act == .idle || act == .sit }
     var toys = Plaything.yarn        // what it may play with
     private(set) var toy = Plaything.yarn, toyTime: Float = 0, toyShow: Float = 0      // the toy in use; it pops in, and shrinks away when play stops
 
@@ -115,7 +121,7 @@ final class Animator {
         if a == .roll { rollAngle = 0 }
     }
     func snap() { pose = target(); motion = Pose.still }
-    func seek(_ x: Float) { t = x; toyTime = x; toyShow = act == .play ? 1 : 0; time = x; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
+    func seek(_ x: Float) { t = x; toyTime = x; toyShow = act == .play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
         time += dt
@@ -125,6 +131,7 @@ final class Animator {
         if held, act == .leftPaw || act == .rightPaw || act == .bothPaws, t > 0.16 { t = 0.16 } else { t += dt }
         if let d, t > d { t = d }
         if act == .play { toyTime = t }
+        rest = resting ? rest + dt : 0
         toyShow += ((act == .play ? 1 : 0) - toyShow) * (1 - exp(-(act == .play ? 9 : 16) * dt))
         phase = frac(phase + gait * dt)
         if act == .roll { rollAngle += rollSpeed * dt }
@@ -144,7 +151,8 @@ final class Animator {
         let keepRoll = act == .roll
         Pose.spring(&pose, &motion, goal, rate, min(dt, 0.05))
         if keepRoll { pose.rollY = goal.rollY; motion.rollY = 0 }
-        pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck)
+        pose.straw = toy == .juice ? toyShow : 0
+        pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon)
         pose.earBack = max(-0.15, min(1, pose.earBack))
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
     }
@@ -253,6 +261,7 @@ final class Animator {
         switch act {
         case .sit, .loading, .sleep: p.headYaw = max(-0.5, min(0.5, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         case .idle: p.headYaw = max(-0.25, min(0.25, look))
+        case .play where toy == .juice || toy == .bored: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         default: break
         }
         if act == .idle || act == .walk || act == .run {
@@ -265,9 +274,25 @@ final class Animator {
             if time > blinkAt { p.eyeOpen = 0 }
             if time > twitchAt { p.earBack += 0.3 }
         }
+        if resting { linger(&p) } else if act == .walk || act == .run { p.pant = during(time.truncatingRemainder(dividingBy: 9), 7, 8.1) }
         return p
     }
 
+    private func during(_ x: Float, _ from: Float, _ to: Float) -> Float { smooth((x - from) / 0.15) * (1 - smooth((x - to) / 0.15)) }
+    /// What a pug does when nothing happens: a sticky thread of drool sinks almost to the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
+    private func linger(_ p: inout Pose) {
+        let r: Float = rest.truncatingRemainder(dividingBy: 12.5), sink: Float = clamp01((r - 1.4) / 2.9)
+        var left: Float = 1
+        for n in 0..<3 {
+            let q: Float = (r - 4.6) / 0.38 - Float(n)
+            left -= 0.34 * smooth(q * 1.5)
+            if q > 0 && q < 1 { p.slurp = sin(q * .pi) }
+        }
+        let hang: Float = 0.07 * smooth((r - 0.9) / 0.5) + 0.93 * sink * (0.35 + 0.65 * sink)
+        p.drool = hang * max(0, left)
+        p.pant = during(r, 6, 6.4) + during(r, 7.4, 10)
+        p.air = sin(time * (act == .sit ? 2.1 : 2.4))
+    }
     private func walk(_ p: inout Pose) {
         let a: Float = 11, w = phase * 2 * .pi
         p.fl += foot(phase, a, 8); p.hr += foot(phase + 0.08, a, 7); p.fr += foot(phase + 0.5, a, 8); p.hl += foot(phase + 0.58, a, 7)

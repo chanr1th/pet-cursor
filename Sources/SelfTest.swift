@@ -69,6 +69,9 @@ enum SelfTest {
             _ = run(0.1, f) { _, _ in at(560, 500) }; check("drops the \(toy.rawValue) when the mouse moves", f.anim.act != .play); _ = run(0.4, f) { _, _ in at(560, 500) }; check("and it is gone", f.anim.toyShow < 0.02)
         }
         f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a real toy", Plaything.real.contains(f.anim.toy) && f.anim.act == .play)
+        var picked = Set<Plaything>(); for _ in 0..<1000 { picked.insert(Plaything.any.pick) }; check("and sooner or later every toy", picked.count == Plaything.real.count)
+        let full = Plaything.drink(0), little = Plaything.drink(4.6), refill = Plaything.drink(7.99)
+        check("the juice goes down, and the glass is filled again", full.level == 1 && little.level < 0.2 && little.level > 0 && refill.level > 0.98 && refill.sip < 0.01 && refill.down < 0.01, "\(little.level) \(refill.level)")
         func cues(_ secs: Double, _ g: (Double, Int) -> MouseSample) -> [Act] { let f = fresh(); var l: [Act] = []; for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); if let c = f.cue { l.append(c) } }; return l }
         check("one sound per click", cues(1) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m } == [.leftPaw])
         check("one sound per scroll", cues(1) { _, _ in var m = at(500, 500); m.scroll = 4; return m } == [.roll])
@@ -124,6 +127,100 @@ enum SelfTest {
         check("six heroes", Style.builtins.filter { $0.power != .none }.count == 6)
         let old = #"{"pattern":1,"name":"Old","accent":"E5B437","accessory":"collar","fluff":1,"outline":"FAFAF7","ears":1,"word":"MEOW!","head":1,"emoji":"🐸","pupil":"15181C","eye":"F2D24B","accessoryColor":"D8392F","animal":"cat","eyeSize":1,"outlineWidth":1,"fur2":"59626F","pupilSize":0.8,"inner":"C8A3A6","nose":true,"chub":1,"tail":1,"id":"OLD","fur":"8E97A3"}"#
         check("styles saved before heroes still open", (try? JSONDecoder().decode(Style.self, from: Data(old.utf8)))?.power == Power.none)
+        let pug = Style.builtins.first { $0.id == "pug" }!
+        check("a pug keeps its face when saved", pug.flat == true && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(pug))) == pug)
+        func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
+        check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
+        // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
+        for act in [Act.idle, .sit] {
+            let a = Animator(); a.play(act)
+            var far: Float = 0, gap: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
+            for i in 0..<660 {
+                a.step(1 / 60); far = max(far, a.pose.drool)
+                let p = buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: a.time).prims
+                for q in p where q.info.x == Part.drool.rawValue { gap = min(gap, q.b.y - q.sh.w - 1 - q.b.w) }        // from the drop down to the ground
+                guard i > 480, i < 580 else { continue }
+                var out: Float = 0
+                for q in p where q.info.x == Part.tongue.rawValue { out = q.a.y - q.b.y }
+                short = min(short, out); long = max(long, out)
+                for q in p where q.info.x == Part.body.rawValue { thin = min(thin, q.b.w); wide = max(wide, q.b.w) }
+            }
+            check("a pug drools while it can \(act.rawValue), but never on the floor", far > 0.95 && gap > 0 && gap < 4 && a.pose.drool < 0.01, "\(far) \(gap)")
+            check("and then it pants", short > 0 && long - short > 2 && wide > thin * 1.05, "\(short) \(long)")
+        }
+        f = fresh(); _ = run(2.7, f) { _, _ in at(500, 500) }
+        let wet = f.anim.pose.drool > 0.8, puppy = Style.builtins.first { $0.id == "puppy" }!
+        let dry = buildRig(f.anim.pose, style: puppy, heading: -1.57, eyes: f.anim.eyes, spinner: -1, time: 0).prims
+        check("only a pug drools", !dry.contains { $0.info.x == Part.drool.rawValue || $0.info.x == Part.tongue.rawValue })
+        _ = run(0.2, f) { _, _ in at(560, 500) }
+        check("the drool is gone when the mouse moves", wet && f.anim.pose.drool < 0.02, "\(f.anim.pose.drool)")
+        var spilt = 0
+        for act in [Act.walk, .run, .play, .sleep, .drag] { let a = Animator(); a.play(act); for _ in 0..<900 { a.step(1 / 60); if a.pose.drool > 0 { spilt += 1 } } }
+        check("no drool on the go", spilt == 0, "\(spilt)")
+        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
+        func kind(_ part: Float) -> Float { if part <= 1 { return 0 }; return part >= 3 && part <= 7 ? 3 : part }
+        var mixed = 0
+        let scenes: [(Act, Float, Plaything)] = [(.sit, 0.6, .yarn), (.sit, 4.4, .yarn), (.walk, 0.6, .yarn), (.roll, 0.6, .yarn), (.play, 2, .juice), (.play, 2, .bored)]
+        for w in Accessory.allCases {
+            for (act, sec, toy) in scenes {
+                for k in 0..<16 {
+                    var worn = pug; worn.accessory = w; let a = Animator(); a.toys = toy; a.play(act); a.seek(sec)
+                    let p = buildRig(a.pose, style: worn, heading: Float(k) * .pi / 8, eyes: a.eyes, spinner: -1, time: sec).prims
+                    for i in 1..<p.count { let was = p[i - 1].info, now = p[i].info; if now.w < was.w || (now.w == was.w && kind(now.x) != kind(was.x)) { mixed += 1 } }
+                }
+            }
+        }
+        check("a pug's shapes are painted one at a time", mixed == 0, "\(mixed)")
+        // Glasses and hats fit everybody, and dark glasses hide the eyes.
+        func dressed(_ who: Style, _ w: Accessory) -> RigFrame { var c = who; c.accessory = w; let a = Animator(); a.play(.sit); a.seek(0.6); return buildRig(a.pose, style: c, heading: -1.57, eyes: a.eyes, spinner: -1, time: 0.6) }
+        func has(_ r: RigFrame, _ part: Part) -> Bool { r.prims.contains { $0.info.x == part.rawValue } }
+        var bare = 0, blind = 0
+        for s in Style.builtins where s.animal != .picture {
+            let clear = dressed(s, .glasses), dark = dressed(s, .sunglasses), party = dressed(s, .birthday)
+            if !has(clear, .glass) || !has(dark, .glass) || !has(party, .hat) { bare += 1 }
+            if clear.u.headU.w != 0 || dark.u.headU.w != 1 { blind += 1 }
+        }
+        check("everybody can wear glasses and a party hat", bare == 0, "\(bare)")
+        check("only dark glasses hide the eyes", blind == 0 && !has(dressed(pug, .sunglasses), .eye) && has(dressed(pug, .glasses), .eye), "\(blind)")
+        // The nose is in front of all glasses, and a snout is in front of dark ones. On a pug the layers say so, and on the others the glasses know where the snout is.
+        let ways: [Float] = [-2.35, -1.57, -0.8]
+        func layers(_ r: RigFrame, _ part: Part) -> [Float] { r.prims.filter { $0.info.x == part.rawValue }.map { $0.info.w } }
+        func seen(_ who: Style, _ w: Accessory, _ act: Act, _ sec: Float, _ heading: Float) -> RigFrame {
+            var c = who; c.accessory = w; let a = Animator(); a.toys = .juice; a.heading = heading; a.play(act); a.seek(sec)
+            return buildRig(a.pose, style: c, heading: heading, eyes: a.eyes, spinner: -1, time: sec)
+        }
+        var covered = 0, lost = 0
+        for h in ways {
+            let clear = seen(pug, .glasses, .sit, 0.6, h), dark = seen(pug, .sunglasses, .sit, 0.6, h), snout = layers(dark, .muzzle)
+            if layers(clear, .glass).max()! >= layers(clear, .nose).min()! { covered += 1 }
+            if layers(dark, .glass).max()! >= snout.min()! || snout.max()! >= layers(dark, .nose).min()! { covered += 1 }
+        }
+        for s in Style.builtins where s.animal != .picture && !s.isPug {
+            let long = s.animal == .fox || s.animal == .dog || s.animal == .bear, lenses = layers(seen(s, .sunglasses, .sit, 0.6, -1.57), .glass)
+            if long != lenses.allSatisfy({ $0 > 0 }) { lost += 1 }
+        }
+        check("a pug's nose is in front of its glasses", covered == 0, "\(covered)")
+        check("other snouts are in front of sunglasses", lost == 0, "\(lost)")
+        // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.
+        func gap(_ who: Style, _ sec: Float, _ heading: Float) -> Float {
+            let r = seen(who, .none, .play, sec, heading), c: Float = cos(r.lean), n: Float = sin(r.lean)
+            let x: Float = r.cup.x + r.tip.x * c - r.tip.y * n - r.mouth.x, y: Float = r.cup.y + r.tip.x * n + r.tip.y * c - r.mouth.y
+            return sqrt(x * x + y * y)
+        }
+        var sips: Float = 0, rests: Float = 99
+        for s in Style.builtins { for h in ways { sips = max(sips, gap(s, 1.6, h)); if s.animal != .picture { rests = min(rests, gap(s, 5.6, h)) } } }
+        check("the straw is in the mouth while drinking", sips < 8, "\(sips)")
+        check("and out of it when the glass is down", rests > 8, "\(rests)")
+        // Two games bring something to wear, and take it away again.
+        for toy in [Plaything.juice, .bored] {
+            var hat = pug; hat.accessory = .birthday; f = left(toy); _ = run(18, f) { _, _ in at(500, 500) }
+            let juice = toy == .juice, lid = f.anim.pose.lid, during = buildRig(f.anim.pose, style: hat, heading: -1.57, eyes: f.anim.eyes, spinner: -1, time: 0)
+            _ = run(1, f) { _, _ in at(560, 500) }
+            let after = buildRig(f.anim.pose, style: hat, heading: -1.57, eyes: f.anim.eyes, spinner: -1, time: 0)
+            let wore = has(during, juice ? .glass : .ribbon) && has(during, .hat) == juice && (lid > 0.3) != juice
+            let tidy = !has(after, .glass) && !has(after, .ribbon) && has(after, .hat) && f.anim.pose.lid < 0.02
+            check("\(toy.rawValue) dresses up and tidies up", wore && tidy, "\(lid) \(f.anim.pose.lid)")
+        }
         for s in Style.builtins {
             let p = Powers(), hero = s.power != .none; f = fresh(); var most = 0, slow = 0.0
             func go(_ secs: Double, _ g: (Double, Int) -> MouseSample) { for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); let t = CACurrentMediaTime(); p.step(1 / 60, s.power, style: s, feet: f.pos, k: 0.72, act: f.anim.act, cue: f.cue, paw: f.pos); most = max(most, p.sparks(s, k: 0.72).count); slow = max(slow, CACurrentMediaTime() - t) } }
@@ -190,7 +287,7 @@ enum SelfTest {
             } }
             m.selected = "frog"; shot(Studio(model: m, tab: 2), "\(l.id)-emoji", CGSize(width: 940, height: 730))
             for (k, id) in [(Look.yarn, "marmalade"), (.parts, "midnight")] { m.look = k; m.selected = id; shot(LanguagePicker(model: m) {}, "\(l.id)-picker-\(k.rawValue)"); shot(CatMenu(model: m, yarnOut: false, throwYarn: {}, customize: {}, quit: {}), "\(l.id)-menu-\(k.rawValue)") }
-            for s in [Style.builtins[0], Style.builtins[12], Style.builtins[17]] { if let i = Still.image(s, act: .meow, t: 0.5, scale: 2) { Still.png(i, "\(dir)/\(l.id)-says-\(s.id).png") } }
+            for s in Style.builtins.filter({ ["midnight", "voltpaw", "novahound"].contains($0.id) }) { if let i = Still.image(s, act: .meow, t: 0.5, scale: 2) { Still.png(i, "\(dir)/\(l.id)-says-\(s.id).png") } }
         }
         (m.language, m.selected, m.look) = was
     }

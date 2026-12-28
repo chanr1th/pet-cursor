@@ -240,7 +240,7 @@ struct StyleEditor: View {
                 } else {
                     tiles(L("edit.pattern"), Pattern.allCases, s.pattern, \.label, { $0.pattern = $1 }) { $0.pattern = $1 }
                     color(L("edit.mainColour"), \.fur)
-                    if s.pattern != .solid || s.animal == .bear { color(L("edit.secondColour"), \.fur2) }
+                    if s.pattern != .solid || s.animal == .bear || s.isPug { color(L("edit.secondColour"), \.fur2) }
                     color(L("edit.insideEars"), \.inner)
                 }
             case 1:

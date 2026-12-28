@@ -63,6 +63,8 @@ static class SelfTest
             Go(0.1, f, (t, i) => At(560, 500)); Check("drops the " + toy + " when the mouse moves", f.anim.act != Act.play); Go(0.4, f, (t, i) => At(560, 500)); Check("and it is gone", f.anim.toyShow < 0.02f);
         }
         f = Left(Plaything.none); Check("no toy, no play", !Go(39, f, (t, i) => At(500, 500)).Contains(Act.play)); f = Left(Plaything.any); Go(18, f, (t, i) => At(500, 500)); Check("surprise picks a real toy", Toys.Real.Contains(f.anim.toy) && f.anim.act == Act.play);
+        Check("and sooner or later every toy", Enumerable.Range(0, 1000).Select(i => Plaything.any.Pick()).Distinct().Count() == Toys.Real.Length);
+        Toys.Drink(0, out _, out float full, out _); Toys.Drink(4.6f, out _, out float little, out _); Toys.Drink(7.99f, out float sip, out float refill, out float down); Check("the juice goes down, and the glass is filled again", full == 1 && little < 0.2f && little > 0 && refill > 0.98f && sip < 0.01f && down < 0.01f, little + " " + refill);
         Check("one sound per click", Cues(1, (t, i) => Still500((n, b) => b.m.leftClicks = n == 2 ? 1 : 0, i)).SequenceEqual(new[] { Act.leftPaw })); Check("one sound per scroll", Cues(1, (t, i) => Still500((n, b) => b.m.scroll = 4, i)).SequenceEqual(new[] { Act.roll }));
         Check("one sound per volume change", Cues(1, (t, i) => Still500((n, b) => b.m.volume = n == 1 ? 0.5f : (float?)null, i)).SequenceEqual(new[] { Act.meow }));
         Check("hard shake sounds once", Cues(1.6, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)).SequenceEqual(new[] { Act.fall })); Check("moving and resting are silent", Cues(60, (t, i) => At(500 + Math.Min(400, 300 * t), 500)).Count == 0);
@@ -76,6 +78,67 @@ static class SelfTest
         var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "ja", "es" }.All(ids.Contains), string.Join(" ", ids));
         foreach (var l in Lang.All.Where(l => l.file == null && l.id != "en")) { var gone = en.Keys.Where(k => Language.Base(k) == k && !l.texts.ContainsKey(k)).ToArray(); Check(l.code + " is complete", gone.Length == 0, string.Join(" ", gone)); }
         var need = Enum.GetNames(typeof(Act)).Select(x => "move." + x).Concat(Enum.GetNames(typeof(Plaything)).Select(x => "toy." + x)).Concat(Enum.GetNames(typeof(Animal)).Select(x => "animal." + x)).Concat(Enum.GetNames(typeof(Pattern)).Select(x => "pattern." + x)).Concat(Enum.GetNames(typeof(Accessory)).Select(x => "wear." + x)).Concat(Style.Builtins.Select(x => "style." + x.id)).Where(k => !en.ContainsKey(k)).ToArray(); Check("every move and style has a text", need.Length == 0, string.Join(" ", need));
+        var pug = Style.Builtins.First(x => x.id == "pug"); Check("a pug keeps its face when saved", pug.flat && Style.FromJson(pug.ToJson()).Key == pug.Key && !Style.FromJson(new Dictionary<string, object>()).flat);
+        bool Tongue(Act act, float t) { var a = new Animator(); a.play(act); a.seek(t); return Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, t).prims.Any(x => x.info.x == (float)Part.tongue); }
+        Check("a pug's tongue comes out now and then, not always", !Tongue(Act.idle, 1) && !Tongue(Act.run, 1) && !Tongue(Act.sleep, 2) && Tongue(Act.idle, 7.5f) && Tongue(Act.meow, 0.3f) && Tongue(Act.purr, 0.5f));
+        // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
+        foreach (var act in new[] { Act.idle, Act.sit })
+        {
+            var a = new Animator(); a.play(act); float far = 0, gap = 99; List<float> tongues = new List<float>(), chests = new List<float>();
+            for (int i = 0; i < 660; i++)
+            {
+                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, a.time).prims;
+                foreach (var q in p.Where(x => x.info.x == (float)Part.drool)) gap = Math.Min(gap, q.b.y - q.sh.w - 1 - q.b.w);        // from the drop down to the ground
+                if (i > 480 && i < 580) { tongues.Add(p.Where(x => x.info.x == (float)Part.tongue).Select(x => x.a.y - x.b.y).DefaultIfEmpty(0).Max()); chests.Add(p.First(x => x.info.x == (float)Part.body).b.w); }
+            }
+            Check("a pug drools while it can " + act + ", but never on the floor", far > 0.95f && gap > 0 && gap < 4 && a.pose.drool < 0.01f, far + " " + gap);
+            Check("and then it pants", tongues.Min() > 0 && tongues.Max() - tongues.Min() > 2 && chests.Max() > chests.Min() * 1.05f, tongues.Min() + " " + tongues.Max());
+        }
+        f = Fresh(); Go(2.7, f, (t, i) => At(500, 500)); bool wet = f.anim.pose.drool > 0.8f; var puppy = Style.Builtins.First(x => x.id == "puppy");
+        Check("only a pug drools", !Rig.Build(f.anim.pose, puppy, -1.57f, f.anim.eyes, -1, 0).prims.Any(x => x.info.x == (float)Part.drool || x.info.x == (float)Part.tongue));
+        Go(0.2, f, (t, i) => At(560, 500)); Check("the drool is gone when the mouse moves", wet && f.anim.pose.drool < 0.02f, f.anim.pose.drool);
+        Check("no drool on the go", new[] { Act.walk, Act.run, Act.play, Act.sleep, Act.drag }.All(act => { var a = new Animator(); a.play(act); for (int i = 0; i < 900; i++) { a.step(1 / 60f); if (a.pose.drool > 0) return false; } return true; }));
+        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
+        int Kind(V4 i) => i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
+        int mixed = 0;
+        foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var (act, sec, toy) in new[] { (Act.sit, 0.6f, Plaything.yarn), (Act.sit, 4.4f, Plaything.yarn), (Act.walk, 0.6f, Plaything.yarn), (Act.roll, 0.6f, Plaything.yarn), (Act.play, 2, Plaything.juice), (Act.play, 2, Plaything.bored) }) for (int k = 0; k < 16; k++)
+        {
+            var worn = pug.Copy(); worn.accessory = w; var a = new Animator { toys = toy }; a.play(act); a.seek(sec);
+            var p = Rig.Build(a.pose, worn, k * M.PI / 8, a.eyes, -1, sec).prims;
+            for (int i = 1; i < p.Count; i++) if (p[i].info.w < p[i - 1].info.w || p[i].info.w == p[i - 1].info.w && Kind(p[i].info) != Kind(p[i - 1].info)) mixed++;
+        }
+        Check("a pug's shapes are painted one at a time", mixed == 0, mixed + "");
+        // Glasses and hats fit everybody. Dark glasses hide the eyes, and nobody ever has more parts than the shader can draw.
+        RigFrame Dressed(Style who, Accessory w, Act act, float sec, float heading, Plaything toy = Plaything.yarn) { var c = who.Copy(); c.accessory = w; var a = new Animator { toys = toy, heading = heading }; a.play(act); a.seek(sec); return Rig.Build(a.pose, c, heading, a.eyes, -1, sec); }
+        bool Has(RigFrame r, Part part) => r.prims.Any(x => x.info.x == (float)part);
+        var animals = Style.Builtins.Where(x => x.animal != Animal.picture).ToArray(); int crowd = 0;
+        Check("everybody can wear glasses and a party hat", animals.All(x => Has(Dressed(x, Accessory.glasses, Act.sit, 0.6f, -1.57f), Part.glass) && Has(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass) && Has(Dressed(x, Accessory.birthday, Act.sit, 0.6f, -1.57f), Part.hat)));
+        Check("only dark glasses hide the eyes", animals.All(x => Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f).u.headU.w == 1 && Dressed(x, Accessory.glasses, Act.sit, 0.6f, -1.57f).u.headU.w == 0) && !Has(Dressed(pug, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.eye) && Has(Dressed(pug, Accessory.glasses, Act.sit, 0.6f, -1.57f), Part.eye));
+        // The nose is in front of all glasses, and a snout is in front of dark ones. On a pug the layers say so, and on the others the glasses know where the snout is.
+        var ways = new[] { -2.35f, -1.57f, -0.8f }; IEnumerable<float> Layers(RigFrame r, Part part) => r.prims.Where(x => x.info.x == (float)part).Select(x => x.info.w);
+        Check("a pug's nose is in front of its glasses", ways.All(h =>
+        {
+            RigFrame clear = Dressed(pug, Accessory.glasses, Act.sit, 0.6f, h), dark = Dressed(pug, Accessory.sunglasses, Act.sit, 0.6f, h);
+            return Layers(clear, Part.glass).Max() < Layers(clear, Part.nose).Min() && Layers(dark, Part.glass).Max() < Layers(dark, Part.muzzle).Min() && Layers(dark, Part.muzzle).Max() < Layers(dark, Part.nose).Min();
+        }));
+        Check("other snouts are in front of sunglasses", animals.Where(x => !x.Pug).All(x => (x.animal == Animal.fox || x.animal == Animal.dog || x.animal == Animal.bear) == Layers(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass).All(q => q > 0)));
+        // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.
+        float Gap(Style who, float sec, float heading) { var r = Dressed(who, Accessory.none, Act.play, sec, heading, Plaything.juice); float cl = M.cos(r.lean), sl = M.sin(r.lean); return M.hypot(r.cup.x + r.tip.x * cl - r.tip.y * sl - r.mouth.x, r.cup.y + r.tip.x * sl + r.tip.y * cl - r.mouth.y); }
+        float sips = Style.Builtins.Max(x => ways.Max(h => Gap(x, 1.6f, h))), rests = animals.Min(x => ways.Min(h => Gap(x, 5.6f, h)));
+        Check("the straw is in the mouth while drinking", sips < 8, sips); Check("and out of it when the glass is down", rests > 8, rests);
+        foreach (var x in animals) foreach (Accessory w in Enum.GetValues(typeof(Accessory))) for (int k = 0; k < 4; k++)
+        {
+            foreach (Act act in Enum.GetValues(typeof(Act))) crowd = Math.Max(crowd, Dressed(x, w, act, 0.4f, k * M.PI / 2 + 0.7f).prims.Count);
+            foreach (var toy in Toys.Real) crowd = Math.Max(crowd, Dressed(x, w, Act.play, 2, k * M.PI / 2 + 0.7f, toy).prims.Count);
+        }
+        Check("nobody has too many parts", crowd > 40 && crowd <= 100, crowd);
+        // Two games bring something to wear, and take it away again.
+        foreach (var toy in new[] { Plaything.juice, Plaything.bored })
+        {
+            var hat = pug.Copy(); hat.accessory = Accessory.birthday; f = Left(toy); Go(18, f, (t, i) => At(500, 500)); bool juice = toy == Plaything.juice; float lid = f.anim.pose.lid; var part = juice ? Part.glass : Part.ribbon;
+            var during = Rig.Build(f.anim.pose, hat, -1.57f, f.anim.eyes, -1, 0); Go(1, f, (t, i) => At(560, 500)); var after = Rig.Build(f.anim.pose, hat, -1.57f, f.anim.eyes, -1, 0);
+            Check(toy + " dresses up and tidies up", Has(during, part) && Has(during, Part.hat) == juice && lid > 0.3f != juice && !Has(after, Part.glass) && !Has(after, Part.ribbon) && Has(after, Part.hat) && f.anim.pose.lid < 0.02f, lid + " " + f.anim.pose.lid);
+        }
         Lang.Use("en"); Check("English stays as it was", Style.Builtins.All(x => x.Title == x.name && x.Says == x.word) && Lang.L("menu.off") == "Turn off" && Lang.L("cursor.login") == "Open when I sign in");
         string Finds(params string[] w) => Lang.Match(w)?.id;
         Check("follows the computer", Finds("fr-CA") == "fr" && Finds("zh-CN") == "zh-Hans" && Finds("es-MX") == "es" && Finds("ja") == "ja" && Finds("xx", "ja-JP") == "ja" && Finds("en-GB", "fr") == "en" && Finds("") == null); Check("Traditional Chinese readers don't get Simplified", Finds("zh-Hant-TW") == null && Finds("zh-HK") == null);

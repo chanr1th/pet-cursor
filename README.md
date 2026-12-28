@@ -39,11 +39,17 @@ It also has a ball of yarn you can throw around the screen (in the same menu).
 
 ![Batting yarn, stalking a wind-up mouse, swatting a feather, hugging a plush fish](docs/toys.png)
 
-Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a surprise, or nothing.
+Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a bone, a ball, a surprise, or nothing.
 
-## 12 characters
+![A puppy with its bone, a fox bouncing a ball on its nose, a pug in sunglasses sipping juice, and a bored pug with a big bow](docs/more-toys.png)
+
+It can also put on sunglasses and sip a glass of juice, or tie on a big bow and be thoroughly bored.
+
+## 13 characters
 
 ![The built-in characters](docs/characters.png)
+
+There's also a pug, who missed the photo. Leave it alone for a moment and it drools almost down to the floor, then slurps it all back up.
 
 ## 6 superheroes (Mac only for now)
 
@@ -63,7 +69,7 @@ Yours isn't there? Click the speech bubble, then **Create a language…**. You g
 
 ## Make your own
 
-Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
+Change the colours, pattern, eyes, ears, tail and accessories (glasses, sunglasses and a birthday hat, for example), use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
 
 The settings come in two designs, red yarn and golden cat parts. Switch between them at the top of the window.
 
