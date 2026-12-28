@@ -61,7 +61,7 @@ sealed unsafe class Renderer
         foreach (var t in targets) Free(t);
         targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref ctx); Release(ref dev); Create();
     }
-    /// One part of cat.hlsl. It was compiled when the app was built, see CatCursor.csproj.
+    /// One part of cat.hlsl. It was compiled when the app was built, see PetCursor.csproj.
     IntPtr Shader(int make, string part, string what)
     {
         byte[] code; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat." + part)) using (var m = new MemoryStream()) { r.CopyTo(m); code = m.ToArray(); }

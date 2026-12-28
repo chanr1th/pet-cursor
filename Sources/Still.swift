@@ -85,7 +85,7 @@ enum Still {
         guard let c = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
         c.setFillColor(NSColor(hex: "F4F4F2").cgColor); c.fill(CGRect(x: 0, y: 0, width: W, height: H))
         for (n, toy) in Plaything.real.enumerated() { for side in 0..<2 {
-            let a = Animator(), s = Style.builtins[[1, 0, 8, 4, 9, 6, 10, 10][(n + side) % 8]]; a.heading = side == 0 ? -2.35 : -0.8; a.toys = toy; a.play(.sit); a.snap(); a.play(.play)
+            let a = Animator(), s = Style.builtins[[1, 0, 6, 5, 8, 9, 7, 10, 10][(n + side) % 9]]; a.heading = side == 0 ? -2.35 : -0.8; a.toys = toy; a.play(.sit); a.snap(); a.play(.play)
             for k in 0..<cols {
                 for _ in 0..<21 { a.step(1 / 60) }
                 let f = buildRig(a.pose, style: s, heading: a.heading, eyes: a.eyes, spinner: -1, time: a.time), row = (n * 2 + side) * 2 + k / 9
@@ -146,8 +146,16 @@ enum Sticker {
 
 enum Store {
     static let folder: URL = {
-        if let t = ProcessInfo.processInfo.environment["CATCURSOR_DIR"] { return URL(fileURLWithPath: t) }   // tests
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Cat Cursor")
+        if let t = ProcessInfo.processInfo.environment["PETCURSOR_DIR"] { return URL(fileURLWithPath: t) }   // tests
+        let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], u = home.appendingPathComponent("Pet Cursor"), d = UserDefaults.standard
+        if Store.adopt(home.appendingPathComponent("Cat Cursor"), u) { for (k, v) in d.persistentDomain(forName: "local.catcursor") ?? [:] { d.set(v, forKey: k) } }
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }()
+    /// The app used to be called Cat Cursor. What it had saved is copied once, all or nothing, and the old folder stays as it is.
+    static func adopt(_ old: URL, _ folder: URL) -> Bool {
+        let fm = FileManager.default, t = folder.appendingPathExtension("new")
+        guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: folder.path) else { return false }
+        try? fm.removeItem(at: t)
+        do { try fm.copyItem(at: old, to: t); try fm.moveItem(at: t, to: folder); return true } catch { return false }
+    }
 }

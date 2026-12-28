@@ -91,12 +91,13 @@ struct Style: Codable, Identifiable, Equatable {
     private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
     var isBuiltin: Bool { Style.builtins.contains { $0.id == id } }
 
-    static func random() -> Style {
+    static func random(_ a: Animal) -> Style {
         func hex(_ h: CGFloat, _ s: CGFloat, _ b: CGFloat) -> String { NSColor(hue: h.truncatingRemainder(dividingBy: 1), saturation: s, brightness: b, alpha: 1).hex }
         var s = Style()
         s.id = UUID().uuidString
         s.name = L("surprise.names").split { ",，、".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.randomElement() ?? "Biscuit"
-        s.animal = [.cat, .cat, .cat, .fox, .bunny, .bear, .dog].randomElement()!
+        s.animal = a
+        if a == .picture { s.emoji = ["🐸", "🐼", "🐷", "🐵", "🐧", "🦉", "🦄", "🐢"].randomElement()! }
         s.word = s.animal.word
         s.pattern = Pattern.allCases.filter { $0.rawValue < 6 }.randomElement()!
         let h = CGFloat.random(in: 0...1), dark = Bool.random()

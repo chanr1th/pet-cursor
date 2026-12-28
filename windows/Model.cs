@@ -8,9 +8,22 @@ using Microsoft.Win32;
 
 static class Store
 {
-    /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
-    public static readonly string Folder = Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cat Cursor");
-    static Store() { Directory.CreateDirectory(Folder); }
+    /// Tests set PETCURSOR_DIR and get their own settings, so they never touch the real ones.
+    static readonly string test = Environment.GetEnvironmentVariable("PETCURSOR_DIR"), home = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public static readonly string Folder = test ?? Path.Combine(home, "Pet Cursor");
+    static Store()
+    {
+        if (test == null) try { Adopt(Path.Combine(home, "Cat Cursor"), Folder); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        Directory.CreateDirectory(Folder);
+    }
+    /// The app used to be called Cat Cursor. What it had saved is copied once, all or nothing, and the old folder stays as it is.
+    public static void Adopt(string old, string folder)
+    {
+        if (Directory.Exists(folder) || !Directory.Exists(old)) return;
+        string t = folder + ".new"; Directory.CreateDirectory(t);
+        foreach (var f in Directory.GetFiles(old, "*", SearchOption.AllDirectories)) { string to = t + f.Substring(old.Length); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true); }
+        Directory.Move(t, folder);
+    }
     public static void Write(string name, object o)
     {
         string p = Path.Combine(Folder, name), t = p + ".new";
@@ -35,6 +48,7 @@ sealed class Model
     public void Dress(string look) { set.look = look; Red = look != "parts"; SaveSoon(); }
     public readonly List<Style> custom = new List<Style>();
     volatile Style now = Style.Builtins[0];
+    readonly Dictionary<Animal, string> last = new Dictionary<Animal, string>();      // the pet you had of every kind
     public Style Current => now;                    // the cat's thread reads this, so a style is replaced, never changed in place
     public event Action Changed;                    // the style, or the list of styles
     public event Action Toggled, Spoke;             // Spoke: another language was chosen
@@ -48,12 +62,16 @@ sealed class Model
         Lang.Use(set.language); Red = set.look != "parts";
         try { if (File.Exists(l)) custom.AddRange(js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(l)).Select(Style.FromJson)); }
         catch (Exception e) when (!(e is OutOfMemoryException)) { custom.Clear(); try { File.Copy(l, Path.Combine(Store.Folder, "styles-unreadable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".json")); } catch (IOException) { } }
-        now = Find();
+        now = Find(); last[now.animal] = now.id;
     }
     Style Find() => custom.Concat(Style.Builtins).FirstOrDefault(x => x.id == set.selected) ?? Style.Builtins[0];
     public IEnumerable<Style> All => Style.Builtins.Concat(custom);
-    void Touch() { now = Find(); SaveSoon(); Changed?.Invoke(); }
+    /// All pets of one kind, your own first.
+    public IEnumerable<Style> Shelf(Animal a) => custom.AsEnumerable().Reverse().Concat(Style.Builtins).Where(x => x.animal == a);
+    void Touch() { now = Find(); last[now.animal] = now.id; SaveSoon(); Changed?.Invoke(); }
     public void Select(string id) { set.selected = id; Touch(); }
+    /// Changes to another kind of pet: the one you had last, or else the first on the shelf.
+    public void Visit(Animal a) { if (a != now.animal) Select((Shelf(a).FirstOrDefault(x => last.TryGetValue(a, out var id) && x.id == id) ?? Shelf(a).First()).id); }
 
     /// Changing a built-in style makes a copy first, so the originals always stay.
     public void Edit(Action<Style> change)
@@ -74,7 +92,7 @@ sealed class Model
         return (a + b) != "" && n.StartsWith(a, StringComparison.Ordinal) && n.EndsWith(b, StringComparison.Ordinal) && n.Length > a.Length + b.Length ? n : Lang.L("edit.copyName", "name", n);
     }
     public void Speak(string id) { set.language = id; Lang.Use(id); SaveSoon(); Spoke?.Invoke(); }
-    public void Remove(Style s) { custom.RemoveAll(x => x.id == s.id); if (set.selected == s.id) set.selected = "midnight"; Touch(); }
+    public void Remove(Style s) { custom.RemoveAll(x => x.id == s.id); if (set.selected == s.id) set.selected = Shelf(s.animal).First().id; Touch(); }
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
@@ -90,7 +108,7 @@ sealed class Model
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public bool AtLogin
     {
-        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
+        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Pet Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
+        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Pet Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Pet Cursor", false); }
     }
 }

@@ -89,9 +89,10 @@ sealed class Style
     static readonly Random R = new Random();
     static double In(double a, double b) => a + (b - a) * R.NextDouble();
     static T Pick<T>(params T[] l) => l[R.Next(l.Length)];
-    public static Style Surprise()
+    public static Style Surprise(Animal a)
     {
-        var s = new Style { name = Pick(Lang.L("surprise.names").Split(',', '，', '、').Select(x => x.Trim()).Where(x => x != "").DefaultIfEmpty("Biscuit").ToArray()), animal = Pick(Animal.cat, Animal.cat, Animal.cat, Animal.fox, Animal.bunny, Animal.bear, Animal.dog) };
+        var s = new Style { name = Pick(Lang.L("surprise.names").Split(',', '，', '、').Select(x => x.Trim()).Where(x => x != "").DefaultIfEmpty("Biscuit").ToArray()), animal = a };
+        if (a == Animal.picture) s.emoji = Pick("\U0001F438", "\U0001F43C", "\U0001F437", "\U0001F435", "\U0001F427", "\U0001F989", "\U0001F984", "\U0001F422");
         s.word = Word(s.animal); s.pattern = (Pattern)R.Next(6);
         double h = In(0, 1); bool dark = R.Next(2) == 0;
         s.fur = Hsb(h, In(0.15, 0.7), dark ? In(0.1, 0.35) : In(0.75, 1));

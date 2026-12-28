@@ -202,7 +202,7 @@ for n in 0..<total {
         c.saveGState(); c.translateBy(x: 540, y: 1590); c.rotate(by: 0.055); words(L.name, wob - 8, 0, 176 * k, .white, NSColor(hex: heroes[0].s.fur2).blended(withFraction: 0.25, of: .black)!, 17, slant: 0.16, alpha: a, maxW: 930 * k); c.restoreGState()
         let u = ease((t - titleAt - 0.18) / 0.2); if u > 0 { words(L.line, 540, 1412 - 26 * (1 - u), 58, .white, NSColor(white: 0.05, alpha: 1), 8, heavy: .bold, alpha: u, maxW: 960) }
     } else if scene == 7 {
-        let u = t - 2.3; if u > 0 { let k = outBack(u / 0.32); words("CAT CURSOR", 540, 1660, 168 * k, col("FFD34D"), col("2B145C"), 19, slant: 0.12, maxW: 960 * k)
+        let u = t - 2.3; if u > 0 { let k = outBack(u / 0.32); words("PET CURSOR", 540, 1660, 168 * k, col("FFD34D"), col("2B145C"), 19, slant: 0.12, maxW: 960 * k)
             let v = ease((u - 0.35) / 0.25); words("SUPERHEROES", 540, 1500 - 20 * (1 - v), 104, .white, col("2B145C"), 13, slant: 0.12, alpha: v); let w = ease((u - 0.85) / 0.25); words("Coming soon, free for Mac", 540, 1385 - 16 * (1 - w), 52, .white, col("1A0E3C"), 8, heavy: .bold, alpha: w) }
     }
     // Comic-panel cut: a slanted sheet in the next hero's colour sweeps across.

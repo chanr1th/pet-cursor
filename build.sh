@@ -1,21 +1,21 @@
 #!/bin/zsh
-# Builds "Cat Cursor.app", zips it for download, and installs it in ~/Applications (skip with --no-install).
+# Builds "Pet Cursor.app", zips it for download, and installs it in ~/Applications (skip with --no-install).
 set -euo pipefail
 cd "$(dirname "$0")"
-APP="build/Cat Cursor.app"
+APP="build/Pet Cursor.app"
 rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/Cat.iconset
 # One app for Apple Silicon and Intel, macOS 14 and later.
 pids=()
 for arch in arm64 x86_64; do
-  swiftc -O -wmo -target $arch-apple-macos14.0 -o build/CatCursor-$arch Sources/*.swift & pids+=($!)
+  swiftc -O -wmo -target $arch-apple-macos14.0 -o build/PetCursor-$arch Sources/*.swift & pids+=($!)
 done
 for p in $pids; do wait $p; done
-lipo -create build/CatCursor-arm64 build/CatCursor-x86_64 -output "$APP/Contents/MacOS/CatCursor"
+lipo -create build/PetCursor-arm64 build/PetCursor-x86_64 -output "$APP/Contents/MacOS/PetCursor"
 
 for s in 16 32 128 256 512; do
-  "$APP/Contents/MacOS/CatCursor" --icon $s build/Cat.iconset/icon_${s}x${s}.png &
-  "$APP/Contents/MacOS/CatCursor" --icon $((s*2)) build/Cat.iconset/icon_${s}x${s}@2x.png &
+  "$APP/Contents/MacOS/PetCursor" --icon $s build/Cat.iconset/icon_${s}x${s}.png &
+  "$APP/Contents/MacOS/PetCursor" --icon $((s*2)) build/Cat.iconset/icon_${s}x${s}@2x.png &
 done
 wait
 iconutil -c icns -o "$APP/Contents/Resources/Cat.icns" build/Cat.iconset
@@ -25,10 +25,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Cat Cursor</string>
-    <key>CFBundleDisplayName</key><string>Cat Cursor</string>
-    <key>CFBundleIdentifier</key><string>local.catcursor</string>
-    <key>CFBundleExecutable</key><string>CatCursor</string>
+    <key>CFBundleName</key><string>Pet Cursor</string>
+    <key>CFBundleDisplayName</key><string>Pet Cursor</string>
+    <key>CFBundleIdentifier</key><string>local.petcursor</string>
+    <key>CFBundleExecutable</key><string>PetCursor</string>
     <key>CFBundleIconFile</key><string>Cat</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.4</string>
@@ -42,11 +42,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 cp -R Sounds Languages "$APP/Contents/Resources/"; rm -f "$APP"/Contents/Resources/Languages/*.{py,md}(N)
-codesign --force --deep --sign - -r='designated => identifier "local.catcursor"' "$APP"
-ditto -c -k --keepParent "$APP" build/Cat-Cursor.zip
-[[ "${1:-}" == "--no-install" ]] && { echo "Built: build/Cat-Cursor.zip"; exit 0; }
+codesign --force --deep --sign - -r='designated => identifier "local.petcursor"' "$APP"
+ditto -c -k --keepParent "$APP" build/Pet-Cursor.zip
+[[ "${1:-}" == "--no-install" ]] && { echo "Built: build/Pet-Cursor.zip"; exit 0; }
 mkdir -p ~/Applications
-pkill -x CatCursor 2>/dev/null || true
-rm -rf ~/Applications/"Cat Cursor.app"
+pkill -x PetCursor 2>/dev/null || true
+rm -rf ~/Applications/"Pet Cursor.app"
 cp -R "$APP" ~/Applications/
-echo "Installed: ~/Applications/Cat Cursor.app"
+echo "Installed: ~/Applications/Pet Cursor.app"

@@ -68,8 +68,15 @@ enum SelfTest {
             check("\(toy.rawValue) moves smoothly", jump < 5 && body < 95, "\(jump) \(body)")
             _ = run(0.1, f) { _, _ in at(560, 500) }; check("drops the \(toy.rawValue) when the mouse moves", f.anim.act != .play); _ = run(0.4, f) { _, _ in at(560, 500) }; check("and it is gone", f.anim.toyShow < 0.02)
         }
-        f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a real toy", Plaything.real.contains(f.anim.toy) && f.anim.act == .play)
-        var picked = Set<Plaything>(); for _ in 0..<1000 { picked.insert(Plaything.any.pick) }; check("and sooner or later every toy", picked.count == Plaything.real.count)
+        f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a toy of the pet", Plaything.of(f.anim.who).contains(f.anim.toy) && f.anim.act == .play)
+        let general: [Plaything] = [.none, .any, .juice, .bored], cats: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish], dogs: [Plaything] = [.ball, .bone]
+        for a in Animal.allCases {
+            var picked = Set<Plaything>(); for _ in 0..<1000 { picked.insert(Plaything.any.pick(a)) }
+            check("and sooner or later every toy of a \(a.rawValue), but no other", picked == Set(Plaything.of(a)))
+            check("some toys are for everybody", general.allSatisfy { $0.fit(a) == $0 })
+        }
+        check("cats and dogs have their own toys", Array(Plaything.of(.cat).prefix(5)) == cats && Array(Plaything.of(.dog).prefix(2)) == dogs)
+        check("a toy that doesn't suit the pet is swapped", Plaything.yarn.fit(.dog) == .ball && Plaything.bone.fit(.dog) == .bone && Plaything.bone.fit(.cat) == .yarn)
         let full = Plaything.drink(0), little = Plaything.drink(4.6), refill = Plaything.drink(7.99)
         check("the juice goes down, and the glass is filled again", full.level == 1 && little.level < 0.2 && little.level > 0 && refill.level > 0.98 && refill.sip < 0.01 && refill.down < 0.01, "\(little.level) \(refill.level)")
         func cues(_ secs: Double, _ g: (Double, Int) -> MouseSample) -> [Act] { let f = fresh(); var l: [Act] = []; for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); if let c = f.cue { l.append(c) } }; return l }
@@ -79,16 +86,28 @@ enum SelfTest {
         check("hard shake sounds once", cues(1.6) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) } == [.fall])
         check("moving and resting are silent", cues(60) { t, _ in at(500 + min(400, 300 * t), 500) }.isEmpty)
         let broken = Sounds.shared.broken(); check("every sound file plays", broken.isEmpty, broken.joined(separator: " "))
-        for _ in 0..<200 { let r = Style.random(); if (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(r))) != r { check("style round trip", false) } }
+        for i in 0..<200 { let a = Animal.allCases[i % 6], r = Style.random(a); if r.animal != a || (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(r))) != r { check("style round trip", false) } }
         f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
         check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
-        if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
+        if ProcessInfo.processInfo.environment["PETCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
             a.save(); let b = Model(); check("custom style survives a restart", b.custom == a.custom && b.current == a.current)
             b.remove(b.current); check("delete falls back to Midnight", b.custom.isEmpty && b.current.id == "midnight")
+            b.add(.random(.dog)); let mine = b.selected; b.selected = "pug"; b.visit(.cat); let cat = b.selected; b.visit(.dog)
+            check("a kind brings back the pet you had", cat == "midnight" && b.selected == "pug", "\(cat) \(b.selected)")
+            let shelves = Animal.allCases.map { b.shelf($0) }, dogShelf = b.shelf(.dog)
+            check("every kind of pet has its own shelf, with yours first", shelves.map(\.count).reduce(0, +) == b.all.count && dogShelf.allSatisfy { $0.animal == .dog } && dogShelf[0].id == mine)
+            b.selected = mine; b.remove(b.current); check("deleting one shows the next of its kind", b.current.id == "puppy", b.current.id); b.selected = "midnight"
+            let fm = FileManager.default, old = Store.folder.appendingPathComponent("old"), new = Store.folder.appendingPathComponent("new")
+            func note(_ u: URL) -> URL { u.appendingPathComponent("in/a.txt") }
+            func read(_ u: URL) -> String? { try? String(contentsOf: note(u), encoding: .utf8) }
+            try? fm.createDirectory(at: old.appendingPathComponent("in"), withIntermediateDirectories: true); try? "1".write(to: note(old), atomically: true, encoding: .utf8)
+            let first = Store.adopt(old, new); try? "2".write(to: note(old), atomically: true, encoding: .utf8); let second = Store.adopt(old, new)
+            check("takes along what Cat Cursor had saved, once, and leaves it there", first && !second && read(new) == "1" && read(old) == "2")
+            try? fm.removeItem(at: old); try? fm.removeItem(at: new)
         }
         if let en = Lang.english {     // only inside the finished app, where the language files are
             let ids = Lang.all.filter { $0.file == nil }.map(\.id); check("ships five languages", Set(ids).isSuperset(of: ["en", "zh-Hans", "fr", "ja", "es"]), "\(ids)")
@@ -109,7 +128,7 @@ enum SelfTest {
             check("keeps only the good lines of a file", bits?.texts == ["tab.style": "Look", "menu.off.mac": "Uit"], "\(bits?.texts ?? [:])")
             check("refuses broken files", read("{") == nil && read("[]") == nil && read(#"{"texts":{"tab.style":"x"}}"#) == nil && read(#"{"language":"A","texts":{}}"#) == nil)
             check("the file to translate opens again", read(Lang.template())?.texts.count == en.texts.count && Lang.template().contains("My language"))
-            if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
+            if ProcessInfo.processInfo.environment["PETCURSOR_DIR"] != nil {
                 let u = Store.folder.appendingPathComponent("in.json"); try? #"{"language":"Nederlands","code":"nl","author":"../../An na","texts":{"tab.style":"Stijl"}}"#.write(to: u, atomically: true, encoding: .utf8)
                 let l = try? Lang.add(u), m = Model(); m.language = l?.id ?? ""
                 check("somebody's own language works", L("tab.style") == "Stijl" && L("tab.cursor") == "Cursor" && finds(["nl-BE"]) == l?.id, l?.id ?? "")

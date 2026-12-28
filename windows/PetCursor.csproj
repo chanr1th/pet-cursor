@@ -3,8 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>Cat Cursor</AssemblyName>
-    <RootNamespace>CatCursor</RootNamespace>
+    <AssemblyName>Pet Cursor</AssemblyName>
+    <RootNamespace>PetCursor</RootNamespace>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -16,8 +16,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('cat.ico')">cat.ico</ApplicationIcon>
     <Version>1.4.0</Version>
-    <Product>Cat Cursor</Product>
-    <AssemblyTitle>Cat Cursor</AssemblyTitle>
+    <Product>Pet Cursor</Product>
+    <AssemblyTitle>Pet Cursor</AssemblyTitle>
     <Company>brocketdesign</Company>
     <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
   </PropertyGroup>
