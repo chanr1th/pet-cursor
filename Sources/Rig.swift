@@ -22,7 +22,7 @@ struct Uniforms {
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
     var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose }
+enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool }
 
 struct RigFrame {
     var prims: [Prim] = []
@@ -33,13 +33,26 @@ struct RigFrame {
 
 func projectGround(_ x: Float, _ y: Float) -> V2 { V2(x, y * camS) }
 
+/// A pug breathes with its whole body: calmly at rest, and fast while the tongue goes in and out. Slurping up drool takes the mouth and the head along.
+/// Returns how far the tongue is out.
+private func breathe(_ pose: inout Pose, _ eyes: EyeMode, _ time: Float) -> Float {
+    var pant: Float = min(1, pose.mouth * 1.5)
+    if eyes == .happy { pant = max(pant, 0.9) } else if eyes == .open { pant = max(pant, pose.pant) }
+    let quick: Float = sin(time * 15), air: Float = pose.air * 0.5 * (1 - pant) - quick * pant        // breathing in makes the body bigger, breathing out the tongue longer
+    pose.chestR *= 1 + 0.07 * air; pose.hipR *= 1 + 0.055 * air; pose.squash += 0.018 * air; pose.head.z += 0.6 * air + 2.5 * pose.slurp
+    pose.headPitch += 0.12 * pose.slurp; pose.mouth = max(pose.mouth, pose.slurp); pose.eyeOpen *= 1 - 0.6 * pose.slurp
+    return pant * (0.7 + 0.3 * quick)
+}
+
 func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinner: Float, time: Float, shadow: Float = 1, wind: Float = 0) -> RigFrame {
     var out = RigFrame()
+    let pug = s.isPug
+    var pose = pose                 // a pug breathes, so it changes a copy of its own
+    let tongue: Float = pug ? breathe(&pose, eyes, time) : 0
     let ch = cos(heading), sh = sin(heading)
     let cx = cos(pose.rollX), sx = sin(pose.rollX), cy = cos(pose.rollY), sy = sin(pose.rollY)
     let pivot: Float = 23
     let rolling = abs(pose.rollX) > 0.01 || abs(pose.rollY) > 0.01
-    let pug = s.isPug
     var layer: Float = 0            // a pug's shapes are painted from the lowest to the highest
 
     func rot(_ v: V3) -> V3 {
@@ -251,13 +264,18 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         layer = head + there * 3.6
         add(H(17, 1.7, -1.5), 2.4 * hs, H(17, -1.7, -1.5), 2.4 * hs, .nose, k: 0, up: U)
         add(H(17, 0, -1.8), 2.8 * hs, H(17, 0, -3), 2.3 * hs, .nose, k: 2, up: U)
-        // The tongue stays in, except for a happy pug, a woof, and a quick lick now and then.
-        let lick = time.truncatingRemainder(dividingBy: 9) - 7
-        var show: Float = eyes == .happy ? 0.8 : 0
-        if eyes == .open { show = clamp01(min(lick, 1.1 - lick) * 6) * 0.7 }
-        show = max(show, min(1, pose.mouth * 1.5))
         layer = head + there * 3.5
-        if show > 0.05 { add(H(18, 0, -11), 2.7 * hs, H(18.5, 0, -11 - 6 * show), 2.9 * hs, .tongue, k: 0, up: U) }
+        if tongue > 0.05 { add(H(18, 0, -11), 2.7 * hs, H(18.5, 0, -11 - 6 * tongue), 2.9 * hs, .tongue, k: 0, up: U) }
+        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end
+        if pose.drool > 0.02 {
+            let d: Float = min(pose.drool, 1), thread: Float = 1.5 - 0.7 * d, drop: Float = 2.1 + 0.9 * d
+            let corner: Float = 4.3 * min(max(ear * 4, -1), 1) * (1 - 0.6 * pose.slurp), lip = H(17, corner, -12)
+            let dx: Float = cos(time * 2.1) * d, dy: Float = sin(time * 2.7) * 1.5 * d, dz: Float = sin(time * 7) * 0.8 * d
+            let end = lip + V3(dx, dy, (5.5 - lip.z) * d + dz)
+            let share: Float = min(0.5, 7 / max(1, simd_length(lip - end))), above = simd_mix(end, lip, V3(repeating: share))
+            layer = there > 0 ? head + 3.55 : -13.55                                                          // seen from behind, everything hides it
+            add(lip, thread + 0.6, above, thread, .drool, k: 0); add(above, thread, end, drop, .drool, k: 2)
+        }
 
         // Tail: a curl on the rump
         let big: Float = 7.8 * s.tail * (1 + (s.fluff - 1) * 0.15) * (1 - pose.tuck * 0.35)

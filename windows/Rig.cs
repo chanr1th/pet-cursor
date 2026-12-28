@@ -20,7 +20,7 @@ struct Uniforms
     public V4 p2;       // mouth, spinner (-1 = none), nose, eye size
     public V4 p3;       // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose }
+enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool }
 
 sealed class RigFrame
 {
@@ -38,7 +38,7 @@ sealed class Rig
     public static V2 ProjectGround(float x, float y) => new V2(x, y * camS);
 
     readonly RigFrame o = new RigFrame();
-    readonly Pose pose; readonly float ch, sh, cx, sx, cy, sy; readonly bool rolling;
+    Pose pose; readonly float ch, sh, cx, sx, cy, sy; readonly bool rolling;
     V3 F, L, U; float hs;
 
     Rig(Pose p, float heading)
@@ -78,6 +78,8 @@ sealed class Rig
 
     RigFrame Run(Style s, EyeMode eyes, float spinner, float time, float shadow)
     {
+        bool pug = s.Pug; if (pug) Breathe(eyes, time);
+
         // Torso and head frame
         var axis = (pose.chest - pose.hip).Unit;
         var dorsal = (new V3(-axis.z, 0, axis.x) + new V3(0, 0, 0.001f)).Unit;
@@ -86,7 +88,7 @@ sealed class Rig
         F = new V3(cyaw * cp, syaw * cp, sp); V3 L0 = new V3(-syaw, cyaw, 0), U0 = V3.Cross(F, L0);
         L = L0 * cr2 + U0 * sr; U = U0 * cr2 - L0 * sr; hs = s.head * 1.1f;
         var neckEnd = V3.Mix(pose.chest, pose.head, 0.6f);
-        float R = 19 * hs; bool pug = s.Pug; var tail = new List<V2> { Flat(pose.hip) };
+        float R = 19 * hs; var tail = new List<V2> { Flat(pose.hip) };
         if (pug) LevelHead();
         if (pug) Pug(s, eyes, time, dorsal, tail); else Bones(s, time, dorsal, hr, cr, neckEnd, tail);
 
@@ -207,6 +209,17 @@ sealed class Rig
     float Depth(V3 p) => Proj(World(p)).z;
     void Over(V3 at, V3 middle, float k) => layer = Depth(at) > Depth(middle) ? k : -k;
     void Stroke(V3 a, V3 b, float r) => Add(a, r, b, r, Part.line, 0);
+    float tongue;       // how far it is out
+
+    /// A pug breathes with its whole body: calmly at rest, and fast while the tongue goes in and out. Slurping up drool takes the mouth and the head along.
+    void Breathe(EyeMode eyes, float time)
+    {
+        float pant = max(min(1, pose.mouth * 1.5f), eyes == EyeMode.happy ? 0.9f : eyes == EyeMode.open ? pose.pant : 0), quick = sin(time * 15);
+        float air = pose.air * 0.5f * (1 - pant) - quick * pant;        // breathing in makes the body bigger, breathing out the tongue longer
+        tongue = pant * (0.7f + 0.3f * quick);
+        pose.chestR *= 1 + 0.07f * air; pose.hipR *= 1 + 0.055f * air; pose.squash += 0.018f * air; pose.head.z += 0.6f * air + 2.5f * pose.slurp;
+        pose.headPitch += 0.12f * pose.slurp; pose.mouth = max(pose.mouth, pose.slurp); pose.eyeOpen *= 1 - 0.6f * pose.slurp;
+    }
 
     /// Stickers show the face: the head is seen straight on, not from above, and looks a little our way when the pug walks past.
     void LevelHead()
@@ -292,10 +305,17 @@ sealed class Rig
         Add(H(11.5f, 0.8f, -10.8f - 4 * pose.mouth), 7 * hs, H(11.5f, -0.8f, -10.8f - 4 * pose.mouth), 7 * hs, Part.muzzle, 4, U);
         layer = head + (there ? 3.6f : -3.6f);
         Add(H(17, 1.7f, -1.5f), 2.4f * hs, H(17, -1.7f, -1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(17, 0, -1.8f), 2.8f * hs, H(17, 0, -3), 2.3f * hs, Part.nose, 2, U);
-        // The tongue stays in, except for a happy pug, a woof, and a quick lick now and then.
-        float lick = time % 9 - 7, show = max(min(1, pose.mouth * 1.5f), eyes == EyeMode.happy ? 0.8f : eyes == EyeMode.open ? clamp01(min(lick, 1.1f - lick) * 6) * 0.7f : 0);
         layer = head + (there ? 3.5f : -3.5f);
-        if (show > 0.05f) Add(H(18, 0, -11), 2.7f * hs, H(18.5f, 0, -11 - 6 * show), 2.9f * hs, Part.tongue, 0, U);
+        if (tongue > 0.05f) Add(H(18, 0, -11), 2.7f * hs, H(18.5f, 0, -11 - 6 * tongue), 2.9f * hs, Part.tongue, 0, U);
+        // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end
+        if (pose.drool > 0.02f)
+        {
+            float d = min(pose.drool, 1), corner = 4.3f * clamp(ear * 4, -1, 1) * (1 - 0.6f * pose.slurp), thread = 1.5f - 0.7f * d, drop = 2.1f + 0.9f * d;
+            V3 lip = H(17, corner, -12), sway = new V3(cos(time * 2.1f), sin(time * 2.7f) * 1.5f, sin(time * 7) * 0.8f) * d, end = lip + new V3(0, 0, (5.5f - lip.z) * d) + sway;
+            V3 above = V3.Mix(end, lip, min(0.5f, 7 / max(1, (lip - end).Length)));
+            layer = there ? head + 3.55f : -13.55f;         // seen from behind, everything hides it
+            Add(lip, thread + 0.6f, above, thread, Part.drool, 0); Add(above, thread, end, drop, Part.drool, 2);
+        }
 
         // Tail: a curl on the rump
         float big = 7.8f * s.tail * (1 + (s.fluff - 1) * 0.15f) * (1 - pose.tuck * 0.35f), wag = pose.tailSide * 5 + pose.tailWave * sin(time * 6) * 2;

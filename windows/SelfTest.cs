@@ -79,13 +79,30 @@ static class SelfTest
         var pug = Style.Builtins.First(x => x.id == "pug"); Check("a pug keeps its face when saved", pug.flat && Style.FromJson(pug.ToJson()).Key == pug.Key && !Style.FromJson(new Dictionary<string, object>()).flat);
         bool Tongue(Act act, float t) { var a = new Animator(); a.play(act); a.seek(t); return Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, t).prims.Any(x => x.info.x == (float)Part.tongue); }
         Check("a pug's tongue comes out now and then, not always", !Tongue(Act.idle, 1) && !Tongue(Act.run, 1) && !Tongue(Act.sleep, 2) && Tongue(Act.idle, 7.5f) && Tongue(Act.meow, 0.3f) && Tongue(Act.purr, 0.5f));
+        // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
+        foreach (var act in new[] { Act.idle, Act.sit })
+        {
+            var a = new Animator(); a.play(act); float far = 0, gap = 99; List<float> tongues = new List<float>(), chests = new List<float>();
+            for (int i = 0; i < 660; i++)
+            {
+                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, a.time).prims;
+                foreach (var q in p.Where(x => x.info.x == (float)Part.drool)) gap = Math.Min(gap, q.b.y - q.sh.w - 1 - q.b.w);        // from the drop down to the ground
+                if (i > 480 && i < 580) { tongues.Add(p.Where(x => x.info.x == (float)Part.tongue).Select(x => x.a.y - x.b.y).DefaultIfEmpty(0).Max()); chests.Add(p.First(x => x.info.x == (float)Part.body).b.w); }
+            }
+            Check("a pug drools while it can " + act + ", but never on the floor", far > 0.95f && gap > 0 && gap < 4 && a.pose.drool < 0.01f, far + " " + gap);
+            Check("and then it pants", tongues.Min() > 0 && tongues.Max() - tongues.Min() > 2 && chests.Max() > chests.Min() * 1.05f, tongues.Min() + " " + tongues.Max());
+        }
+        f = Fresh(); Go(2.7, f, (t, i) => At(500, 500)); bool wet = f.anim.pose.drool > 0.8f; var puppy = Style.Builtins.First(x => x.id == "puppy");
+        Check("only a pug drools", !Rig.Build(f.anim.pose, puppy, -1.57f, f.anim.eyes, -1, 0).prims.Any(x => x.info.x == (float)Part.drool || x.info.x == (float)Part.tongue));
+        Go(0.2, f, (t, i) => At(560, 500)); Check("the drool is gone when the mouse moves", wet && f.anim.pose.drool < 0.02f, f.anim.pose.drool);
+        Check("no drool on the go", new[] { Act.walk, Act.run, Act.play, Act.sleep, Act.drag }.All(act => { var a = new Animator(); a.play(act); for (int i = 0; i < 900; i++) { a.step(1 / 60f); if (a.pose.drool > 0) return false; } return true; }));
         // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
         int Kind(V4 i) => i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
         int mixed = 0;
-        foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var act in new[] { Act.sit, Act.walk, Act.roll }) for (int k = 0; k < 16; k++)
+        foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var (act, sec) in new[] { (Act.sit, 0.6f), (Act.sit, 4.4f), (Act.walk, 0.6f), (Act.roll, 0.6f) }) for (int k = 0; k < 16; k++)
         {
-            var worn = pug.Copy(); worn.accessory = w; var a = new Animator(); a.play(act); a.seek(0.6f);
-            var p = Rig.Build(a.pose, worn, k * M.PI / 8, a.eyes, -1, 0.6f).prims;
+            var worn = pug.Copy(); worn.accessory = w; var a = new Animator(); a.play(act); a.seek(sec);
+            var p = Rig.Build(a.pose, worn, k * M.PI / 8, a.eyes, -1, sec).prims;
             for (int i = 1; i < p.Count; i++) if (p[i].info.w < p[i - 1].info.w || p[i].info.w == p[i - 1].info.w && Kind(p[i].info) != Kind(p[i - 1].info)) mixed++;
         }
         Check("a pug's shapes are painted one at a time", mixed == 0, mixed + "");

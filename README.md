@@ -45,7 +45,7 @@ Leave the mouse alone for a few seconds and your cat starts to play. Pick its to
 
 ![The built-in characters](docs/characters.png)
 
-There's also a pug, who missed the photo.
+There's also a pug, who missed the photo. Leave it alone for a moment and it drools almost down to the floor, then slurps it all back up.
 
 ## 6 superheroes (Mac only for now)
 

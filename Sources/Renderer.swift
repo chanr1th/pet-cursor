@@ -223,7 +223,7 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
     float3 h = onto(u, p - u.headC.xy, float3(19.5, 24.7, 22) * hs) * float3(1, 1.3, 1.16), z = onto(u, p - u.headC.xy - float2(u.headF.w, u.headL.w) - u.headF.xy * (6.4 - deep) * hs, float3(deep, 12.2, 10.6) * hs);
     float2 g = z.yz * float2(13.5, 11.5), j = float2(abs(g.x) - 4.8, g.y + 1.8);                            // places on the muzzle, and on the nearest jowl
     float lip = max(j.y, 4.8 - length(j));                                                                  // below 0 under the jowls, where the mouth is
-    float D = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, dorsal = 0; int kind = 0; bool behind = true;
+    float D = 1e3, wet = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, dorsal = 0; int kind = 0; bool behind = true;
     for (int i = 0; i < n; i++) {
         constant Prim &q = pr[i]; int part = int(q.info.x);
         float2 ba = q.b.xy - q.a.xy, pa = p - q.a.xy, gy = float2(1, 2.1);
@@ -237,7 +237,7 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
         if (part < 15) { S = smin(S, ds, 6); if (part == 7) contact = min(contact, ds); }
         if (i + 1 < n && pr[min(i + 1, n - 1)].info.w == q.info.w) continue;                                // more of the same shape follows
 
-        float w = W, on = 1; float3 c = u.fur2.rgb;
+        float w = W, on = 1; float3 c = u.fur2.rgb, edge = ink;
         if (part == 15) col = mix(col, ink, cover(d, aa));                                                 // just a stroke of ink
         else if (part == 14) {                                                                              // an eye, round from every side
             int mode = int(u.p1.z); float open = u.p1.w, r = q.a.w; if (mode == 0 && open < .25) mode = 2;
@@ -262,7 +262,7 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
             float2 y = normalize(u.headU.xy + float2(0, 1e-4)), k = p - (q.a.xy + q.b.xy) * .5; k = float2(dot(k, float2(y.y, -y.x)), dot(k, y)) / hs;
             col = mix(col, ink * .75, cover(d, aa)); col = mix(col, float3(.45, .37, .33), cover((length((k - float2(0, 2.1)) / float2(1.9, .6)) - 1) * .6, ga * 1.5) * .6); D = min(D, d);
         } else {
-            if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44);
+            if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12) c = coat(u, kind, T, dorsal, 1, 1, h.x, h.y, h.z, aa);
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
             float dark = part >= 3 && part <= 7 ? w / W : 1;
@@ -282,14 +282,18 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
                 c = mix(c, ink, cover(min(length(j - float2(.2, 3.4)), length(j - float2(2.6, 2.6))) - .5, ga) * smoothstep(.3, .5, z.x));
             }
             if (part == 13) { w *= .8; on = cover(lip * hs + W * .4, aa); c = mix(c, ink, cover(max(abs(g.x) - .3, (T - .5) * 5), ga)); }
+            if (part == 17) {                                                                               // drool: a thin blue line, and a shine on the drop
+                w *= .5; dark = 0; on = cover(lip * hs + W * .4, aa); edge = float3(.29, .47, .58);
+                c = mix(c, float3(1, 1, 1), cover(length(p - q.b.xy - float2(-.3, .3) * q.b.w) - q.b.w * .32, aa)); wet = d;
+            }
             col = mix(col, col * dim, cover(sd - w, 1.0) * on * dark);                      // its shadow on what is behind it
-            col = mix(col, ink, cover(d - w, aa) * smoothstep(.3, .9, w * s) * on);
+            col = mix(col, edge, cover(d - w, aa) * smoothstep(.3, .9, w * s) * on);
             col = mix(col, c, cover(d, aa) * on);
-            D = min(D, d); if (part <= 1) behind = false;
+            if (part != 17) D = min(D, d); if (part <= 1) behind = false;
         }
         d = 1e3; sd = 1e3; near = 1e3;
     }
-    float inside = cover(D - W, aa), ow = W + u.p1.y, rim = cover(D - ow, aa);
+    float ow = W + u.p1.y, inside = cover(min(D - W, wet - W * .5), aa), rim = cover(min(D - ow, wet - W * .5 - u.p1.y * .5), aa);     // a narrower edge around drool
     float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact)), halo = .10 * smoothstep(ow + 3.5, ow, D);
     float4 c = float4(0, 0, 0, max(shadow, halo));
     c = c * (1 - rim) + float4(u.outline.rgb, 1) * rim;
