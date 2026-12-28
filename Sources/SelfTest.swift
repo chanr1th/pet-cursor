@@ -182,6 +182,35 @@ enum SelfTest {
         }
         check("everybody can wear glasses and a party hat", bare == 0, "\(bare)")
         check("only dark glasses hide the eyes", blind == 0 && !has(dressed(pug, .sunglasses), .eye) && has(dressed(pug, .glasses), .eye), "\(blind)")
+        // The nose is in front of all glasses, and a snout is in front of dark ones. On a pug the layers say so, and on the others the glasses know where the snout is.
+        let ways: [Float] = [-2.35, -1.57, -0.8]
+        func layers(_ r: RigFrame, _ part: Part) -> [Float] { r.prims.filter { $0.info.x == part.rawValue }.map { $0.info.w } }
+        func seen(_ who: Style, _ w: Accessory, _ act: Act, _ sec: Float, _ heading: Float) -> RigFrame {
+            var c = who; c.accessory = w; let a = Animator(); a.toys = .juice; a.heading = heading; a.play(act); a.seek(sec)
+            return buildRig(a.pose, style: c, heading: heading, eyes: a.eyes, spinner: -1, time: sec)
+        }
+        var covered = 0, lost = 0
+        for h in ways {
+            let clear = seen(pug, .glasses, .sit, 0.6, h), dark = seen(pug, .sunglasses, .sit, 0.6, h), snout = layers(dark, .muzzle)
+            if layers(clear, .glass).max()! >= layers(clear, .nose).min()! { covered += 1 }
+            if layers(dark, .glass).max()! >= snout.min()! || snout.max()! >= layers(dark, .nose).min()! { covered += 1 }
+        }
+        for s in Style.builtins where s.animal != .picture && !s.isPug {
+            let long = s.animal == .fox || s.animal == .dog || s.animal == .bear, lenses = layers(seen(s, .sunglasses, .sit, 0.6, -1.57), .glass)
+            if long != lenses.allSatisfy({ $0 > 0 }) { lost += 1 }
+        }
+        check("a pug's nose is in front of its glasses", covered == 0, "\(covered)")
+        check("other snouts are in front of sunglasses", lost == 0, "\(lost)")
+        // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.
+        func gap(_ who: Style, _ sec: Float, _ heading: Float) -> Float {
+            let r = seen(who, .none, .play, sec, heading), c: Float = cos(r.lean), n: Float = sin(r.lean)
+            let x: Float = r.cup.x + r.tip.x * c - r.tip.y * n - r.mouth.x, y: Float = r.cup.y + r.tip.x * n + r.tip.y * c - r.mouth.y
+            return sqrt(x * x + y * y)
+        }
+        var sips: Float = 0, rests: Float = 99
+        for s in Style.builtins { for h in ways { sips = max(sips, gap(s, 1.6, h)); if s.animal != .picture { rests = min(rests, gap(s, 5.6, h)) } } }
+        check("the straw is in the mouth while drinking", sips < 8, "\(sips)")
+        check("and out of it when the glass is down", rests > 8, "\(rests)")
         // Two games bring something to wear, and take it away again.
         for toy in [Plaything.juice, .bored] {
             var hat = pug; hat.accessory = .birthday; f = left(toy); _ = run(18, f) { _, _ in at(500, 500) }

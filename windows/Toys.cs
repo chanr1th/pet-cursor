@@ -73,7 +73,7 @@ static class Toys
                 else { float v = u - 5.7f; s.p = V3.Mix(floor, nose, v / 0.9f); s.p.z = 10 + 280.3f * v - 225 * v * v; }
                 break;
             }
-            case Plaything.juice: { Drink(t, out _, out _, out float down); s.p = new V3(25, 0, 26 - 5 * down); s.turn = sin(t * 2.2f) * 0.05f; break; }
+            case Plaything.juice: { Drink(t, out _, out _, out float down); s.p = new V3(25, 0, 26 - 5 * down); break; }
             case Plaything.bored: s.p = new V3(38, 0, 44); break;       // there is nothing here but a sigh
             default:
             {
@@ -177,7 +177,7 @@ static class Toys
             {
                 Drink(t, out float sip, out _, out float down); float sway = sin(t * 2.2f);
                 p.shades = 1; p.hip = new V3(-8, 0, 17); p.chest = new V3(1, sway * 0.6f, 38); p.head = new V3(6, sway * 1.4f, 62 + 2 * down - 0.8f * sip); p.hipR = 18.5f; p.chestR = 14.5f + 0.5f * sip; p.headPitch = 0.02f + 0.3f * down; p.headRoll = sway * (0.05f + 0.09f * down);
-                p.fl = new V3(22, 9.5f, z - 2); p.fr = new V3(22, -9.5f, z - 2); p.hl = new V3(11, 13, 5); p.hr = new V3(11, -13, 5); p.mouth = 0.5f * Between(t % 8, 5, 6.3f); p.slurp = 0.4f * sip;
+                p.fl = new V3(22, 9.5f, z - 2 + sway * 0.5f); p.fr = new V3(22, -9.5f, z - 2 - sway * 0.5f); p.hl = new V3(11, 13, 5); p.hr = new V3(11, -13, 5); p.straw = 1; p.mouth = 0.5f * Between(t % 8, 5, 6.3f) + (0.16f + 0.1f * sip) * (1 - down); p.slurp = (0.1f + 0.3f * sip) * (1 - down);
                 p.tailBase = new V3(-13, 0, -10); p.tailUp = -0.1f; p.tailSide = 0.85f + sway * 0.12f; p.tailSideCurl = 0.25f; break;
             }
             case Plaything.bored:
@@ -227,7 +227,7 @@ static class Toys
         PointF On(V3 v) => new PointF(120 + v.x * cos(h) - v.y * sin(h), 58 + (v.x * sin(h) + v.y * cos(h)) * 0.42f + v.z * 0.9075f);
         PointF p = On(s.p), low = On(new V3(s.p.x, s.p.y, 0)), face = On(s.face), to = a.toy == Plaything.ball ? P(f.nose.x, f.nose.y + 11) : P(f.mouth.x, f.mouth.y);
         p.X += s.hold * (to.X - face.X); p.Y += s.hold * (to.Y - face.Y); low.X += s.hold * (to.X - face.X);        // the nose and the mouth are somewhere else on every animal
-        if (a.toy == Plaything.juice) p.Y = min(p.Y, f.mouth.y - 18);
+        float turn = s.turn * (cos(h) <= 0 ? -1 : 1); if (a.toy == Plaything.juice) { p = P(f.cup.x, f.cup.y); turn = f.lean; }
         float far = max(0.4f, 1 - s.p.z / 90), w = a.toy == Plaything.fish || a.toy == Plaything.bone ? 26 : 19;
         if (a.toy != Plaything.juice && a.toy != Plaything.bored) using (var b = new SolidBrush(Color.FromArgb((int)(clamp01(0.15f * k * far) * 255), 0, 0, 0))) g.FillEllipse(b, low.X - w / 2 * far + 2, low.Y - 4, w * far, 6.5f * far);
         if (a.toy == Plaything.feather)     // the string goes up and fades
@@ -237,7 +237,7 @@ static class Toys
         }
         if (a.toy == Plaything.bored) Puff(g, f, Sigh(a.toyTime), k);
         if (k < 0.02f || a.toy == Plaything.bored) return;
-        var st = g.Save(); g.TranslateTransform(p.X, p.Y); g.ScaleTransform(k * (s.back ? -1 : 1), k); g.RotateTransform(s.turn * (cos(h) <= 0 ? -1 : 1) * 57.29578f); a.toy.Paint(g, a.toyTime, P((f.mouth.x - p.X) / k, (f.mouth.y - p.Y) / k)); g.Restore(st);
+        var st = g.Save(); g.TranslateTransform(p.X, p.Y); g.ScaleTransform(k * (s.back ? -1 : 1), k); g.RotateTransform(turn * 57.29578f); a.toy.Paint(g, a.toyTime, f); g.Restore(st);
     }
     /// A little cloud that drifts away from the mouth.
     static void Puff(Graphics g, RigFrame f, float q, float k)
@@ -255,8 +255,8 @@ static class Toys
     static GraphicsPath Arc(PointF a, PointF b, PointF c) { var p = new GraphicsPath(); Bow(p, a, b, c); return p; }
     static GraphicsPath Curve(PointF a, PointF b, PointF c, PointF d) { var p = new GraphicsPath(); p.AddBezier(a, b, c, d); return p; }
 
-    /// One toy around (0, 0), about 26 units wide. A glass wants to know where the mouth is.
-    public static void Paint(this Plaything toy, Graphics g, float t, PointF? mouth = null)
+    /// One toy around (0, 0), about 26 units wide. `f` is the animal that plays with it.
+    public static void Paint(this Plaything toy, Graphics g, float t, RigFrame f = null)
     {
         var all = new List<GraphicsPath>(); GraphicsPath Keep(GraphicsPath p) { all.Add(p); return p; }
         void Edge(params GraphicsPath[] l) { using (var n = Round(Style.Rgb("FAFAF7"), 3.6f)) foreach (var p in l) g.DrawPath(n, p); }
@@ -273,7 +273,7 @@ static class Toys
             }
             case Plaything.feather:
             {
-                float f = sin(t * 11) * 0.06f; var l = new List<GraphicsPath>(); var turns = new[] { -0.62f - f, 0.62f + f, 0 };
+                float spread = sin(t * 11) * 0.06f; var l = new List<GraphicsPath>(); var turns = new[] { -0.62f - spread, 0.62f + spread, 0 };
                 for (int i = 0; i < 3; i++) { float n = i == 2 ? 19 : 15; var p = Keep(new GraphicsPath()); p.AddBezier(P(0, 0), P(-6.5f, -n * 0.35f), P(-4, -n * 0.9f), P(0, -n)); p.AddBezier(P(0, -n), P(4, -n * 0.9f), P(6.5f, -n * 0.35f), P(0, 0)); p.CloseFigure(); using (var m = new Matrix()) { m.Rotate(turns[i] * 57.29578f); p.Transform(m); } l.Add(p); }
                 var bead = Keep(Oval(0, 0, 2.8f, 2.8f)); Edge(l.Concat(new[] { bead }).ToArray()); var cols = new[] { "37A6A0", "F0A33A", "E0567A" }; for (int i = 0; i < 3; i++) Fill(l[i], cols[i]);
                 foreach (float q in turns) { var p = Keep(new GraphicsPath()); p.AddLine(0, 0, sin(q) * 11, -cos(q) * 11); Line(p, "FFFFFF", 0.9f, 0.7f); } Fill(bead, "7A4B2E"); break;
@@ -298,11 +298,14 @@ static class Toys
             }
             case Plaything.juice:
             {
-                Drink(t, out _, out float level, out float down); if (mouth == null) level = 0.8f;
+                Drink(t, out _, out float level, out _); PointF tip = P(6.5f, 21), foot = P(-2.5f, -7); if (f == null) level = 0.8f; else { tip = P(f.tip.x, f.tip.y); foot = P(f.foot.x, f.foot.y); }
+                // The straw goes on as a part of the animal, so that its end can be in the mouth. Only a picture has no parts.
+                bool whole = f == null || f.u.p3.z == (float)Animal.picture; if (!whole) tip = P(foot.X + (tip.X - foot.X) * 23.5f / (tip.Y + 7), 16.5f);
                 var glass = Keep(new GraphicsPath()); glass.AddLine(-8.4f, 12, -6.4f, -10.5f); glass.AddBezier(P(-6.4f, -10.5f), P(-6.2f, -13), P(6.2f, -13), P(6.4f, -10.5f)); glass.AddLine(6.4f, -10.5f, 8.4f, 12); glass.CloseFigure();
                 float top = -9.5f + 17 * level, half = 5.3f + 1.9f * (top + 9.5f) / 21; var juice = Keep(new GraphicsPath()); juice.AddLine(-half, top, -5.3f, -9); juice.AddBezier(P(-5.3f, -9), P(-5, -10.6f), P(5, -10.6f), P(5.3f, -9)); juice.AddLine(5.3f, -9, half, top); juice.CloseFigure();
-                PointF rest = P(7, 21), to = mouth is PointF m ? P(m.X + (rest.X - m.X) * down, m.Y + (rest.Y - m.Y) * down) : rest; var straw = Keep(new GraphicsPath()); straw.AddLine(P(-2.5f, -7), to); var rim = Keep(Oval(0, 12, 8.4f, 1.9f));
-                Edge(glass, rim); Line(straw, "FAFAF7", 5); Fill(glass, "D9EEF5"); Fill(rim, "EEF8FB"); Line(straw, "3A2A22", 3.4f); Line(straw, "FFFFFF", 2.2f); Fill(juice, "FFA928"); Fill(Keep(Oval(0, top, half, 1.5f)), "FFC861");
+                var straw = Keep(new GraphicsPath()); straw.AddLine(foot, tip); var rim = Keep(Oval(0, 12, 8.4f, 1.9f));
+                void Tube(string k, float w) { using (var n = new Pen(Style.Rgb(k), w)) g.DrawPath(n, straw); }
+                Edge(glass, rim); if (whole) Line(straw, "FAFAF7", 6); Fill(glass, "D9EEF5"); Fill(rim, "EEF8FB"); Tube("3A2A22", 4.4f); Tube("FFFFFF", 2.4f); Fill(juice, "FFA928"); Fill(Keep(Oval(0, top, half, 1.5f)), "FFC861");
                 Line(Keep(Arc(P(-5.6f, 8), P(-5, -1), P(-4.6f, -7.5f))), "FFFFFF", 1.5f, 0.75f); Line(glass, "3A2A22", 1.1f, 0.8f); break;
             }
             case Plaything.bored:

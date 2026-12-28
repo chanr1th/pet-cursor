@@ -22,22 +22,27 @@ struct Uniforms {
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
     var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon }
+enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon, straw }
 
 struct RigFrame {
     var prims: [Prim] = []
     var u = Uniforms()
     var head = V2(), earTop = V2(), paw = V2(), nose = V2(), mouth = V2()
+    var cup = V2(), tip = V2(), foot = V2(), lean: Float = 0       // a glass of juice: its middle on the screen, both ends of its straw as seen from there, and how it leans
     var bones: [[V2]] = []
 }
 
 func projectGround(_ x: Float, _ y: Float) -> V2 { V2(x, y * camS) }
+
+/// How far a glass of juice is down, 0 to 1. While it is up, the straw is in the mouth.
+private func lowered(_ pose: Pose) -> Float { pose.straw > 0 ? clamp01((24 - (pose.fl.z + pose.fr.z) / 2) / 5) : 1 }
 
 /// A pug breathes with its whole body: calmly at rest, and fast while the tongue goes in and out. Slurping up drool takes the mouth and the head along.
 /// Returns how far the tongue is out.
 private func breathe(_ pose: inout Pose, _ eyes: EyeMode, _ time: Float) -> Float {
     var pant: Float = min(1, pose.mouth * 1.5)
     if eyes == .happy { pant = max(pant, 0.9) } else if eyes == .open { pant = max(pant, pose.pant) }
+    pant *= lowered(pose)               // not with a straw in the mouth
     let quick: Float = sin(time * 15), air: Float = pose.air * 0.5 * (1 - pant) - quick * pant        // breathing in makes the body bigger, breathing out the tongue longer
     pose.chestR *= 1 + 0.07 * air; pose.hipR *= 1 + 0.055 * air; pose.squash += 0.018 * air; pose.head.z += 0.6 * air + 2.5 * pose.slurp
     pose.headPitch += 0.12 * pose.slurp; pose.mouth = max(pose.mouth, pose.slurp); pose.eyeOpen *= 1 - 0.6 * pose.slurp
@@ -263,7 +268,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         add(H(12.5, 5.4, -8.5), 6.2 * hs, H(12.5, -5.4, -8.5), 6.2 * hs, .muzzle, k: 0, up: U)
         add(H(12.5, 0.4, -1.8), 5.6 * hs, H(12.5, -0.4, -1.8), 5.6 * hs, .muzzle, k: 4, up: U)
         add(H(11.5, 0.8, lips), 7 * hs, H(11.5, -0.8, lips), 7 * hs, .muzzle, k: 4, up: U)
-        layer = head + there * 3.6
+        let tip: Float = dark || s.accessory == .glasses ? 4.5 : 3.6
+        layer = head + (there > 0 ? tip : -3.6)                                                               // glasses sit behind the nose
         add(H(17, 1.7, -1.5), 2.4 * hs, H(17, -1.7, -1.5), 2.4 * hs, .nose, k: 0, up: U)
         add(H(17, 0, -1.8), 2.8 * hs, H(17, 0, -3), 2.3 * hs, .nose, k: 2, up: U)
         layer = head + there * 3.5
@@ -305,6 +311,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let f = viewDir(F), l = viewDir(L), u = viewDir(U), head: Float = depth(pose.head) > depth(pose.chest) ? 10 : -10
         let small: Float = (dark ? 2.6 : 2.4) + 4.9 * s.eyeSize, large: Float = 2.6 + 6.5 * s.eyeSize
         let r: Float = (pug ? min(10.2, large) : min(7.7, small)) * k, wide: Float = pug ? 12.4 : 8.2
+        let snout: Float = s.animal == .fox ? 23 : s.animal == .dog ? 19 : s.animal == .bear ? 15 : 0
         for y in [Float(1), -1] {
             let at = pug ? H(11.5, y * wide, 1) : H(19.6, y * wide, 0.6), seen: Float = f.z * 0.92 + l.z * y * 0.39
             var right: V3 = l * 0.9 - f * (0.43 * y), top: V3 = u, size: Float = r * hs
@@ -312,25 +319,53 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
                 let n: Float = sqrt(u.x * u.x + u.y * u.y + 1e-6)
                 size *= smooth((seen + 0.04) * 8); right = V3(u.y / n, -u.x / n, 0); top = V3(u.x / n, u.y / n, 0)
             }
-            layer = head + (f.z < 0 ? 0.75 : 4.25) + y * 0.1
+            let raised = depth(H(10, y * wide, 1)) > depth(H(14, 0, -4)) + 3
+            var above: Float = dark ? 2.25 : raised ? 4.25 : 3.2                                              // the snout is in front of dark ones, and the nose in front of all
+            if f.z < 0 { above = 0.75 }
+            layer = head + above + y * 0.1
             if size > 0.5 && (pug || seen > -0.1) {
                 add(at, 1.15 * hs, at, 1.15 * hs, .glass, k: 0, t0: frame == .line ? 1 : 0, t1: dark ? 1 : 0, near: 11)
                 let last = out.prims.count - 1
                 right *= size; top *= size
                 out.prims[last].b += SIMD4<Float>(right, 0); out.prims[last].up = SIMD4<Float>(top, 0)
+                let ahead: Float = smooth((f.z - l.z * y) * 5)
+                if !pug && snout > 0 && ahead > 0 {                                                           // the end of a snout is in front of them, but from the side only of the far one
+                    let root = flat(H(15, 0, -6.5)), end = flat(H(snout, 0, -7)), aside: Float = max(-0.7, min(0.7, l.z * y))
+                    let big: Float = s.animal == .bear ? 0.01 : hs * ahead * (5.9 - aside)                    // a bear's has a colour of its own, so the shader sees where it is
+                    out.prims[last].sh = SIMD4<Float>(root.x, root.y, end.x, end.y); out.prims[last].b.w = big; out.prims[last].info.w = snout > 20 ? big * 0.53 : big
+                }
             }
             let shown: Float = l.z * y + f.z * 0.3
             layer = head + (shown > 0 ? 0.3 : -0.3)
             if pug {
-                add(H(9, y * (wide + r * 0.8), 2 + r * 0.25), hs, H(-4, y * 24, 6), hs, frame, k: 0)
+                add(H(9, y * (wide + r * 0.8), 2 + r * 0.25), hs, H(-4, y * 24, 6), hs, frame, k: 0, t0: 2)
             } else if shown > 0 {
                 add(H(17.5 - r * 0.4, y * (wide + r * 0.9), 0.6 + r * 0.3), 1.1, H(1, y * 19.4, 3), 1.1, frame, k: 0)
             }
         }
-        layer = head + (f.z > -0.2 ? 3.8 : -3.8)
+        let across: Float = dark ? 2.5 : 3.4, thick: Float = (pug && frame == .line ? 2.3 : 1.2) * hs
+        layer = head + (f.z > -0.2 ? across : -3.8)
         let inner: Float = wide - r * (dark ? 0.75 : 0.9), bar: Float = r * (dark ? 0.52 : 0.42) - 1.15
         let c = H(pug ? 13 : 21, 0, (pug ? 1 : 0.6) + bar), side = L * (inner * hs)
-        add(c + side, 1.2 * hs, c - side, 1.2 * hs, frame, k: 0, near: 11)
+        add(c + side, thick, c - side, thick, frame, k: 0, t0: 2, near: 11)
+    }
+
+    /// A glass of juice, held between the paws. The glass is painted later. The straw belongs to the animal, so that its end can be in the mouth.
+    func juice(_ k: Float) {
+        let hold: V3 = simd_mix(pose.fl, pose.fr, V3(repeating: 0.5)) + V3(3, 0, 2)
+        var at = flat(hold); at.y = min(at.y, out.mouth.y - 18)
+        let low: Float = lowered(pose), up: Float = 1 - low, tilt: Float = max(-0.3, min(0.3, (pose.fl.z - pose.fr.z) / 19))
+        let lean: Float = sh < 0 ? tilt : -tilt, c: Float = cos(lean), n: Float = sin(lean), side: Float = ch > 0 ? -1 : 1
+        let cheek: Float = 2.4 * max(-1, min(1, viewDir(L).x * (at.x - out.mouth.x)))                         // a pug holds it under the cheek next to the glass
+        let lips = s.animal == .picture ? out.mouth : flat(pug ? H(18.5, cheek, -8) : H(17.4, 0, -7.4))
+        // From here on, seen from the glass. Down, the straw leans on its rim.
+        let dx: Float = lips.x - at.x, dy: Float = lips.y - at.y, mx: Float = dx * c + dy * n, my: Float = dy * c - dx * n
+        let tip = V2(mx + (6.5 * side - mx) * low, my + (21 - my) * low), foot = V2(-2.5 * side, -7)
+        func onScreen(_ q: V2) -> V2 { V2(at.x + (q.x * c - q.y * n) * k, at.y + (q.x * n + q.y * c) * k) }
+        out.cup = at; out.lean = lean; out.tip = tip; out.foot = foot
+        let a = onScreen(tip), b = onScreen(foot), top = viewDir(U)
+        let x: Float = (a.x - b.x) * low + top.x * up * 9, y: Float = (a.y - b.y) * low + top.y * up * 9, l: Float = max(sqrt(x * x + y * y), 0.01)
+        out.prims.append(Prim(a: SIMD4<Float>(a.x, a.y, 0, 2.2 * k), b: SIMD4<Float>(b.x, b.y, 0, 2.2 * k), sh: SIMD4<Float>(), up: SIMD4<Float>(x / l, y / l, 0, 0), info: SIMD4<Float>(Part.straw.rawValue, k, 0, 13.58)))
     }
 
     /// A paper cone with a pompom, a little to one side.
@@ -415,6 +450,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         layer = 24; add(H(-13, 18 + tilt, 30), 4.8, H(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
     }
 
+    let snouty = s.animal == .fox || s.animal == .dog
+    out.nose = flat(pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : H(20, 0, -3))
+    out.mouth = flat(pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : H(18.4, 0, -8))
+    if s.animal == .picture { let ahead: Float = ch > 0 ? 1 : -1; out.nose = V2(120 + 2 * ahead, 100); out.mouth = V2(120 + 12 * ahead, 80) }      // where an emoji has them
+    if pose.straw > 0.02 { juice(pose.straw) }
+
     // Face frame, colours and switches for the shader
     let hc = proj(world(H(1.2, 0, 0)))
     let furC = NSColorCache.rgba(s.fur), lum = simd_dot(V3(furC.x, furC.y, furC.z), V3(0.3, 0.59, 0.11))
@@ -437,10 +478,6 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.head = V2(hc.x, hc.y)
     let e1 = flat(H(-4, 13, 38)), e2 = flat(H(-4, -13, 38))
     out.earTop = V2(hc.x, max(e1.y, e2.y))
-    let snouty = s.animal == .fox || s.animal == .dog
-    out.nose = flat(pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : H(20, 0, -3))
-    out.mouth = flat(pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : H(18.4, 0, -8))
-    if s.animal == .picture { let ahead: Float = ch > 0 ? 1 : -1; out.nose = V2(120 + 2 * ahead, 100); out.mouth = V2(120 + 12 * ahead, 80) }      // where an emoji has them
     let lead = clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5)
     out.paw = flat(simd_mix(pose.fl, pose.fr, V3(repeating: lead)) + V3(5, 0, -4))
     out.bones.append(tailBones)

@@ -114,6 +114,18 @@ static class SelfTest
         var animals = Style.Builtins.Where(x => x.animal != Animal.picture).ToArray(); int crowd = 0;
         Check("everybody can wear glasses and a party hat", animals.All(x => Has(Dressed(x, Accessory.glasses, Act.sit, 0.6f, -1.57f), Part.glass) && Has(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass) && Has(Dressed(x, Accessory.birthday, Act.sit, 0.6f, -1.57f), Part.hat)));
         Check("only dark glasses hide the eyes", animals.All(x => Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f).u.headU.w == 1 && Dressed(x, Accessory.glasses, Act.sit, 0.6f, -1.57f).u.headU.w == 0) && !Has(Dressed(pug, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.eye) && Has(Dressed(pug, Accessory.glasses, Act.sit, 0.6f, -1.57f), Part.eye));
+        // The nose is in front of all glasses, and a snout is in front of dark ones. On a pug the layers say so, and on the others the glasses know where the snout is.
+        var ways = new[] { -2.35f, -1.57f, -0.8f }; IEnumerable<float> Layers(RigFrame r, Part part) => r.prims.Where(x => x.info.x == (float)part).Select(x => x.info.w);
+        Check("a pug's nose is in front of its glasses", ways.All(h =>
+        {
+            RigFrame clear = Dressed(pug, Accessory.glasses, Act.sit, 0.6f, h), dark = Dressed(pug, Accessory.sunglasses, Act.sit, 0.6f, h);
+            return Layers(clear, Part.glass).Max() < Layers(clear, Part.nose).Min() && Layers(dark, Part.glass).Max() < Layers(dark, Part.muzzle).Min() && Layers(dark, Part.muzzle).Max() < Layers(dark, Part.nose).Min();
+        }));
+        Check("other snouts are in front of sunglasses", animals.Where(x => !x.Pug).All(x => (x.animal == Animal.fox || x.animal == Animal.dog || x.animal == Animal.bear) == Layers(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass).All(q => q > 0)));
+        // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.
+        float Gap(Style who, float sec, float heading) { var r = Dressed(who, Accessory.none, Act.play, sec, heading, Plaything.juice); float cl = M.cos(r.lean), sl = M.sin(r.lean); return M.hypot(r.cup.x + r.tip.x * cl - r.tip.y * sl - r.mouth.x, r.cup.y + r.tip.x * sl + r.tip.y * cl - r.mouth.y); }
+        float sips = Style.Builtins.Max(x => ways.Max(h => Gap(x, 1.6f, h))), rests = animals.Min(x => ways.Min(h => Gap(x, 5.6f, h)));
+        Check("the straw is in the mouth while drinking", sips < 8, sips); Check("and out of it when the glass is down", rests > 8, rests);
         foreach (var x in animals) foreach (Accessory w in Enum.GetValues(typeof(Accessory))) for (int k = 0; k < 4; k++)
         {
             foreach (Act act in Enum.GetValues(typeof(Act))) crowd = Math.Max(crowd, Dressed(x, w, act, 0.4f, k * M.PI / 2 + 0.7f).prims.Count);

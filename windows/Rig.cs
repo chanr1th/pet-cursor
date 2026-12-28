@@ -20,13 +20,14 @@ struct Uniforms
     public V4 p2;       // mouth, spinner (-1 = none), nose, eye size
     public V4 p3;       // shadow alpha, pupil size, animal, 2 = drawn as a pug
 }
-enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon }
+enum Part { body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon, straw }
 
 sealed class RigFrame
 {
     public List<Prim> prims = new List<Prim>(80);
     public Uniforms u;
     public V2 head, earTop, paw, nose, mouth;
+    public V2 cup, tip, foot; public float lean;       // a glass of juice: its middle on the screen, both ends of its straw as seen from there, and how it leans
     public List<V2[]> bones = new List<V2[]>();
 }
 
@@ -120,6 +121,10 @@ sealed class Rig
             layer = 24; Add(H(-13, 18 + tilt, 30), 4.8f, H(-13, 18 + tilt, 30.1f), 4.8f, Part.white, 0);
         }
 
+        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : H(20, 0, -3)); o.mouth = Flat(pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : H(18.4f, 0, -8));
+        if (s.animal == Animal.picture) { float ahead = ch > 0 ? 1 : -1; o.nose = new V2(120 + 2 * ahead, 100); o.mouth = new V2(120 + 12 * ahead, 80); }       // where an emoji has them
+        if (pose.straw > 0.02f) Juice(s, pose.straw);
+
         // Face frame, colours and switches for the shader
         var hc = Proj(World(H(1.2f, 0, 0))); var fur = Style.Vec(s.fur); float lum = fur.x * 0.3f + fur.y * 0.59f + fur.z * 0.11f;
         float Line(float x) => lum < 0.25f ? x + (1 - x) * 0.26f : x * 0.72f;
@@ -137,8 +142,6 @@ sealed class Rig
         }
         o.u.view.z = o.prims.Count; o.u.view.w = time;
         o.head = new V2(hc.x, hc.y); o.earTop = new V2(hc.x, max(Flat(H(-4, 13, 38)).y, Flat(H(-4, -13, 38)).y));
-        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : H(20, 0, -3)); o.mouth = Flat(pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : H(18.4f, 0, -8));
-        if (s.animal == Animal.picture) { float ahead = ch > 0 ? 1 : -1; o.nose = new V2(120 + 2 * ahead, 100); o.mouth = new V2(120 + 12 * ahead, 80); }       // where an emoji has them
         o.paw = Flat(V3.Mix(pose.fl, pose.fr, clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5f)) + new V3(5, 0, -4));
         o.bones.Add(tail.ToArray());
         o.bones.Add(new[] { Flat(pose.hip), Flat(V3.Mix(pose.hip, pose.chest, 0.5f)), Flat(pose.chest), Flat(neckEnd), Flat(pose.head) });
@@ -216,23 +219,48 @@ sealed class Rig
     void Glasses(Style s, bool dark, Part frame, float k)
     {
         V3 f = ViewDir(F), l = ViewDir(L), u = ViewDir(U); float head = Depth(pose.head) > Depth(pose.chest) ? 10 : -10, bar = dark ? 0.52f : 0.42f;
-        float r = (drawn ? min(10.2f, 2.6f + 6.5f * s.eyeSize) : min(7.7f, (dark ? 2.6f : 2.4f) + 4.9f * s.eyeSize)) * k, wide = drawn ? 12.4f : 8.2f;
+        float r = (drawn ? min(10.2f, 2.6f + 6.5f * s.eyeSize) : min(7.7f, (dark ? 2.6f : 2.4f) + 4.9f * s.eyeSize)) * k, wide = drawn ? 12.4f : 8.2f, snout = s.animal == Animal.fox ? 23 : s.animal == Animal.dog ? 19 : s.animal == Animal.bear ? 15 : 0;
         foreach (float y in new[] { 1f, -1f })
         {
             V3 at = drawn ? H(11.5f, y * wide, 1) : H(19.6f, y * wide, 0.6f), right = l * 0.9f - f * (0.43f * y), up = u; float size = r * hs, seen = f.z * 0.92f + l.z * y * 0.39f;
             if (drawn) { size *= smooth((seen + 0.04f) * 8); float n = (float)Math.Sqrt(u.x * u.x + u.y * u.y + 1e-6f); right = new V3(u.y / n, -u.x / n, 0); up = new V3(u.x / n, u.y / n, 0); }      // round from every side, like a pug's eyes
-            layer = head + (f.z < 0 ? 0.75f : 4.25f) + y * 0.1f;
+            layer = head + (f.z < 0 ? 0.75f : dark ? 2.25f : Depth(H(10, y * wide, 1)) > Depth(H(14, 0, -4)) + 3 ? 4.25f : 3.2f) + y * 0.1f;      // the snout is in front of dark ones, and the nose in front of all
             if (size > 0.5f && (drawn || seen > -0.1f))
             {
                 Add(at, 1.15f * hs, at, 1.15f * hs, Part.glass, 0, null, frame == Part.line ? 1 : 0, dark ? 1 : 0, 0, 11);
-                var q = o.prims[o.prims.Count - 1]; q.b.x += right.x * size; q.b.y += right.y * size; q.b.z += right.z * size; q.up = new V4(up * size, 0); o.prims[o.prims.Count - 1] = q;
+                var q = o.prims[o.prims.Count - 1]; q.b.x += right.x * size; q.b.y += right.y * size; q.b.z += right.z * size; q.up = new V4(up * size, 0);
+                float ahead = smooth((f.z - l.z * y) * 5); if (!drawn && snout > 0 && ahead > 0)       // the end of a snout is in front of them, but from the side only of the far one
+                {
+                    V2 root = Flat(H(15, 0, -6.5f)), end = Flat(H(snout, 0, -7));
+                    float big = s.animal == Animal.bear ? 0.01f : hs * ahead * (5.9f - clamp(l.z * y, -0.7f, 0.7f));       // a bear's has a colour of its own, so the shader sees where it is
+                    q.sh = new V4(root.x, root.y, end.x, end.y); q.b.w = big; q.info.w = snout > 20 ? big * 0.53f : big;
+                }
+                o.prims[o.prims.Count - 1] = q;
             }
             layer = head + (l.z * y + f.z * 0.3f > 0 ? 0.3f : -0.3f);
-            if (drawn) Add(H(9, y * (wide + r * 0.8f), 2 + r * 0.25f), hs, H(-4, y * 24, 6), hs, frame, 0);
+            if (drawn) Add(H(9, y * (wide + r * 0.8f), 2 + r * 0.25f), hs, H(-4, y * 24, 6), hs, frame, 0, t0: 2);
             else if (l.z * y + f.z * 0.3f > 0) Add(H(17.5f - r * 0.4f, y * (wide + r * 0.9f), 0.6f + r * 0.3f), 1.1f, H(1, y * 19.4f, 3), 1.1f, frame, 0);
         }
-        layer = head + (f.z > -0.2f ? 3.8f : -3.8f); float inner = wide - r * (dark ? 0.75f : 0.9f); V3 c = H(drawn ? 13 : 21, 0, (drawn ? 1 : 0.6f) + r * bar - 1.15f), side = L * (inner * hs);
-        Add(c + side, 1.2f * hs, c - side, 1.2f * hs, frame, 0, near: 11);
+        layer = head + (f.z > -0.2f ? dark ? 2.5f : 3.4f : -3.8f); float inner = wide - r * (dark ? 0.75f : 0.9f); V3 c = H(drawn ? 13 : 21, 0, (drawn ? 1 : 0.6f) + r * bar - 1.15f), side = L * (inner * hs);
+        float thick = (drawn && frame == Part.line ? 2.3f : 1.2f) * hs; Add(c + side, thick, c - side, thick, frame, 0, t0: 2, near: 11);
+    }
+
+    /// How far a glass of juice is down, 0 to 1. While it is up, the straw is in the mouth.
+    float Lowered => pose.straw > 0 ? clamp01((24 - (pose.fl.z + pose.fr.z) / 2) / 5) : 1;
+
+    /// A glass of juice, held between the paws. The glass is painted later. The straw belongs to the animal, so that its end can be in the mouth.
+    void Juice(Style s, float k)
+    {
+        V3 hold = V3.Mix(pose.fl, pose.fr, 0.5f) + new V3(3, 0, 2); V2 at = Flat(hold); at.y = min(at.y, o.mouth.y - 18);
+        float low = Lowered, lean = clamp((pose.fl.z - pose.fr.z) / 19, -0.3f, 0.3f) * (sh < 0 ? 1 : -1), c = cos(lean), n = sin(lean);
+        float aside = drawn ? 2.4f * clamp(ViewDir(L).x * (at.x - o.mouth.x), -1, 1) : 0;                       // a pug holds it under the cheek next to the glass
+        V2 lips = s.animal == Animal.picture ? o.mouth : Flat(drawn ? H(18.5f, aside, -8) : H(17.4f, 0, -7.4f)), m = new V2(lips.x - at.x, lips.y - at.y);
+        m = new V2(m.x * c + m.y * n, m.y * c - m.x * n); float side = ch > 0 ? -1 : 1;                            // from here on, seen from the glass. Down, the straw leans on its rim
+        V2 tip = new V2(m.x + (6.5f * side - m.x) * low, m.y + (21 - m.y) * low), foot = new V2(-2.5f * side, -7);
+        V2 Out(V2 q) => new V2(at.x + (q.x * c - q.y * n) * k, at.y + (q.x * n + q.y * c) * k);
+        o.cup = at; o.lean = lean; o.tip = tip; o.foot = foot;
+        V2 a = Out(tip), b = Out(foot); V3 up = ViewDir(U); float x = (a.x - b.x) * low + up.x * (1 - low) * 9, y = (a.y - b.y) * low + up.y * (1 - low) * 9, l = max(hypot(x, y), 0.01f);
+        o.prims.Add(new Prim { a = new V4(a.x, a.y, 0, 2.2f * k), b = new V4(b.x, b.y, 0, 2.2f * k), up = new V4(x / l, y / l, 0, 0), info = new V4((float)Part.straw, k, 0, 13.58f) });
     }
 
     /// A paper cone with a pompom, a little to one side.
@@ -268,7 +296,7 @@ sealed class Rig
     /// A pug breathes with its whole body: calmly at rest, and fast while the tongue goes in and out. Slurping up drool takes the mouth and the head along.
     void Breathe(EyeMode eyes, float time)
     {
-        float pant = max(min(1, pose.mouth * 1.5f), eyes == EyeMode.happy ? 0.9f : eyes == EyeMode.open ? pose.pant : 0), quick = sin(time * 15);
+        float pant = max(min(1, pose.mouth * 1.5f), eyes == EyeMode.happy ? 0.9f : eyes == EyeMode.open ? pose.pant : 0) * Lowered, quick = sin(time * 15);      // not with a straw in the mouth
         float air = pose.air * 0.5f * (1 - pant) - quick * pant;        // breathing in makes the body bigger, breathing out the tongue longer
         tongue = pant * (0.7f + 0.3f * quick);
         pose.chestR *= 1 + 0.07f * air; pose.hipR *= 1 + 0.055f * air; pose.squash += 0.018f * air; pose.head.z += 0.6f * air + 2.5f * pose.slurp;
@@ -357,7 +385,7 @@ sealed class Rig
         Add(H(12.5f, 5.4f, -8.5f), 6.2f * hs, H(12.5f, -5.4f, -8.5f), 6.2f * hs, Part.muzzle, 0, U);
         Add(H(12.5f, 0.4f, -1.8f), 5.6f * hs, H(12.5f, -0.4f, -1.8f), 5.6f * hs, Part.muzzle, 4, U);
         Add(H(11.5f, 0.8f, -10.8f - 4 * pose.mouth), 7 * hs, H(11.5f, -0.8f, -10.8f - 4 * pose.mouth), 7 * hs, Part.muzzle, 4, U);
-        layer = head + (there ? 3.6f : -3.6f);
+        layer = head + (there ? dark || s.accessory == Accessory.glasses ? 4.5f : 3.6f : -3.6f);       // glasses sit behind the nose
         Add(H(17, 1.7f, -1.5f), 2.4f * hs, H(17, -1.7f, -1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(17, 0, -1.8f), 2.8f * hs, H(17, 0, -3), 2.3f * hs, Part.nose, 2, U);
         layer = head + (there ? 3.5f : -3.5f);
         if (tongue > 0.05f) Add(H(18, 0, -11), 2.7f * hs, H(18.5f, 0, -11 - 6 * tongue), 2.9f * hs, Part.tongue, 0, U);

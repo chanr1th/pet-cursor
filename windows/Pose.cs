@@ -32,7 +32,7 @@ struct Pose
     public V3 hip, chest, head, fl, fr, hl, hr, tailBase;
     public float headYaw, headPitch, headRoll, earBack, tailUp, tailCurl, tailSide, tailSideCurl, rollX, rollY, lift, hipR, chestR, eyeOpen, mouth, tuck, squash, tailWave;
     public float air, pant, drool, slurp;       // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = almost on the ground), and the mouth pulling it back in
-    public float shades, ribbon, lid, gaze;    // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), and eyes looking to the left (1) or right (-1)
+    public float shades, ribbon, lid, gaze, straw;     // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), eyes looking to the left (1) or right (-1), and a glass of juice between the paws (its size)
 
     public static readonly Pose Rest = new Pose {
         hip = new V3(-17, 0, 33), chest = new V3(11, 0, 34), head = new V3(23, 0, 58), fl = new V3(13, 7, 5), fr = new V3(13, -7, 5), hl = new V3(-20, 7.5f, 5), hr = new V3(-20, -7.5f, 5), tailBase = new V3(-11, 0, 7),
@@ -42,11 +42,11 @@ struct Pose
     static readonly Pose Speed = new Pose {
         hip = All(1), chest = All(1), head = All(0.82f), fl = All(1.5f), fr = All(1.5f), hl = All(1.5f), hr = All(1.5f), tailBase = All(1),
         headYaw = 0.8f, headPitch = 0.8f, headRoll = 0.7f, earBack = 0.95f, tailUp = 0.55f, tailCurl = 0.42f, tailSide = 0.5f, tailSideCurl = 0.4f,
-        rollX = 0.8f, rollY = 0.8f, lift = 1, hipR = 1, chestR = 1, eyeOpen = 2, mouth = 1.4f, tuck = 1.2f, squash = 0.9f, tailWave = 0.6f, air = 1, pant = 1.4f, drool = 1.5f, slurp = 1.8f, shades = 1, ribbon = 0.8f, lid = 0.8f, gaze = 0.6f };
+        rollX = 0.8f, rollY = 0.8f, lift = 1, hipR = 1, chestR = 1, eyeOpen = 2, mouth = 1.4f, tuck = 1.2f, squash = 0.9f, tailWave = 0.6f, air = 1, pant = 1.4f, drool = 1.5f, slurp = 1.8f, shades = 1, ribbon = 0.8f, lid = 0.8f, gaze = 0.6f, straw = 1 };
     static readonly Pose Calm = new Pose {
         hip = All(0.68f), chest = All(0.68f), head = All(0.55f), fl = All(1), fr = All(1), hl = All(1), hr = All(1), tailBase = All(1),
         headYaw = 0.6f, headPitch = 0.5f, headRoll = 0.5f, earBack = 0.35f, tailUp = 0.75f, tailCurl = 0.7f, tailSide = 0.5f, tailSideCurl = 0.55f,
-        rollX = 0.8f, rollY = 1, lift = 0.8f, hipR = 0.6f, chestR = 0.6f, eyeOpen = 1, mouth = 0.7f, tuck = 1, squash = 0.34f, tailWave = 1, air = 1, pant = 0.8f, drool = 0.5f, slurp = 0.8f, shades = 1, ribbon = 0.5f, lid = 1, gaze = 1 };
+        rollX = 0.8f, rollY = 1, lift = 0.8f, hipR = 0.6f, chestR = 0.6f, eyeOpen = 1, mouth = 0.7f, tuck = 1, squash = 0.34f, tailWave = 1, air = 1, pant = 0.8f, drool = 0.5f, slurp = 0.8f, shades = 1, ribbon = 0.5f, lid = 1, gaze = 1, straw = 1 };
 
     /// Moves `a` towards `goal` as if every joint hung on a spring.
     public static unsafe void Spring(ref Pose a, ref Pose v, Pose goal, float rate, float dt)
@@ -127,6 +127,7 @@ sealed class Animator
         var goal = target();
         Pose.Spring(ref pose, ref motion, goal, rate, min(dt, 0.05f));
         if (act == Act.roll) { pose.rollY = goal.rollY; motion.rollY = 0; }
+        pose.straw = toy == Plaything.juice ? toyShow : 0;
         pose.squash = clamp(pose.squash, -0.22f, 0.2f); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon);
         pose.earBack = clamp(pose.earBack, -0.15f, 1);
         if (act != Act.roll) { pose.tailUp = max(-0.35f, pose.tailUp); pose.tailCurl = max(-0.12f, pose.tailCurl); }
