@@ -1,0 +1,20 @@
+name: Mac app
+on:
+  workflow_dispatch:      # only when you press "Run workflow" on the Actions tab
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ./build.sh --no-install
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cat-Cursor-Mac
+          path: build/Cat-Cursor.zip
+          if-no-files-found: error
+      - name: Test
+        run: CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
