@@ -12,7 +12,7 @@ using System.Windows.Threading;
 static class Program
 {
     public static readonly string Exe = Process.GetCurrentProcess().MainModule.FileName;
-    const string Id = @"Local\CatCursor.App";
+    const string Id = @"Local\PetCursor.App";
     static Tray tray;
 
     [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
@@ -35,7 +35,7 @@ static class Program
         catch (Exception e)
         {
             SystemPointer.Restore();
-            if (testing) { File.AppendAllText(Path.Combine(Path.GetTempPath(), "catcursor-error.txt"), e + "\n"); return 3; }
+            if (testing) { File.AppendAllText(Path.Combine(Path.GetTempPath(), "petcursor-error.txt"), e + "\n"); return 3; }
             Oops(e); return 2;
         }
     }
@@ -74,8 +74,8 @@ static class Program
     public static void Oops(Exception e)
     {
         try { File.AppendAllText(Path.Combine(Store.Folder, "errors.txt"), DateTime.Now + " " + e + "\n\n"); } catch (IOException) { }
-        if (Interlocked.Exchange(ref told, 1) == 0 && Environment.GetEnvironmentVariable("CATCURSOR_DIR") == null)
-            MessageBox.Show(Lang.L("error.stopped", "reason", e.Message) + "\n\n" + Lang.L("error.details", "file", Path.Combine(Store.Folder, "errors.txt")), "Cat Cursor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (Interlocked.Exchange(ref told, 1) == 0 && Environment.GetEnvironmentVariable("PETCURSOR_DIR") == null)
+            MessageBox.Show(Lang.L("error.stopped", "reason", e.Message) + "\n\n" + Lang.L("error.details", "file", Path.Combine(Store.Folder, "errors.txt")), "Pet Cursor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }
 
@@ -88,7 +88,7 @@ sealed class Tray : NativeWindow, IDisposable
     {
         model = m; overlay = o; app = a; CreateHandle(new CreateParams());
         Native.RegisterHotKey(Handle, 1, 0x4000 | 1 | 2 | 4, 'C');       // Ctrl + Alt + Shift + C
-        icon = new NotifyIcon { Text = "Cat Cursor", ContextMenuStrip = new ContextMenuStrip { ImageScalingSize = new Size(28, 28) } };
+        icon = new NotifyIcon { Text = "Pet Cursor", ContextMenuStrip = new ContextMenuStrip { ImageScalingSize = new Size(28, 28) } };
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenStudio(); };
         icon.ContextMenuStrip.Opening += (s, e) => { Fill(icon.ContextMenuStrip.Items); e.Cancel = false; };
         Fill(icon.ContextMenuStrip.Items); Draw(); icon.Visible = true; model.Changed += Draw;

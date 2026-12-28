@@ -13,8 +13,8 @@ jobs:
         run: ./build.sh --no-install
       - uses: actions/upload-artifact@v4
         with:
-          name: Cat-Cursor-Mac
-          path: build/Cat-Cursor.zip
+          name: Pet-Cursor-Mac
+          path: build/Pet-Cursor.zip
           if-no-files-found: error
       - name: Test
-        run: CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
+        run: PETCURSOR_DIR=$(mktemp -d) "build/Pet Cursor.app/Contents/MacOS/PetCursor" --logictest

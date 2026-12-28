@@ -3,8 +3,8 @@ import Combine
 import ServiceManagement
 
 final class Model: ObservableObject {
-    /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
-    private let d = ProcessInfo.processInfo.environment["CATCURSOR_DIR"] == nil ? UserDefaults.standard : UserDefaults(suiteName: "local.catcursor.test")!
+    /// Tests set PETCURSOR_DIR and get their own settings, so they never touch the real ones.
+    private let d = ProcessInfo.processInfo.environment["PETCURSOR_DIR"] == nil ? UserDefaults.standard : UserDefaults(suiteName: "local.petcursor.test")!
     private let file = Store.folder.appendingPathComponent("styles.json")
     @Published var custom: [Style] = [] { didSet { scheduleSave() } }
     @Published var selected: String { didSet { d.set(selected, forKey: "selected"); changed() } }

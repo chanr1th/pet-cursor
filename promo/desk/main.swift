@@ -144,7 +144,7 @@ for n in 0..<Int(min(to, END) * fps) {
         c.saveGState(); c.setAlpha(k); let r = CGRect(x: 540 - w / 2, y: (a < 1 || a == 10.7 ? 1500 : 430) - 14 * (1 - k), width: w, height: 98); fill(r, 30, NSColor(white: 0.07, alpha: 0.82)); text(s, 540, r.midY, 50, .bold, .white); c.restoreGState()
     }
     let out = ease((t - 20.8) / 0.6)
-    if out > 0 { c.saveGState(); c.setAlpha(out); c.setShadow(offset: .zero, blur: 30, color: NSColor(white: 0, alpha: 0.7).cgColor); text("Cat Cursor", 540, 1520 - 20 * (1 - out), 118, .heavy, .white); text("Free for Mac", 540, 1420 - 20 * (1 - out), 50, .semibold, NSColor(white: 1, alpha: 0.9)); c.restoreGState() }
+    if out > 0 { c.saveGState(); c.setAlpha(out); c.setShadow(offset: .zero, blur: 30, color: NSColor(white: 0, alpha: 0.7).cgColor); text("Pet Cursor", 540, 1520 - 20 * (1 - out), 118, .heavy, .white); text("Free for Mac", 540, 1420 - 20 * (1 - out), 50, .semibold, NSColor(white: 1, alpha: 0.9)); c.restoreGState() }
     if t < 0.3 || t > END - 0.5 { c.setFillColor(NSColor(white: 0, alpha: max(1 - ease(t / 0.3), ease((t - END + 0.5) / 0.45))).cgColor); c.fill(CGRect(x: 0, y: 0, width: W, height: H)) }
     fwrite(c.data!, 1, W * H * 4, stdout)
 }

@@ -98,11 +98,11 @@ struct Studio: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(nsImage: Still.badge(model.current, px: 72, look: model.look).map { NSImage(cgImage: $0, size: NSSize(width: 36, height: 36)) } ?? NSImage()).accessibilityHidden(true)
-                Text("Cat Cursor").font(.system(size: 17, weight: .bold))
+                Text("Pet Cursor").font(.system(size: 17, weight: .bold))
                 Spacer()
                 looks; languages
                 Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.system(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: model.look, style: model.current, plain: true))
-                    .accessibilityLabel("Cat cursor")
+                    .accessibilityLabel("Pet cursor")
             }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 6)
 
             HStack(alignment: .top, spacing: 18) {

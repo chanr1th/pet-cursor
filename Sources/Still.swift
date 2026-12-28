@@ -146,8 +146,16 @@ enum Sticker {
 
 enum Store {
     static let folder: URL = {
-        if let t = ProcessInfo.processInfo.environment["CATCURSOR_DIR"] { return URL(fileURLWithPath: t) }   // tests
-        let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Cat Cursor")
+        if let t = ProcessInfo.processInfo.environment["PETCURSOR_DIR"] { return URL(fileURLWithPath: t) }   // tests
+        let home = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0], u = home.appendingPathComponent("Pet Cursor"), d = UserDefaults.standard
+        if Store.adopt(home.appendingPathComponent("Cat Cursor"), u) { for (k, v) in d.persistentDomain(forName: "local.catcursor") ?? [:] { d.set(v, forKey: k) } }
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }()
+    /// The app used to be called Cat Cursor. What it had saved is copied once, all or nothing, and the old folder stays as it is.
+    static func adopt(_ old: URL, _ folder: URL) -> Bool {
+        let fm = FileManager.default, t = folder.appendingPathExtension("new")
+        guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: folder.path) else { return false }
+        try? fm.removeItem(at: t)
+        do { try fm.copyItem(at: old, to: t); try fm.moveItem(at: t, to: folder); return true } catch { return false }
+    }
 }

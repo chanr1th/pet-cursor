@@ -8,9 +8,22 @@ using Microsoft.Win32;
 
 static class Store
 {
-    /// Tests set CATCURSOR_DIR and get their own settings, so they never touch the real ones.
-    public static readonly string Folder = Environment.GetEnvironmentVariable("CATCURSOR_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cat Cursor");
-    static Store() { Directory.CreateDirectory(Folder); }
+    /// Tests set PETCURSOR_DIR and get their own settings, so they never touch the real ones.
+    static readonly string test = Environment.GetEnvironmentVariable("PETCURSOR_DIR"), home = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public static readonly string Folder = test ?? Path.Combine(home, "Pet Cursor");
+    static Store()
+    {
+        if (test == null) try { Adopt(Path.Combine(home, "Cat Cursor"), Folder); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        Directory.CreateDirectory(Folder);
+    }
+    /// The app used to be called Cat Cursor. What it had saved is copied once, all or nothing, and the old folder stays as it is.
+    public static void Adopt(string old, string folder)
+    {
+        if (Directory.Exists(folder) || !Directory.Exists(old)) return;
+        string t = folder + ".new"; Directory.CreateDirectory(t);
+        foreach (var f in Directory.GetFiles(old, "*", SearchOption.AllDirectories)) { string to = t + f.Substring(old.Length); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true); }
+        Directory.Move(t, folder);
+    }
     public static void Write(string name, object o)
     {
         string p = Path.Combine(Folder, name), t = p + ".new";
@@ -90,7 +103,7 @@ sealed class Model
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public bool AtLogin
     {
-        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Cat Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Cat Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Cat Cursor", false); }
+        get { using (var k = Registry.CurrentUser.OpenSubKey(Run)) return k?.GetValue("Pet Cursor") is string s && s.IndexOf(Program.Exe, StringComparison.OrdinalIgnoreCase) >= 0; }
+        set { using (var k = Registry.CurrentUser.CreateSubKey(Run)) if (value) k.SetValue("Pet Cursor", "\"" + Program.Exe + "\" --background"); else k.DeleteValue("Pet Cursor", false); }
     }
 }

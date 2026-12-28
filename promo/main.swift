@@ -151,8 +151,8 @@ for n in 0..<Int(to * fps) {
     } else {
         let k = ease((t - 33.3) / 0.35), b = 1 + 0.12 * CGFloat(exp(-(t - 33.4) * 6)) * CGFloat(cos((t - 33.4) * 14)), z = 380 * k * b
         c.interpolationQuality = .high; c.draw(icon, in: CGRect(x: 540 - z / 2, y: 690 - z / 2, width: z, height: z))
-        c.setAlpha(ease((t - 33.6) / 0.3)); text(c, "Cat Cursor", 540, 400, 120); text(c, "Free for Mac", 540, 300, 54, .bold, NSColor(white: 0.35, alpha: 1))
-        c.setAlpha(ease((t - 33.9) / 0.3)); card(c, CGRect(x: 135, y: 145, width: 810, height: 84), 42, gold); text(c, "github.com/brocketdesign/cat-cursor", 540, 187, 39, .bold); c.setAlpha(1)
+        c.setAlpha(ease((t - 33.6) / 0.3)); text(c, "Pet Cursor", 540, 400, 120); text(c, "Free for Mac", 540, 300, 54, .bold, NSColor(white: 0.35, alpha: 1))
+        c.setAlpha(ease((t - 33.9) / 0.3)); card(c, CGRect(x: 135, y: 145, width: 810, height: 84), 42, gold); text(c, "github.com/chanr1th/pet-cursor", 540, 187, 39, .bold); c.setAlpha(1)
     }
     for (a, b, s) in captions where t >= a && t < b + 0.2 {
         let k = ease((t - a) / 0.22) * (1 - ease((t - b) / 0.2)); c.saveGState(); c.setAlpha(k); text(c, s, 540, (tall ? 1080 : 950) - 24 * (1 - k), 84); c.restoreGState()
