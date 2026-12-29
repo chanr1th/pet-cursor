@@ -556,11 +556,17 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         var prev = o + fw * r * deep
         for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * deep + V3(0, 1, 0) * sin(g)) * r; over(q, o, 5.3); add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
     case .santa:
-        let tilt = sin(time * 2) * 2, brim: Float = bull ? 14.8 : pug ? 17.5 : 14.5, under: Float = bull ? 22 : pug ? 24.5 : 17, top: Float = bull ? 36.5 : 33      // on a pug the brim can't hide what is under it
-        var prev = H(1, 12.5, brim); layer = 23
-        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 + 10 * -sin(a), 12.5 * cos(a), brim); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
-        layer = 22; add(H(0, 0, under), bull ? 10.8 : pug ? 10 : 11.5, H(-5, 4, top), 5.5, .acc, k: 0)
-        add(H(-5, 4, top), 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1)
+        let tilt = sin(time * 2) * 2, brim: Float = bull ? 14.8 : pug ? 17.5 : 14.5, top: Float = bull ? 36.5 : 33, peak = H(-5, 4, top)
+        // A bulldog's is a tent on its brim, which goes around it: the first half in front and the rest behind it. Seen from below, the head hides what is behind
+        let below = bull && viewDir(U).z < 0, from: Float = bull ? atan2(-10 * viewDir(F).z, 12.5 * viewDir(L).z) - .pi / 2 : 0
+        func rim(_ a: Float, _ k: Float, _ up: Float) -> V3 { H(1 + 10 * k * -sin(from + a), 12.5 * k * cos(from + a), brim + up) }
+        var prev = rim(0, 1, 0)
+        for i in 1...(below ? 5 : 10) { let q = rim(Float(i) / 10 * 2 * .pi, 1, 0); layer = bull && i > 5 ? 21 : 23; add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
+        layer = 22
+        if bull { for i in 0..<(below ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.76, 2.2), 3.4, peak, 5.5, .acc, k: 1.5) } }
+        let base: Float = bull ? 8.6 : pug ? 10 : 11.5, high: Float = bull ? brim + 9.5 : pug ? 24.5 : 17       // on a pug the brim can't hide what is under it
+        add(H(0, 0, high), base, peak, 5.5, .acc, k: bull ? 1.5 : 0)
+        add(peak, 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1)
         layer = 24; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0)
     }
 

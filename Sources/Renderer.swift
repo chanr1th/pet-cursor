@@ -417,8 +417,8 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
             } else if (part == 20) c = trim(u.acc.rgb); else if (part == 21) c = ribbon(u, hq, aa / u.headC.w);
             else if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17 || part == 25) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12 && part < 23) c = coat(u, kind, T, dorsal, 1, 1, h.x, spot.x, spot.y, aa);
-            bool soft = bull && (part == 10 || part == 11) && q.info.w > 21;                                 // a bulldog's Santa hat is as soft as everybody else's: it has light on it, and no line around it
-            if (soft) { w = 0; c *= mix(part == 10 ? .86 : .82, 1.0, clamp(away.y / size + .7, 0.0, 1.0)); }
+            bool soft = bull && (part == 10 || part == 11) && q.info.w > 20;                                 // a bulldog's Santa hat is as soft as everybody else's: it has light on it, and no line around it
+            if (soft) { w = 0; c *= part == 10 ? mix(.86, 1.0, smoothstep(.5, -2.6, d)) : mix(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)); }
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
             float dark = part >= 3 && part <= 7 ? w / W : 1;
             if (bull && part == 2) { skull = d; c *= tone(high); }

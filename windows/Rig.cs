@@ -126,10 +126,14 @@ sealed class Rig
         else if (s.accessory == Accessory.birthday && !tied) PartyHat(time);
         else if (s.accessory == Accessory.santa && !tied)
         {
-            float tilt = sin(time * 2) * 2, brim = bull ? 14.8f : pug ? 17.5f : 14.5f, top = bull ? 36.5f : 33; var prev = H(1, 12.5f, brim); layer = 23;
-            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 + 10 * -sin(a), 12.5f * cos(a), brim); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
-            layer = 22; Add(H(0, 0, bull ? 22 : pug ? 24.5f : 17), bull ? 10.8f : pug ? 10 : 11.5f, H(-5, 4, top), 5.5f, Part.acc, 0);      // on a pug the brim can't hide what is under it
-            Add(H(-5, 4, top), 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1);
+            float tilt = sin(time * 2) * 2, brim = bull ? 14.8f : pug ? 17.5f : 14.5f, top = bull ? 36.5f : 33; V3 peak = H(-5, 4, top);
+            // A bulldog's is a tent on its brim, which goes around it: the first half in front and the rest behind it. Seen from below, the head hides what is behind
+            bool under = bull && ViewDir(U).z < 0; float from = bull ? (float)Math.Atan2(-10 * ViewDir(F).z, 12.5f * ViewDir(L).z) - PI / 2 : 0;
+            V3 Rim(float a, float k, float up) => H(1 + 10 * k * -sin(from + a), 12.5f * k * cos(from + a), brim + up);
+            var prev = Rim(0, 1, 0); for (int i = 1; i <= (under ? 5 : 10); i++) { var q = Rim(i / 10f * 2 * PI, 1, 0); layer = bull && i > 5 ? 21 : 23; Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
+            layer = 22; if (bull) for (int i = 0; i < (under ? 5 : 8); i++) Add(Rim(i / 4f * PI, 0.76f, 2.2f), 3.4f, peak, 5.5f, Part.acc, 1.5f);
+            Add(H(0, 0, bull ? brim + 9.5f : pug ? 24.5f : 17), bull ? 8.6f : pug ? 10 : 11.5f, peak, 5.5f, Part.acc, bull ? 1.5f : 0);      // on a pug the brim can't hide what is under it
+            Add(peak, 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1);
             layer = 24; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0);
         }
 
