@@ -42,7 +42,8 @@ struct Pose {
     var rollX: Float = 0, rollY: Float = 0, lift: Float = 0, hipR: Float = 14.5
     var chestR: Float = 13.5, eyeOpen: Float = 1, mouth: Float = 0, tuck: Float = 0
     var squash: Float = 0, tailWave: Float = 0.1      // squash > 0 is tall and thin, < 0 is short and wide
-    var air: Float = 0, pant: Float = 0, drool: Float = 0, slurp: Float = 0      // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = almost on the ground), and the mouth pulling it back in
+    var air: Float = 0, pant: Float = 0, drool: Float = 0, slurp: Float = 0      // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = as far as it goes), and the mouth pulling it back in
+    var jowlL = V3(), jowlR = V3()      // how far a bulldog's loose cheeks have swung away from where they hang. The animator moves these itself, so they have no speed below
     var shades: Float = 0, ribbon: Float = 0, lid: Float = 0, gaze: Float = 0, straw: Float = 0      // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), eyes looking to the left (1) or right (-1), and a glass of juice between the paws (its size)
 
     /// How fast each joint follows its target, and how much it swings past (1 = not at all). Loose parts swing most.
@@ -86,6 +87,7 @@ final class Animator {
     private(set) var time: Float = 0
     private(set) var pose = Pose()
     private var motion = Pose.still  // how fast every joint is moving
+    private var flapL = V3(), flapR = V3(), spun: Float = 0      // and how fast the jowls are, and how far it had spun
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
     var heading: Float = -2.3        // ground angle; 0 = right, -pi/2 = towards the viewer
@@ -100,7 +102,7 @@ final class Animator {
     private var rest: Float = 0      // how long it has been standing or sitting around
     private var resting: Bool { act == .idle || act == .sit }
     var toys = Plaything.yarn        // what it may play with
-    var who = Animal.cat             // what a surprise has to suit
+    var suits = Plaything.of(Animal.cat)     // what a surprise is picked from
     private(set) var toy = Plaything.yarn, toyTime: Float = 0, toyShow: Float = 0      // the toy in use; it pops in, and shrinks away when play stops
 
     var finished: Bool { act.duration.map { t >= $0 } ?? false }
@@ -118,10 +120,10 @@ final class Animator {
         default: break
         }
         act = a; t = 0
-        if a == .play { toy = toys.pick(who) }
+        if a == .play { toy = toys.pick(suits) }
         if a == .roll { rollAngle = 0 }
     }
-    func snap() { pose = target(); motion = Pose.still }
+    func snap() { pose = target(); motion = Pose.still; flapL = V3(); flapR = V3(); spun = spin }
     func seek(_ x: Float) { t = x; toyTime = x; toyShow = act == .play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
@@ -154,8 +156,28 @@ final class Animator {
         if keepRoll { pose.rollY = goal.rollY; motion.rollY = 0 }
         pose.straw = toy == .juice ? toyShow : 0
         pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon)
-        pose.earBack = max(-0.15, min(1, pose.earBack))
+        pose.earBack = max(-0.15, min(1, pose.earBack)); jiggle(min(dt, 0.05))
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
+    }
+
+    /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
+    private func jiggle(_ dt: Float) {
+        guard dt > 0 else { return }
+        let turn: Float = turnRate + wrapAngle(spin - spun) / dt, high: Float = pose.head.z - 23
+        spun = spin
+        let ahead: Float = motion.head.x + push * 90
+        let aside: Float = motion.head.y + (turn + motion.headYaw) * 34 + motion.headRoll * 16 - motion.rollX * high
+        let rolled: Float = act == .roll ? rollSpeed * 18 : 0
+        let above: Float = motion.head.z + motion.lift + motion.squash * pose.head.z + motion.headPitch * 16 - rolled
+        func lag(_ x: Float) -> Float { -6 * tanh(x * 0.0085) }
+        let goal = V3(lag(ahead), lag(aside), lag(above))
+        Animator.swing(&pose.jowlL, &flapL, goal, 17, dt); Animator.swing(&pose.jowlR, &flapR, goal, 15.5, dt)      // never quite in step
+    }
+    private static func swing(_ x: inout V3, _ u: inout V3, _ goal: V3, _ w: Float, _ dt: Float) {
+        let steps = max(1, Int((dt * 240).rounded(.up))), h: Float = dt / Float(steps), pull: Float = w * w * h, brake: Float = 1 / (1 + 0.36 * w * h)
+        for _ in 0..<steps { u = (u + (goal - x) * pull) * brake; x += u * h }
+        let far = simd_length(x)
+        if far > 9 { x *= 9 / far }
     }
 
     var eyes: EyeMode {
@@ -262,7 +284,7 @@ final class Animator {
         switch act {
         case .sit, .loading, .sleep: p.headYaw = max(-0.5, min(0.5, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         case .idle: p.headYaw = max(-0.25, min(0.25, look))
-        case .play where toy == .juice || toy == .bored: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
+        case .play where toy == .juice || toy == .bored || toy == .bamboo: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         default: break
         }
         if act == .idle || act == .walk || act == .run {
@@ -280,7 +302,7 @@ final class Animator {
     }
 
     private func during(_ x: Float, _ from: Float, _ to: Float) -> Float { smooth((x - from) / 0.15) * (1 - smooth((x - to) / 0.15)) }
-    /// What a pug does when nothing happens: a sticky thread of drool sinks almost to the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
+    /// What a pug does when nothing happens: a sticky thread of drool sinks towards the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
     private func linger(_ p: inout Pose) {
         let r: Float = rest.truncatingRemainder(dividingBy: 12.5), sink: Float = clamp01((r - 1.4) / 2.9)
         var left: Float = 1

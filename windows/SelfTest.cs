@@ -62,11 +62,14 @@ static class SelfTest
             Check(toy + " moves smoothly", jump < 5 && body < 95, jump + " " + body);
             Go(0.1, f, (t, i) => At(560, 500)); Check("drops the " + toy + " when the mouse moves", f.anim.act != Act.play); Go(0.4, f, (t, i) => At(560, 500)); Check("and it is gone", f.anim.toyShow < 0.02f);
         }
-        f = Left(Plaything.none); Check("no toy, no play", !Go(39, f, (t, i) => At(500, 500)).Contains(Act.play)); f = Left(Plaything.any); Go(18, f, (t, i) => At(500, 500)); Check("surprise picks a toy of the pet", Toys.For[f.anim.who].Contains(f.anim.toy) && f.anim.act == Act.play);
-        var kinds = (Animal[])Enum.GetValues(typeof(Animal)); Check("and sooner or later every one of them, but no other", kinds.All(a => new HashSet<Plaything>(Enumerable.Range(0, 1000).Select(i => Plaything.any.Pick(a))).SetEquals(Toys.For[a])));
+        f = Left(Plaything.none); Check("no toy, no play", !Go(39, f, (t, i) => At(500, 500)).Contains(Act.play)); f = Left(Plaything.any); Go(18, f, (t, i) => At(500, 500)); Check("surprise picks a toy of the pet", f.anim.suits.Contains(f.anim.toy) && f.anim.act == Act.play);
+        var kinds = (Animal[])Enum.GetValues(typeof(Animal)); Check("and sooner or later every one of them, but no other", kinds.All(a => new HashSet<Plaything>(Enumerable.Range(0, 1000).Select(i => Plaything.any.Pick(Toys.For[a]))).SetEquals(Toys.For[a])));
         Check("cats and dogs have their own toys", Toys.For[Animal.cat].Take(5).SequenceEqual(new[] { Plaything.yarn, Plaything.mouse, Plaything.feather, Plaything.laser, Plaything.fish }) && Toys.For[Animal.dog].Take(2).SequenceEqual(new[] { Plaything.ball, Plaything.bone }));
-        Check("some toys are for everybody", kinds.All(a => Toys.For[a].Length > 3 && new[] { "none", "any", "juice", "bored" }.All(x => Toys.Read(x, a).ToString() == x)));
-        Check("a toy that doesn't suit the pet is swapped", Toys.Read("yarn", Animal.dog) == Plaything.ball && Toys.Read("bone", Animal.dog) == Plaything.bone && Toys.Read("bone", Animal.cat) == Plaything.yarn && Toys.Read("?", Animal.bear) == Plaything.fish);
+        Check("some toys are for everybody", kinds.All(a => Toys.For[a].Length > 3 && new[] { "none", "any", "juice", "bored" }.All(x => Toys.Read(x, Toys.For[a]).ToString() == x)));
+        Check("a toy that doesn't suit the pet is swapped", Toys.Read("yarn", Toys.For[Animal.dog]) == Plaything.ball && Toys.Read("bone", Toys.For[Animal.dog]) == Plaything.bone && Toys.Read("bone", Toys.For[Animal.cat]) == Plaything.yarn && Toys.Read("?", Toys.For[Animal.bear]) == Plaything.fish);
+        var panda = Style.Builtins.First(x => x.id == "panda"); var bear = Style.Builtins.First(x => x.id == "bear"); Check("a panda eats bamboo, and a bear doesn't", Toys.Read("ball", Toys.Of(panda)) == Plaything.bamboo && Toys.Read("juice", Toys.Of(panda)) == Plaything.juice && !Toys.Of(bear).Contains(Plaything.bamboo) && Toys.Of(panda).Length > 3);
+        Check("a panda keeps its patches when saved", panda.Panda && Style.FromJson(panda.ToJson()).Key == panda.Key && !bear.Panda && Rig.Build(new Animator().pose, panda, -1.57f, EyeMode.open, -1, 0).u.fur2.w == 2 && Rig.Build(new Animator().pose, bear, -1.57f, EyeMode.open, -1, 0).u.fur2.w == 1);
+        Toys.Munch(0, out _, out float whole, out _); Toys.Munch(4.6f, out _, out float stub, out _); Toys.Munch(7.39f, out float chew, out float fresh, out float low); Check("the bamboo gets eaten, and there is a new one", whole == 1 && stub < 0.25f && stub > 0 && fresh > 0.98f && chew < 0.01f && low < 0.01f, stub + " " + fresh);
         Toys.Drink(0, out _, out float full, out _); Toys.Drink(4.6f, out _, out float little, out _); Toys.Drink(7.99f, out float sip, out float refill, out float down); Check("the juice goes down, and the glass is filled again", full == 1 && little < 0.2f && little > 0 && refill > 0.98f && sip < 0.01f && down < 0.01f, little + " " + refill);
         Check("one sound per click", Cues(1, (t, i) => Still500((n, b) => b.m.leftClicks = n == 2 ? 1 : 0, i)).SequenceEqual(new[] { Act.leftPaw })); Check("one sound per scroll", Cues(1, (t, i) => Still500((n, b) => b.m.scroll = 4, i)).SequenceEqual(new[] { Act.roll }));
         Check("one sound per volume change", Cues(1, (t, i) => Still500((n, b) => b.m.volume = n == 1 ? 0.5f : (float?)null, i)).SequenceEqual(new[] { Act.meow }));
@@ -91,29 +94,52 @@ static class SelfTest
         Check("a bulldog keeps its jaw when saved, and a pug has none", bulldog.Pug && Style.FromJson(bulldog.ToJson()).Key == bulldog.Key && Drawn(bulldog) == 3 && Drawn(pug) == 2);
         bool Tongue(Act act, float t) { var a = new Animator(); a.play(act); a.seek(t); return Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, t).prims.Any(x => x.info.x == (float)Part.tongue); }
         Check("a pug's tongue comes out now and then, not always", !Tongue(Act.idle, 1) && !Tongue(Act.run, 1) && !Tongue(Act.sleep, 2) && Tongue(Act.idle, 7.5f) && Tongue(Act.meow, 0.3f) && Tongue(Act.purr, 0.5f));
-        // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
-        foreach (var act in new[] { Act.idle, Act.sit })
+        // When nothing happens it drools three quarters of the way to the ground, pulls that back in, and then pants with its whole body.
+        foreach (var dog in new[] { pug, bulldog }) foreach (var act in new[] { Act.idle, Act.sit })
         {
-            var a = new Animator(); a.play(act); float far = 0, gap = 99; List<float> tongues = new List<float>(), chests = new List<float>();
+            var a = new Animator(); a.play(act); int threads = 0, loose = 0; float far = 0, gap = 99, floor = 99; List<float> tongues = new List<float>(), chests = new List<float>();
             for (int i = 0; i < 660; i++)
             {
-                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, a.time).prims;
+                a.step(1 / 60f); far = Math.Max(far, a.pose.drool); var p = Rig.Build(a.pose, dog, -1.57f, a.eyes, -1, a.time).prims; threads = Math.Max(threads, p.Count(x => x.info.x == (float)Part.drool) / 2);
                 foreach (var q in p.Where(x => x.info.x == (float)Part.drool)) gap = Math.Min(gap, q.b.y - q.sh.w - 1 - q.b.w);        // from the drop down to the ground
+                var drops = p.Where(x => x.info.x == (float)Part.slobber).ToList(); if (drops.Count > 4) loose++; foreach (var q in drops) floor = Math.Min(floor, q.b.y - q.sh.w - 1);
                 if (i > 480 && i < 580) { tongues.Add(p.Where(x => x.info.x == (float)Part.tongue).Select(x => x.a.y - x.b.y).DefaultIfEmpty(0).Max()); chests.Add(p.First(x => x.info.x == (float)Part.body).b.w); }
             }
-            Check("a pug drools while it can " + act + ", but never on the floor", far > 0.95f && gap > 0 && gap < 4 && a.pose.drool < 0.01f, far + " " + gap);
+            Check("a " + dog.id + " drools while it can " + act + ", and stays well above the floor", threads == (dog.bull ? 3 : 1) && far > 0.95f && gap > 10 && gap < (dog.bull ? 30 : 16) && a.pose.drool < 0.01f, far + " " + gap);
+            if (dog.bull) Check("now and then a drop lets go, and falls to the floor", loose > 10 && loose < 80 && floor > 0 && floor < 6, loose + " " + floor);
             Check("and then it pants", tongues.Min() > 0 && tongues.Max() - tongues.Min() > 2 && chests.Max() > chests.Min() * 1.05f, tongues.Min() + " " + tongues.Max());
         }
         f = Fresh(); Go(2.7, f, (t, i) => At(500, 500)); bool wet = f.anim.pose.drool > 0.8f; var puppy = Style.Builtins.First(x => x.id == "puppy");
         Check("only a pug drools", !Rig.Build(f.anim.pose, puppy, -1.57f, f.anim.eyes, -1, 0).prims.Any(x => x.info.x == (float)Part.drool || x.info.x == (float)Part.tongue));
         Go(0.2, f, (t, i) => At(560, 500)); Check("the drool is gone when the mouse moves", wet && f.anim.pose.drool < 0.02f, f.anim.pose.drool);
         Check("no drool on the go", new[] { Act.walk, Act.run, Act.play, Act.sleep, Act.drag }.All(act => { var a = new Animator(); a.play(act); for (int i = 0; i < 900; i++) { a.step(1 / 60f); if (a.pose.drool > 0) return false; } return true; }));
-        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
-        int Kind(V4 i) => i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
-        int mixed = 0;
-        foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var (act, sec, toy) in new[] { (Act.sit, 0.6f, Plaything.yarn), (Act.sit, 4.4f, Plaything.yarn), (Act.walk, 0.6f, Plaything.yarn), (Act.roll, 0.6f, Plaything.yarn), (Act.play, 2, Plaything.juice), (Act.play, 2, Plaything.bored) }) for (int k = 0; k < 16; k++)
+        // A bulldog's jowls hang beside its chin, which is the round bottom of its head. They stay behind when the head moves, swing back when it stops, and come to rest. A pug has none.
+        RigFrame Face(Style who, Pose p) => Rig.Build(p, who, -1.57f, EyeMode.open, -1, 0); float Lowest(RigFrame r, Part part) => r.prims.Where(x => x.info.x == (float)part).Select(x => x.b.y - x.b.w).DefaultIfEmpty(999).Min();
+        var calmly = new Animator(); calmly.play(Act.sit); calmly.seek(0.6f); var still = Face(bulldog, calmly.pose); Check("a bulldog's jowls hang down from its lips", Lowest(still, Part.jowl) < Lowest(still, Part.muzzle) - 5 && Lowest(Face(pug, calmly.pose), Part.jowl) == 999, Lowest(still, Part.jowl) + " " + Lowest(still, Part.muzzle));
+        Check("its chin is the bottom of its head, not a part of its own", Lowest(still, Part.head) < Lowest(still, Part.jowl) - 4, Lowest(still, Part.head) + " " + Lowest(still, Part.jowl));
+        var wetly = new Animator(); wetly.play(Act.sit); wetly.seek(4.4f); foreach (float h in new[] { -1.57f, -0.8f, -2.35f })
         {
-            var worn = pug.Copy(); worn.accessory = w; var a = new Animator { toys = toy }; a.play(act); a.seek(sec);
+            var p = Rig.Build(wetly.pose, bulldog, h, EyeMode.closed, -1, 4.4f).prims; var ends = p.Where(x => x.info.x == (float)Part.jowl).Where((x, i) => i % 2 == 1).ToList(); var tops = p.Where(x => x.info.x == (float)Part.drool).Where((x, i) => i % 2 == 0).ToList();
+            float Off(int end, int top) => M.hypot(ends[end].b.x - tops[top].a.x, ends[end].b.y - tops[top].a.y) / ends[end].b.w;      // 1 = on the edge of the jowl
+            bool Under(int end, int top) => Off(end, top) > 0.75f && Off(end, top) < 1.05f && tops[top].a.y < ends[end].b.y;
+            Check("its drool hangs from under both jowls, not from the middle", ends.Count == 2 && tops.Count == 3 && Under(0, 0) && Under(1, 1) && Under(1, 2) && Math.Abs(tops[1].a.x - tops[2].a.x) > 3 && Math.Abs(tops[0].a.x - tops[1].a.x) > 10, h + " " + Off(0, 0) + " " + Off(1, 1) + " " + Off(1, 2));
+        }
+        Check("its jowls are a part of its head, with one outline", still.prims.Where(x => x.info.x == (float)Part.jowl).All(j => still.prims.Any(x => x.info.x == (float)Part.head && x.a.Equals(j.a) && x.b.Equals(j.b))));
+        int Slobber(Style who, float h) => Rig.Build(calmly.pose, who, h, EyeMode.open, -1, 0).prims.Count(x => x.info.x == (float)Part.slobber || x.info.x == (float)Part.drool);
+        Check("its jowls are always wet, with five short drops, but not seen from behind, and a pug's face is dry", Slobber(bulldog, -1.57f) == 10 && Slobber(bulldog, 1.57f) == 0 && Slobber(pug, -1.57f) == 0, Slobber(bulldog, -1.57f));
+        Check("it grins, but not in its sleep, and a pug doesn't", still.u.p2.x > 0.5f && Rig.Build(calmly.pose, bulldog, -1.57f, EyeMode.closed, -1, 0).u.p2.x < 0.1f && Face(pug, calmly.pose).u.p2.x < 0.1f);
+        f = Fresh(); Go(3, f, (t, i) => At(500, 500)); float quiet = f.anim.pose.jowlL.Length, trailing = 0, back = 0, farthest = 0; int late = 0; float headBefore = f.anim.heading;
+        Go(0.25, f, (t, i) => { float turned = M.wrapAngle(f.anim.heading - headBefore); headBefore = f.anim.heading; float side = f.anim.pose.jowlL.y; if (M.abs(turned) > 0.02f && turned * side < 0) late++; trailing = Math.Max(trailing, f.anim.pose.jowlL.Length); return At(500 + 1600 * t, 500); });
+        Go(1.2, f, (t, i) => { back = Math.Max(back, (f.anim.pose.jowlL - f.anim.pose.jowlR).Length); return At(900, 500); }); Go(3, f, (t, i) => At(900, 500)); float after3 = f.anim.pose.jowlL.Length;
+        Check("the jowls stay behind when it turns, and wobble", quiet < 0.6f && late > 3 && trailing > 1.5f && back > 0.3f, $"{quiet} {late} {trailing} {back}"); Check("and come to rest", after3 < 0.6f, after3);
+        f = Fresh(); Go(20, f, (t, i) => { farthest = new[] { farthest, f.anim.pose.jowlL.Length, f.anim.pose.jowlR.Length }.Max(); if (float.IsNaN(f.anim.pose.jowlL.x)) farthest = 999; var m = At(500 + 380 * Math.Sin(t * 9) * Math.Cos(t * 1.7), 500 + 300 * Math.Sin(t * 5)); m.leftClicks = i % 47 == 0 ? 1 : 0; m.scroll = i % 200 < 30 ? 6 : 0; return m; });
+        Check("but never fly off", farthest > 3 && farthest < 9.01f, farthest);
+        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
+        int Kind(V4 i) => i.x == (float)Part.jowl ? (int)Part.muzzle : i.x == (float)Part.slobber ? (int)Part.drool : i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
+        int mixed = 0;
+        foreach (var dog in new[] { pug, bulldog }) foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var (act, sec, toy) in new[] { (Act.sit, 0.6f, Plaything.yarn), (Act.sit, 4.4f, Plaything.yarn), (Act.walk, 0.6f, Plaything.yarn), (Act.roll, 0.6f, Plaything.yarn), (Act.play, 2, Plaything.juice), (Act.play, 2, Plaything.bored) }) for (int k = 0; k < 16; k++)
+        {
+            var worn = dog.Copy(); worn.accessory = w; var a = new Animator { toys = toy }; a.play(act); a.seek(sec);
             var p = Rig.Build(a.pose, worn, k * M.PI / 8, a.eyes, -1, sec).prims;
             for (int i = 1; i < p.Count; i++) if (p[i].info.w < p[i - 1].info.w || p[i].info.w == p[i - 1].info.w && Kind(p[i].info) != Kind(p[i - 1].info)) mixed++;
         }
@@ -159,7 +185,7 @@ static class SelfTest
         Check("refuses broken files", Read("{") == null && Read("[]") == null && Read("{\"texts\":{\"tab.style\":\"x\"}}") == null && Read("{\"language\":\"A\",\"texts\":{}}") == null); Check("the file to translate opens again", Read(Lang.Template())?.texts.Count == en.Count && Lang.Template().Contains("My language"));
         string mineFile = Path.Combine(Store.Folder, "in.txt"); File.WriteAllText(mineFile, "{\"language\":\"Nederlands\",\"code\":\"nl\",\"author\":\"../../An na\",\"texts\":{\"tab.style\":\"Stijl\"}}"); var nl = Lang.Add(mineFile); int had = Lang.All.Count; Lang.Add(mineFile);
         b1.Speak(nl.id); Check("somebody's own language works", Lang.L("tab.style") == "Stijl" && Lang.L("tab.cursor") == "Cursor" && Finds("nl-BE") == nl.id, nl.id); Check("its file stays in its folder", Path.GetFullPath(Path.GetDirectoryName(nl.file)) == Path.GetFullPath(Lang.Folder)); Check("adding it again replaces it", Lang.All.Count == had);
-        b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
+        zoo.Save(); b1.Save(); Lang.Use("en"); var again = new Model(); Check("the language is remembered", again.set.language == nl.id && Lang.Now.id == nl.id); Lang.Remove(nl); again.Speak(""); Check("a language can be removed", Lang.All.Count == had - 1 && Lang.Now.file == null); again.Speak("en"); again.Save();
         b1.AtLogin = true; bool on = b1.AtLogin; b1.AtLogin = false; Check("opens at sign-in, and can be turned off", on && !b1.AtLogin);
         File.WriteAllText(path, log.ToString()); return ok;
     }
@@ -238,6 +264,10 @@ static class SelfTest
         Wait(1.5); s.Snap(Path.Combine(dir, "studio-style.png")); Shot(Path.Combine(dir, "studio-screen.png")); int steps = 0; bool sorted = true;
         foreach (var now in s.ClickEverything()) { step = now; Wait(0.06); steps++; if (now == "cursor tab") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-cursor.png")); } if (now.StartsWith("kind ")) { sorted &= now == "kind " + model.Current.animal && s.Shown == model.Shelf(model.Current.animal).Count(); s.Snap(Path.Combine(dir, now.Replace(' ', '-') + ".png")); } if (now == "style Emoji") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-emoji.png")); } if (bad != null) { Check(now, false, bad); break; } }
         Check("every button works", bad == null, steps + " presses"); Check("a tab shows its own kind of pet only", sorted);
+        step = "other pets"; Check("cats, dogs and bears have a tab, and the others a list", s.Kinds == "cat dog bear | fox bunny picture", s.Kinds); Wait(0.3); s.OpenMore(); Wait(0.4); bool open = s.MoreOpen; Shot(Path.Combine(dir, "more-screen.png")); Studio.Snap(s.More, Path.Combine(dir, "more.png"));
+        ((System.Windows.Controls.Button)((System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)s.More).Child).Children[1]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Wait(0.3); Check("the list drops down, and folds up when you choose", open && !s.MoreOpen && model.Current.animal == Animal.bunny && bad == null, bad);
+        string rabbit = s.Chosen; model.Speak("fr"); Wait(0.1); string lapin = s.Chosen; model.Speak("en"); model.Select("frog"); Wait(0.1); string frog = s.Chosen; s.Snap(Path.Combine(dir, "studio-chosen.png")); model.Select("pug"); Wait(0.1); Check("the list is called after the pet you chose from it", rabbit == "Bunny" && lapin == "Lapin" && frog == "Picture / emoji" && s.Chosen == "Other", rabbit + ", " + lapin + ", " + frog + ", " + s.Chosen);
+        step = "bamboo"; model.Select("bear"); s.OpenTab(5); Wait(0.1); bool wrong = s.Offers("toy.bamboo"); model.Select("panda"); Wait(0.3); s.Snap(Path.Combine(dir, "studio-panda.png")); Check("the panda is offered bamboo, and the bear isn't", s.Offers("toy.bamboo") && s.Offers("toy.juice") && !wrong && bad == null, bad); s.OpenTab(0);
         foreach (var l in Lang.All)
         {
             step = "language " + l.id; model.Speak(l.id); var on = new[] { "bear", "fox", "marmalade", "santa", "midnight", "smoke" };

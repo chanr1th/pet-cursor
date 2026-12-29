@@ -68,15 +68,21 @@ enum SelfTest {
             check("\(toy.rawValue) moves smoothly", jump < 5 && body < 95, "\(jump) \(body)")
             _ = run(0.1, f) { _, _ in at(560, 500) }; check("drops the \(toy.rawValue) when the mouse moves", f.anim.act != .play); _ = run(0.4, f) { _, _ in at(560, 500) }; check("and it is gone", f.anim.toyShow < 0.02)
         }
-        f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a toy of the pet", Plaything.of(f.anim.who).contains(f.anim.toy) && f.anim.act == .play)
+        f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a toy of the pet", f.anim.suits.contains(f.anim.toy) && f.anim.act == .play)
         let general: [Plaything] = [.none, .any, .juice, .bored], cats: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish], dogs: [Plaything] = [.ball, .bone]
         for a in Animal.allCases {
-            var picked = Set<Plaything>(); for _ in 0..<1000 { picked.insert(Plaything.any.pick(a)) }
+            var picked = Set<Plaything>(); for _ in 0..<1000 { picked.insert(Plaything.any.pick(Plaything.of(a))) }
             check("and sooner or later every toy of a \(a.rawValue), but no other", picked == Set(Plaything.of(a)))
-            check("some toys are for everybody", general.allSatisfy { $0.fit(a) == $0 })
+            check("some toys are for everybody", general.allSatisfy { $0.fit(Plaything.of(a)) == $0 })
         }
         check("cats and dogs have their own toys", Array(Plaything.of(.cat).prefix(5)) == cats && Array(Plaything.of(.dog).prefix(2)) == dogs)
-        check("a toy that doesn't suit the pet is swapped", Plaything.yarn.fit(.dog) == .ball && Plaything.bone.fit(.dog) == .bone && Plaything.bone.fit(.cat) == .yarn)
+        check("a toy that doesn't suit the pet is swapped", Plaything.yarn.fit(Plaything.of(.dog)) == .ball && Plaything.bone.fit(Plaything.of(.dog)) == .bone && Plaything.bone.fit(Plaything.of(.cat)) == .yarn)
+        let panda = Style.builtins.first { $0.id == "panda" }!, bear = Style.builtins.first { $0.id == "bear" }!, treats = Plaything.of(panda)
+        check("a panda eats bamboo, and a bear doesn't", Plaything.ball.fit(treats) == .bamboo && Plaything.juice.fit(treats) == .juice && !Plaything.of(bear).contains(.bamboo) && treats.count > 3)
+        func patched(_ s: Style) -> Float { buildRig(Animator().pose, style: s, heading: -1.57, eyes: .open, spinner: -1, time: 0).u.fur2.w }
+        check("a panda keeps its patches when saved", panda.isPanda && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(panda))) == panda && !bear.isPanda && patched(panda) == 2 && patched(bear) == 1)
+        let stalk = Plaything.munch(0), stub = Plaything.munch(4.6), fresh2 = Plaything.munch(7.39)
+        check("the bamboo gets eaten, and there is a new one", stalk.left == 1 && stub.left < 0.25 && stub.left > 0 && fresh2.left > 0.98 && fresh2.bite < 0.01 && fresh2.down < 0.01, "\(stub.left) \(fresh2.left)")
         let full = Plaything.drink(0), little = Plaything.drink(4.6), refill = Plaything.drink(7.99)
         check("the juice goes down, and the glass is filled again", full.level == 1 && little.level < 0.2 && little.level > 0 && refill.level > 0.98 && refill.sip < 0.01 && refill.down < 0.01, "\(little.level) \(refill.level)")
         func cues(_ secs: Double, _ g: (Double, Int) -> MouseSample) -> [Act] { let f = fresh(); var l: [Act] = []; for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); if let c = f.cue { l.append(c) } }; return l }
@@ -153,21 +159,26 @@ enum SelfTest {
         check("a bulldog keeps its jaw when saved, and a pug has none", bulldog.isPug && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(bulldog))) == bulldog && drawn(bulldog) == 3 && drawn(pug) == 2)
         func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
         check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
-        // When nothing happens it drools almost to the ground, pulls that back in, and then pants with its whole body.
-        for act in [Act.idle, .sit] {
+        // When nothing happens it drools three quarters of the way to the ground, pulls that back in, and then pants with its whole body.
+        for (dog, act) in [(pug, Act.idle), (pug, .sit), (bulldog, .idle), (bulldog, .sit)] {
             let a = Animator(); a.play(act)
-            var far: Float = 0, gap: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
+            var threads = 0, loose = 0, far: Float = 0, gap: Float = 99, low: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
             for i in 0..<660 {
                 a.step(1 / 60); far = max(far, a.pose.drool)
-                let p = buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: a.time).prims
+                let p = buildRig(a.pose, style: dog, heading: -1.57, eyes: a.eyes, spinner: -1, time: a.time).prims
+                threads = max(threads, p.filter { $0.info.x == Part.drool.rawValue }.count / 2)
                 for q in p where q.info.x == Part.drool.rawValue { gap = min(gap, q.b.y - q.sh.w - 1 - q.b.w) }        // from the drop down to the ground
+                let drops = p.filter { $0.info.x == Part.slobber.rawValue }
+                if drops.count > 4 { loose += 1 }
+                for q in drops { low = min(low, q.b.y - q.sh.w - 1) }
                 guard i > 480, i < 580 else { continue }
                 var out: Float = 0
                 for q in p where q.info.x == Part.tongue.rawValue { out = q.a.y - q.b.y }
                 short = min(short, out); long = max(long, out)
                 for q in p where q.info.x == Part.body.rawValue { thin = min(thin, q.b.w); wide = max(wide, q.b.w) }
             }
-            check("a pug drools while it can \(act.rawValue), but never on the floor", far > 0.95 && gap > 0 && gap < 4 && a.pose.drool < 0.01, "\(far) \(gap)")
+            check("a \(dog.id) drools while it can \(act.rawValue), and stays well above the floor", threads == (dog.bull == true ? 3 : 1) && far > 0.95 && gap > 10 && gap < (dog.bull == true ? 30 : 16) && a.pose.drool < 0.01, "\(far) \(gap)")
+            if dog.bull == true { check("now and then a drop lets go, and falls to the floor", loose > 10 && loose < 80 && low > 0 && low < 6, "\(loose) \(low)") }
             check("and then it pants", short > 0 && long - short > 2 && wide > thin * 1.05, "\(short) \(long)")
         }
         f = fresh(); _ = run(2.7, f) { _, _ in at(500, 500) }
@@ -179,14 +190,68 @@ enum SelfTest {
         var spilt = 0
         for act in [Act.walk, .run, .play, .sleep, .drag] { let a = Animator(); a.play(act); for _ in 0..<900 { a.step(1 / 60); if a.pose.drool > 0 { spilt += 1 } } }
         check("no drool on the go", spilt == 0, "\(spilt)")
+        // A bulldog's jowls hang beside its chin, which is the round bottom of its head. They stay behind when the head moves, swing back when it stops, and come to rest. A pug has none.
+        func lowest(_ who: Style, _ p: Pose, _ part: Part) -> Float {
+            var y: Float = 999
+            for q in buildRig(p, style: who, heading: -1.57, eyes: .open, spinner: -1, time: 0).prims where q.info.x == part.rawValue { y = min(y, q.b.y - q.b.w) }
+            return y
+        }
+        let calmly = Animator(); calmly.play(.sit); calmly.seek(0.6)
+        let flaps = lowest(bulldog, calmly.pose, .jowl), lips = lowest(bulldog, calmly.pose, .muzzle)
+        check("a bulldog's jowls hang down from its lips", flaps < lips - 5 && lowest(pug, calmly.pose, .jowl) == 999, "\(flaps) \(lips)")
+        let bottom = lowest(bulldog, calmly.pose, .head)
+        check("its chin is the bottom of its head, not a part of its own", bottom < flaps - 4, "\(bottom) \(flaps)")
+        let wetly = Animator(); wetly.play(.sit); wetly.seek(4.4)
+        for h in [Float(-1.57), -0.8, -2.35] {
+            let p = buildRig(wetly.pose, style: bulldog, heading: h, eyes: .closed, spinner: -1, time: 4.4).prims
+            let cheeks = p.filter { $0.info.x == Part.jowl.rawValue }, drops = p.filter { $0.info.x == Part.drool.rawValue }
+            guard cheeks.count == 4, drops.count == 6 else { check("its drool hangs from under both jowls, not from the middle", false, "\(cheeks.count) \(drops.count)"); continue }
+            func under(_ end: Int, _ top: Int) -> Bool {
+                let jowl = cheeks[end].b, start = drops[top].a
+                let off: Float = simd_length(V2(jowl.x - start.x, jowl.y - start.y)) / jowl.w                 // 1 = on the edge of the jowl
+                return off > 0.75 && off < 1.05 && start.y < jowl.y
+            }
+            let apart: Float = abs(drops[0].a.x - drops[2].a.x), pair: Float = abs(drops[2].a.x - drops[4].a.x)
+            let hung = under(1, 0) && under(3, 2) && under(3, 4)
+            check("its drool hangs from under both jowls, not from the middle", hung && pair > 3 && apart > 10, "\(h) \(apart)")
+        }
+        let face = buildRig(calmly.pose, style: bulldog, heading: -1.57, eyes: .open, spinner: -1, time: 0).prims, skull = face.filter { $0.info.x == Part.head.rawValue }
+        let whole = face.filter { $0.info.x == Part.jowl.rawValue }.allSatisfy { j in skull.contains { $0.a == j.a && $0.b == j.b } }
+        check("its jowls are a part of its head, with one outline", whole)
+        func slobber(_ who: Style, _ h: Float) -> Int { buildRig(calmly.pose, style: who, heading: h, eyes: .open, spinner: -1, time: 0).prims.filter { $0.info.x == Part.slobber.rawValue || $0.info.x == Part.drool.rawValue }.count }
+        check("its jowls are always wet, with five short drops, but not seen from behind, and a pug's face is dry", slobber(bulldog, -1.57) == 10 && slobber(bulldog, 1.57) == 0 && slobber(pug, -1.57) == 0, "\(slobber(bulldog, -1.57))")
+        func open(_ who: Style, _ eyes: EyeMode) -> Float { buildRig(calmly.pose, style: who, heading: -1.57, eyes: eyes, spinner: -1, time: 0).u.p2.x }
+        check("it grins, but not in its sleep, and a pug doesn't", open(bulldog, .open) > 0.5 && open(bulldog, .closed) < 0.1 && open(pug, .open) < 0.1)
+        f = fresh(); _ = run(3, f) { _, _ in at(500, 500) }
+        let quiet = simd_length(f.anim.pose.jowlL)
+        var late = 0, trailing: Float = 0, back: Float = 0, farthest: Float = 0, before = f.anim.heading
+        _ = run(0.25, f) { t, _ in
+            let turned = wrapAngle(f.anim.heading - before), side = f.anim.pose.jowlL.y
+            before = f.anim.heading
+            if abs(turned) > 0.02, turned * side < 0 { late += 1 }
+            trailing = max(trailing, simd_length(f.anim.pose.jowlL))
+            return at(500 + 1600 * t, 500)
+        }
+        _ = run(1.2, f) { _, _ in back = max(back, simd_length(f.anim.pose.jowlL - f.anim.pose.jowlR)); return at(900, 500) }
+        _ = run(3, f) { _, _ in at(900, 500) }
+        check("the jowls stay behind when it turns, and wobble", quiet < 0.6 && late > 3 && trailing > 1.5 && back > 0.3, "\(quiet) \(late) \(trailing) \(back)")
+        check("and come to rest", simd_length(f.anim.pose.jowlL) < 0.6, "\(simd_length(f.anim.pose.jowlL))")
+        f = fresh()
+        _ = run(20, f) { t, _ in
+            farthest = max(farthest, max(simd_length(f.anim.pose.jowlL), simd_length(f.anim.pose.jowlR)))
+            let x: Double = 500 + 380 * sin(t * 9) * cos(t * 1.7), y: Double = 500 + 300 * sin(t * 5)
+            return at(x, y)
+        }
+        check("but never fly off", farthest > 3 && farthest < 9.01, "\(farthest)")
         // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
-        func kind(_ part: Float) -> Float { if part <= 1 { return 0 }; return part >= 3 && part <= 7 ? 3 : part }
+        func kind(_ part: Float) -> Float { if part == Part.jowl.rawValue { return Part.muzzle.rawValue }; if part == Part.slobber.rawValue { return Part.drool.rawValue }; if part <= 1 { return 0 }; return part >= 3 && part <= 7 ? 3 : part }
         var mixed = 0
         let scenes: [(Act, Float, Plaything)] = [(.sit, 0.6, .yarn), (.sit, 4.4, .yarn), (.walk, 0.6, .yarn), (.roll, 0.6, .yarn), (.play, 2, .juice), (.play, 2, .bored)]
-        for w in Accessory.allCases {
+        let wearers: [(Style, Accessory)] = Accessory.allCases.map { (pug, $0) } + Accessory.allCases.map { (bulldog, $0) }
+        for (dog, w) in wearers {
             for (act, sec, toy) in scenes {
                 for k in 0..<16 {
-                    var worn = pug; worn.accessory = w; let a = Animator(); a.toys = toy; a.play(act); a.seek(sec)
+                    var worn = dog; worn.accessory = w; let a = Animator(); a.toys = toy; a.play(act); a.seek(sec)
                     let p = buildRig(a.pose, style: worn, heading: Float(k) * .pi / 8, eyes: a.eyes, spinner: -1, time: sec).prims
                     for i in 1..<p.count { let was = p[i - 1].info, now = p[i].info; if now.w < was.w || (now.w == was.w && kind(now.x) != kind(was.x)) { mixed += 1 } }
                 }

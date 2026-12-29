@@ -93,6 +93,7 @@ struct Studio: View {
     @State var tab = CommandLine.arguments.contains("--cursortab") ? 5 : 0
     @State private var confirmDelete: Style?
     @State private var speaking = false
+    @State private var more = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -128,13 +129,13 @@ struct Studio: View {
         }
         .frame(minWidth: 910, minHeight: 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
         .onChange(of: model.toy) { _, n in if n != .none { play(.play) } }      // show it at once
-        .onChange(of: model.current.animal) { _, _ in if stage.act == .play { play(.play) } }      // another pet, another toy
+        .onChange(of: Plaything.of(model.current)) { _, _ in if stage.act == .play { play(.play) } }      // another pet, another toy
         .confirmationDialog(L("delete.ask", ["name": confirmDelete?.name ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
             Button(L("delete.title"), role: .destructive) { if let s = confirmDelete { model.remove(s) }; confirmDelete = nil }
         } message: { Text(L("delete.warning")) }
     }
 
-    private func play(_ a: Act) { let who = model.current.animal; stage.anim.who = who; stage.toys = model.toy.fit(who); stage.play(a) }
+    private func play(_ a: Act) { let suits = Plaything.of(model.current); stage.anim.suits = suits; stage.toys = model.toy.fit(suits); stage.play(a) }
 
     /// The white pill behind the chosen one.
     private func knob(_ on: Bool) -> some View { Capsule().fill(on ? Color.white : .clear).shadow(color: .black.opacity(on ? 0.2 : 0), radius: 1.5, y: 0.5) }
@@ -142,13 +143,35 @@ struct Studio: View {
     /// The kinds of pet. They decide which styles and toys there are to choose from.
     private var kinds: some View {
         HStack(spacing: 0) {
-            ForEach([Animal.cat, .dog, .fox, .bunny, .bear, .picture]) { a in
-                let on = model.current.animal == a, name = a == .picture ? L("group.other") : a.label
+            ForEach([Animal.cat, .dog, .bear]) { a in
+                let on = model.current.animal == a
                 Button { model.visit(a) } label: {
-                    Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28).background(knob(on)).contentShape(Capsule())
-                }.buttonStyle(.plain).foregroundStyle(.black).accessibilityLabel(L("edit.character") + ": " + name).accessibilityAddTraits(on ? .isSelected : [])
+                    Text(a.label).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28).background(knob(on)).contentShape(Capsule())
+                }.buttonStyle(.plain).foregroundStyle(.black).accessibilityLabel(L("edit.character") + ": " + a.label).accessibilityAddTraits(on ? .isSelected : [])
             }
+            others
         }.padding(2).background(Capsule().fill(.black.opacity(0.08)))
+    }
+
+    /// The rest of them are in a list that drops down.
+    private var others: some View {
+        let rest: [Animal] = [.fox, .bunny, .picture], on = rest.contains(model.current.animal), name = on ? model.current.animal.label : L("group.other")      // called after the one you chose from it
+        return Button { more.toggle() } label: {
+            HStack(spacing: 6) {
+                Text(name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
+            }.fixedSize().padding(.horizontal, 10).frame(height: 28).background(knob(on)).contentShape(Capsule())
+        }.buttonStyle(.plain).foregroundStyle(.black).accessibilityLabel(L("edit.character") + ": " + name).accessibilityAddTraits(on ? .isSelected : [])
+        .popover(isPresented: $more, arrowEdge: .bottom) {
+            VStack(spacing: 0) {
+                ForEach(rest) { a in
+                    let now = model.current.animal == a
+                    Button { more = false; model.visit(a) } label: {
+                        Text(a.label).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).frame(minWidth: 94, alignment: .leading).padding(.horizontal, 11).frame(height: 28).background(RoundedRectangle(cornerRadius: 9).fill(now ? Color.white : .clear)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(.black).accessibilityLabel(L("edit.character") + ": " + a.label).accessibilityAddTraits(now ? .isSelected : [])
+                }
+            }.padding(5).background(model.look.card).preferredColorScheme(.light)
+        }
     }
 
     /// Which way the settings look and move.
@@ -252,7 +275,6 @@ struct StyleEditor: View {
                     field(L("edit.name"), Binding(get: { model.current.title }, set: { v in if v != model.current.title { model.edit { $0.name = v } } }), L("edit.name"))
                     if s.isBuiltin { Text(L("edit.copyNote")).font(.system(size: 11)).foregroundStyle(.black.opacity(0.6)) }
                 }
-                tiles(L("edit.character"), Animal.allCases, s.animal, \.label, { $0.animal = $1; if $1 == .picture, $0.imageFile == nil, $0.emoji.isEmpty { $0.emoji = "🐸" } }) { let old = $0.animal; if $0.word == old.word { $0.word = $1.word }; $0.animal = $1; if $1 == .fox { $0.fluff = 2.4 } else if old == .fox { $0.fluff = 1 } }
                 if pic {
                     HStack(alignment: .bottom) { field(L("edit.emoji"), Binding(get: { s.emoji }, set: { v in model.edit { $0.emoji = v.last.map(String.init) ?? ""; $0.imageFile = nil } }), "🐸").frame(width: 90); Button(L("edit.emojiList")) { NSApp.orderFrontCharacterPalette(nil) }.buttonStyle(Pill(look: model.look)) }
                     Button(L("edit.ownPicture")) { model.choosePicture() }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
@@ -293,8 +315,8 @@ struct CursorSettings: View {
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
     /// What this pet can play with.
     private var toys: [Tiles.Item] {
-        let who = model.current.animal, now = model.toy.fit(who), all = [Plaything.none, .any] + Plaything.of(who)
-        return all.map { k in Tiles.Item(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46, who), on: k == now, pick: { model.toy = k }) }
+        let suits = Plaything.of(model.current), now = model.toy.fit(suits), all = [Plaything.none, .any] + suits
+        return all.map { k in Tiles.Item(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46, suits), on: k == now, pick: { model.toy = k }) }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

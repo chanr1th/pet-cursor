@@ -3,10 +3,10 @@ import simd
 
 /// What the character plays with when it is left alone.
 enum Plaything: String, CaseIterable, Identifiable {
-    case none, any, yarn, mouse, feather, laser, fish, bone, ball, juice, bored
+    case none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored
     var id: String { rawValue }
     var label: String { L("toy.\(rawValue)") }
-    static let real: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish, .bone, .ball, .juice, .bored]
+    static let real: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish, .bone, .bamboo, .ball, .juice, .bored]
     /// What suits each animal. Juice and being bored are for everybody, and a picture can be anything.
     static func of(_ a: Animal) -> [Plaything] {
         switch a {
@@ -18,9 +18,11 @@ enum Plaything: String, CaseIterable, Identifiable {
         case .picture: return real
         }
     }
-    /// The chosen toy, or the first one of an animal that it doesn't suit.
-    func fit(_ a: Animal) -> Plaything { self == .none || self == .any || Self.of(a).contains(self) ? self : Self.of(a)[0] }
-    func pick(_ a: Animal) -> Plaything { self == .any ? Self.of(a).randomElement()! : self == .none ? Self.of(a)[0] : self }
+    /// What suits one character: a panda is a bear, but it would rather have bamboo.
+    static func of(_ s: Style) -> [Plaything] { s.isPanda ? [.bamboo, .fish, .juice, .bored] : of(s.animal) }
+    /// The chosen toy, or the first one that suits the pet.
+    func fit(_ suits: [Plaything]) -> Plaything { self == .none || self == .any || suits.contains(self) ? self : suits[0] }
+    func pick(_ suits: [Plaything]) -> Plaything { self == .any ? suits.randomElement()! : self == .none ? suits[0] : self }
 
     /// Where the toy is after `t` seconds of play, in cat space (x forward, y left, z up). The cat's pose follows the same clock.
     /// `hold`: how much it sticks to the nose or the mouth, which this pose has at `face`.
@@ -84,6 +86,9 @@ enum Plaything: String, CaseIterable, Identifiable {
                 let v: Float = u - 5.7, k: Float = v / 0.9
                 s.hold = clamp01(k); s.p = ground + (nose - ground) * k; s.p.z = 10 + 280.3 * v - 225 * v * v
             }
+        case .bamboo:                                           // eaten from the top, held in both paws
+            let m = Self.munch(t), chew: Float = sin(t * 17) * m.bite, high: Float = 0.5 * chew - 13 * m.down
+            s.hold = 1; s.face = V3(24, 0, 52); s.p = V3(24, 0, 52 + high); s.turn = 0.4 - 0.16 * m.down + chew * 0.02
         case .juice: s.p = V3(25, 0, 26 - 5 * Self.drink(t).down)
         case .bored: s.p = V3(38, 0, 44)                        // there is nothing here but a sigh
         default:
@@ -105,6 +110,14 @@ enum Plaything: String, CaseIterable, Identifiable {
         level += 0.87 * smooth((u - 5.9) / 1.1)
         let lower: Float = smooth((u - 4.5) / 0.5), lift: Float = smooth((u - 7.2) / 0.6)
         return (sip, level, lower * (1 - lift))
+    }
+    /// Three big bites of bamboo, a moment to chew with delight, and there is a new stalk. `left`: how much of it there is, `down`: it is out of the mouth.
+    static func munch(_ t: Float) -> (bite: Float, left: Float, down: Float) {
+        let u: Float = fmod(t, 7.4); var bite: Float = 0, left: Float = 1
+        for n in 0..<3 { let q: Float = clamp01((u - 0.5 - 1.35 * Float(n)) / 1.1); bite += sin(q * .pi); left -= 0.27 * smooth(q) }
+        left += 0.81 * smooth((u - 5.5) / 0.9)
+        let away: Float = smooth((u - 4.7) / 0.5), back: Float = smooth((u - 6.6) / 0.6)
+        return (bite, left, away * (1 - back))
     }
     /// How far the sigh of a bored one has come, 0 to 1.
     static func sigh(_ t: Float) -> Float { clamp01((fmod(t, 9) - 5.6) / 2.2) }
@@ -197,6 +210,12 @@ enum Plaything: String, CaseIterable, Identifiable {
                 p.hip.y += sin(t * 19) * 2.6 * wiggle; p.hip.z += 9 * wiggle; p.tailUp = 0.35 + 0.6 * wiggle
                 if u > 5.6 { p.fr = V3(41, -2, 6 + min(26, (u - 5.6) * 90)) }
             }
+        case .bamboo:
+            let m = Self.munch(t), sway: Float = sin(t * 1.9), chew: Float = sin(t * 17), full: Float = Self.between(fmod(t, 7.4), 4.7, 6.2), bite: Float = m.bite, down: Float = m.down
+            let nod: Float = 0.5 * chew * (bite + full), high: Float = 61 + 1.5 * down - 1.4 * bite + nod, grip: Float = z + chew * 0.4 * bite
+            p.hip = V3(-8, 0, 17); p.chest = V3(1, sway * 0.5, 37); p.head = V3(6, sway * 1.2, high); p.hipR = 18.5; p.chestR = 14.5; p.headPitch = -0.06 - 0.1 * bite + 0.24 * down; p.headRoll = sway * (0.05 + 0.07 * down)
+            p.fl = V3(24, 6, grip - 14); p.fr = V3(24, -6, grip - 20); p.hl = V3(12, 14, 5); p.hr = V3(12, -14, 5); p.mouth = 0.3 * bite * (0.6 + 0.4 * chew) + full * (0.14 + 0.12 * chew)
+            p.tailBase = V3(-13, 0, -10); p.tailUp = -0.1; p.tailSide = 0.85 + sway * 0.12; p.tailSideCurl = 0.25
         case .juice:
             let (sip, _, down) = Self.drink(t), up: Float = 1 - down, sway: Float = sin(t * 2.2), high: Float = 62 + 2 * down - 0.8 * sip
             p.shades = 1; p.hip = V3(-8, 0, 17); p.chest = V3(1, sway * 0.6, 38); p.head = V3(6, sway * 1.4, high); p.hipR = 18.5; p.chestR = 14.5 + 0.5 * sip
@@ -231,6 +250,7 @@ enum Plaything: String, CaseIterable, Identifiable {
         case .laser: let u = fmod(t, 7); return u > 3.5 && u < 4.2
         case .fish: let u = fmod(t, 6.4); return u > 2.6 && u < 5.3
         case .bone: let u = fmod(t, 6.6); return u > 0.6 && u < 3.2
+        case .bamboo: let u = fmod(t, 7.4); return u > 4.8 && u < 6.2
         case .juice: let u = fmod(t, 8); return u > 5 && u < 6.3
         default: return false
         }
@@ -248,7 +268,7 @@ enum Plaything: String, CaseIterable, Identifiable {
         var turn: CGFloat = CGFloat(s.turn) * (cos(h) <= 0 ? -1 : 1)
         if a.toy == .juice { p = CGPoint(x: CGFloat(f.cup.x), y: CGFloat(f.cup.y)); turn = CGFloat(f.lean) }
         let far = max(0.4, 1 - CGFloat(s.p.z) / 90), wide = a.toy == .fish || a.toy == .bone
-        if a.toy != .juice && a.toy != .bored && a.toy != .laser { c.saveGState(); c.setFillColor(NSColor(white: 0, alpha: 0.15 * k * far).cgColor); let w: CGFloat = wide ? 26 : 19; c.fillEllipse(in: CGRect(x: low.x - w / 2 * far + 2, y: low.y - 4, width: w * far, height: 6.5 * far)); c.restoreGState() }
+        if a.toy != .juice && a.toy != .bored && a.toy != .laser && a.toy != .bamboo { c.saveGState(); c.setFillColor(NSColor(white: 0, alpha: 0.15 * k * far).cgColor); let w: CGFloat = wide ? 26 : 19; c.fillEllipse(in: CGRect(x: low.x - w / 2 * far + 2, y: low.y - 4, width: w * far, height: 6.5 * far)); c.restoreGState() }
         if a.toy == .feather {                                  // the string goes up and fades
             let top = CGPoint(x: 120 + (p.x - 120) * 0.45, y: CGFloat(canvasH) - 4)
             for i in 0..<14 { let f = CGFloat(i) / 14, g = CGFloat(i + 1) / 14; c.setStrokeColor(NSColor(hex: "8A6A5A").withAlphaComponent((1 - f) * 0.9 * k).cgColor); c.setLineWidth(1.3)
@@ -323,6 +343,28 @@ enum Plaything: String, CaseIterable, Identifiable {
             }
             edge([o]); fill(o, "F8E9CB"); line(o, "A9845A", 0.9); line(bend(pt(-6, 0.9), pt(0, 1.8), pt(5, 1)), "FFFFFF", 1.4, 0.8)
             line(bend(pt(9.6, -3), pt(11.6, -4.2), pt(12.2, -2.2)), "D3B183", 1); line(bend(pt(-12, 3.4), pt(-10.4, 4.6), pt(-9.4, 3)), "D3B183", 1)
+        case .bamboo:                                           // hangs down from the mouth, which is at (0, 0). It gets shorter from the top
+            c.saveGState(); var left: CGFloat = 0.8, bite: CGFloat = 0
+            if f == nil { c.rotate(by: -36 * .pi / 180); c.translateBy(x: 0, y: 14.5) } else { let m = Self.munch(Float(t)); left = CGFloat(m.left); bite = CGFloat(m.bite) }
+            let foot: CGFloat = -9 - 26 * left
+            let stalk = path { $0.addRect(CGRect(x: -2.7, y: foot, width: 5.4, height: -0.5 - foot)) }
+            let places: [(CGFloat, CGFloat, CGFloat)] = [(foot + 5, 1.15, 13), (foot + 5, -0.75, 10), (foot + 14, -1.25, 12)]
+            var leaves: [CGPath] = []
+            for (y, lean, n) in places where y < -4 {
+                var m = CGAffineTransform(translationX: 0, y: y).rotated(by: lean).translatedBy(x: 0, y: 2)
+                let leaf = path { $0.move(to: pt(0, 0)); $0.addCurve(to: pt(0, n), control1: pt(-3.4, n * 0.3), control2: pt(-2.6, n * 0.75)); $0.addCurve(to: pt(0, 0), control1: pt(2.6, n * 0.75), control2: pt(3.4, n * 0.3)); $0.closeSubpath() }
+                if let l = leaf.copy(using: &m) { leaves.append(l) }
+            }
+            edge(leaves + [stalk]); for l in leaves { fill(l, "4F9A3A") }; fill(stalk, "8CC152")
+            line(path { $0.move(to: pt(-1.1, -1.6)); $0.addLine(to: pt(-1.1, foot + 1.2)) }, "C6E590", 1.2)
+            for y in stride(from: foot + 5, to: -2, by: 9) { line(path { $0.move(to: pt(-2.9, y)); $0.addLine(to: pt(2.9, y)) }, "4E8230", 1.3) }
+            if bite > 0.05 {
+                for i in 0..<4 {                                // crumbs
+                    let n = CGFloat(i), go: CGFloat = t * 1.5 + n * 0.27, q: CGFloat = go - floor(go), x: CGFloat = (n - 1.5) * (2.5 + 5 * q), y: CGFloat = 1 - 16 * q * q
+                    c.setFillColor(NSColor(hex: i % 2 == 0 ? "8CC152" : "4F9A3A").withAlphaComponent(bite * (1 - q)).cgColor); c.addPath(oval(x, y, 1.1, 1.1)); c.fillPath()
+                }
+            }
+            c.restoreGState()
         case .ball:
             let o = oval(0, 0, 10, 10)
             edge([o]); fill(o, "FBFAF6"); c.saveGState(); c.addPath(o); c.clip()
@@ -365,8 +407,8 @@ enum Plaything: String, CaseIterable, Identifiable {
             c.restoreGState()
         }
     }
-    /// For the tiles in the settings. A surprise shows the first four toys of the animal.
-    static func picture(_ k: Plaything, _ side: CGFloat, _ a: Animal) -> NSImage {
+    /// For the tiles in the settings. A surprise shows the first four toys that suit the pet.
+    static func picture(_ k: Plaything, _ side: CGFloat, _ suits: [Plaything]) -> NSImage {
         NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             let one = r.width / 38, up: [Plaything: CGFloat] = [.feather: 9, .mouse: -3, .juice: -4.5, .bored: -2]
@@ -375,7 +417,7 @@ enum Plaything: String, CaseIterable, Identifiable {
                 c.translateBy(x: t == .mouse ? 3 : 0, y: up[t] ?? 0); t.paint(c, 0.1); c.restoreGState()
             }
             if k == .any {
-                for (i, t) in of(a).prefix(4).enumerated() { put(t, i % 2 == 0 ? 0.27 : 0.73, i < 2 ? 0.74 : 0.25, 0.52) }
+                for (i, t) in suits.prefix(4).enumerated() { put(t, i % 2 == 0 ? 0.27 : 0.73, i < 2 ? 0.74 : 0.25, 0.52) }
             } else if k == .none { c.setStrokeColor(NSColor(white: 0, alpha: 0.35).cgColor); c.setLineWidth(2); let o = r.insetBy(dx: side * 0.26, dy: side * 0.26); c.strokeEllipse(in: o); c.move(to: CGPoint(x: side * 0.33, y: side * 0.33)); c.addLine(to: CGPoint(x: side * 0.67, y: side * 0.67)); c.strokePath() }
             else { put(k, 0.5, 0.5, k == .juice ? 0.93 : 1.05) }
             return true

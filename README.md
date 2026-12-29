@@ -48,7 +48,8 @@ Leave the mouse alone for a few seconds and your pet starts to play. Pick its to
 | Fox | Wind-up mouse, feather, ball |
 | Bunny | Ball, yarn ball |
 | Bear | Plush fish, ball |
-| Other | All of them |
+| Panda | Bamboo, plush fish |
+| Picture / emoji | All of them |
 
 ![A puppy with its bone, a fox bouncing a ball on its nose, a pug in sunglasses sipping juice, and a bored pug with a big bow](docs/more-toys.png)
 
@@ -58,7 +59,9 @@ Any pet can also put on sunglasses and sip a glass of juice, or tie on a big bow
 
 ![The built-in characters](docs/characters.png)
 
-There's also a pug and a bulldog, who missed the photo. Leave them alone for a moment and they drool almost down to the floor, then slurp it all back up.
+There's also a pug, and a bulldog called Luiz, who missed the photo. Leave them alone for a moment and they drool long, sticky threads, then slurp it all back up. Luiz's heavy jowls wobble along with every step.
+
+And among the bears there's a panda, who sits down with a stalk of bamboo and munches it from the top until only a stub is left.
 
 ## 6 superheroes (Mac only for now)
 
@@ -78,7 +81,7 @@ Yours isn't there? Click the speech bubble, then **Create a language…**. You g
 
 ## Make your own
 
-The tabs at the top of the window choose the kind of pet: Cat, Dog, Fox, Bunny, Bear or Other, which is for emoji and your own pictures. They decide which styles and toys you see.
+The tabs at the top of the window choose the kind of pet: Cat, Dog, Bear or Other, a list with Fox, Bunny and Picture / emoji. They decide which styles and toys you see.
 
 Change the colours, pattern, eyes, ears, tail and accessories (glasses, sunglasses and a birthday hat, for example), use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
 
