@@ -185,6 +185,7 @@ static class Sticker
             case Act.stretch: case Act.wake: sx = 1 + Math.Sin(Math.Min(1, t) * Math.PI) * 0.22; sy = 2 - sx; break;
             case Act.loading: rot = Math.Sin(T * 3) * 0.15; break;
             case Act.play: rot = left * 0.08 + Math.Sin(T * 8) * 0.1; y = Math.Abs(Math.Sin(T * 4)) * 7; sy = 1 + Math.Sin(T * 8) * 0.05; sx = 2 - sy; break;
+            case Act.treat: { Toys.Eat(a.t, out float bite, out float rest); bool joy = rest < 0.02f; y = joy ? Math.Abs(Math.Sin(T * 7)) * 6 : 0; sy = 1 - 0.09 * bite + (joy ? Math.Sin(T * 14) * 0.03 : 0); sx = 2 - sy; rot = left * 0.05 * bite; break; }
             default: sy = 1 + Math.Sin(T * 2.4) * 0.025; sx = 2 - sy; break;
         }
         const float D = 78; bool spin = a.act == Act.roll || a.act == Act.fall; float foot = spin ? 0.5f : s.imageFile == null ? 0.2f : 0.08f;

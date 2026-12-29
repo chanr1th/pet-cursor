@@ -12,6 +12,7 @@ Windows 10 or 11, or macOS 14 or later: [Install, turn off and remove](docs/inst
 - [Characters](docs/features/characters.md) — cats, dogs, bears, a fox, a bunny, or any emoji or picture
 - [Superheroes](docs/features/superheroes.md) — six characters with powers, on the Mac only
 - [Toys](docs/features/toys.md) — what the pet plays with when you leave it alone, and a ball of yarn to throw
+- [Treats](docs/features/treats.md) — a fish, a bone or some bamboo, given from the menu
 - [Style editor](docs/features/style-editor.md) — make your own pet, in a settings window with two designs
 - [Menu and shortcut](docs/features/menu-and-shortcut.md) — the tray or menu bar icon, on and off, open at sign-in
 - [Sounds](docs/features/sounds.md) — a voice for every kind of pet, and soft effects

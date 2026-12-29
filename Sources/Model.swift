@@ -13,6 +13,7 @@ final class Model: ObservableObject {
     @Published var opacity: Double { didSet { d.set(opacity, forKey: "opacity") } }
     @Published var hidePointer: Bool { didSet { d.set(hidePointer, forKey: "hidePointer") } }
     @Published var showDot: Bool { didSet { d.set(showDot, forKey: "showDot") } }
+    @Published var laser: Bool { didSet { d.set(laser, forKey: "laser"); if laser { if !showDot { showDot = true }; if !hidePointer { hidePointer = true } } } }      // what the dot looks like. Without a dot there is none, so it brings the dot back
     @Published var hideTyping: Bool { didSet { d.set(hideTyping, forKey: "hideTyping") } }
     @Published var naps: Bool { didSet { d.set(naps, forKey: "naps") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
@@ -29,7 +30,7 @@ final class Model: ObservableObject {
         d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
-        hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
+        hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); laser = d.bool(forKey: "laser"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
         look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn
         language = d.string(forKey: "language") ?? ""; Lang.use(language); Look.now = look
@@ -39,6 +40,8 @@ final class Model: ObservableObject {
         }
         last[current.animal] = current.id
     }
+    /// Whether the laser can be seen: only in place of the dot, and only while the arrow is hidden.
+    var lasers: Bool { get { laser && showDot && hidePointer } set { laser = newValue } }
     var all: [Style] { Style.builtins + custom }
     var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
     /// All pets of one kind, your own first.

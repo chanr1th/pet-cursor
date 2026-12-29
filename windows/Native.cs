@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 static class Native
@@ -92,36 +93,47 @@ static class Reach
     }
 }
 
-/// Swaps Windows' arrow for a dot (or for nothing). Text, hand and resize pointers carry meaning, so those stay as they are.
+/// Swaps Windows' arrow for a dot, for the light of a laser, or for nothing. Text, hand and resize pointers carry meaning, so those stay as they are.
 static class SystemPointer
 {
     static readonly uint[] Ids = { 32512, 32650 };      // the arrow, and the arrow with a spinner
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
 
-    public static void Replace(bool dot, double scale)
+    /// `look`: dot, laser or none.
+    public static void Replace(string look, double scale)
     {
         lock (gate)
         {
-            foreach (var id in Ids) { var c = Make(dot, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
+            foreach (var id in Ids) { var c = Make(look, scale); if (c != IntPtr.Zero && !Native.SetSystemCursor(c, id)) Native.DestroyIcon(c); }    // Windows takes over the cursor it is given
             changed = true;
         }
     }
     public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; } }   // reload the user's own set
 
-    static IntPtr Make(bool dot, double scale)
+    /// Around (m, m), and never wider than twice `room`.
+    public static void Draw(System.Drawing.Graphics g, string look, float m, float scale, float room)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; void Disc(string hex, float r) { using (var b = new System.Drawing.SolidBrush(Style.Rgb(hex))) g.FillEllipse(b, m - r, m - r, 2 * r, 2 * r); }
+        if (look == "dot") { Disc("FFFFFF", 4.5f * scale); Disc("404040", 3 * scale); }
+        if (look != "laser") return;
+        float glow = Math.Min(room, 11 * scale); var red = Style.Rgb("FF3B30");
+        using (var p = new System.Drawing.Drawing2D.GraphicsPath())
+        {
+            p.AddEllipse(m - glow, m - glow, 2 * glow, 2 * glow);
+            using (var b = new System.Drawing.Drawing2D.PathGradientBrush(p) { CenterPoint = new System.Drawing.PointF(m, m), InterpolationColors = new System.Drawing.Drawing2D.ColorBlend(4) { Positions = new[] { 0, 0.45f, 0.7f, 1 }, Colors = new[] { 0, 30, 95, 190 }.Select(a => System.Drawing.Color.FromArgb(a, red)).ToArray() } }) g.FillPath(b, p);
+        }
+        Disc("FF2A20", 3.7f * scale); Disc("FFE4DE", 1.7f * scale);
+    }
+    public static IntPtr Make(string look, double scale)
     {
         int n = Math.Max(32, Native.GetSystemMetrics(13));
         using (var s = new Surface(n, n))
         {
             s.Clear();
-            if (dot) using (var g = System.Drawing.Graphics.FromImage(s.bmp))
-                {
-                    float r = 4.5f * (float)scale, m = n / 2f; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    g.FillEllipse(System.Drawing.Brushes.White, m - r, m - r, 2 * r, 2 * r); float q = r - 1.5f * (float)scale;
-                    using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(64, 64, 64))) g.FillEllipse(b, m - q, m - q, 2 * q, 2 * q);
-                }
+            using (var g = System.Drawing.Graphics.FromImage(s.bmp)) Draw(g, look, n / 2f, (float)scale, n / 2f - 1);
             var pixels = new byte[n * n * 4]; Marshal.Copy(s.bits, pixels, 0, pixels.Length);
+            for (int i = 0; i < pixels.Length; i += 4) { int a = pixels[i + 3]; if (a > 0 && a < 255) for (int j = i; j < i + 3; j++) pixels[j] = (byte)Math.Min(255, (pixels[j] * 255 + a / 2) / a); }      // a pointer wants its colours not yet mixed with how clear they are, or soft light turns into a grey smudge
             int row = (n + 15) / 16 * 2; var mask = new byte[row * n]; for (int i = 0; i < mask.Length; i++) mask[i] = 255;
             var info = new Native.ICONINFO { x = n / 2, y = n / 2, mask = Native.CreateBitmap(n, n, 1, 1, mask), color = Native.CreateBitmap(n, n, 1, 32, pixels) };
             var c = Native.CreateIconIndirect(ref info); Native.DeleteObject(info.mask); Native.DeleteObject(info.color); return c;
@@ -144,7 +156,13 @@ static class SystemVolume
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IEnumerator { [PreserveSig] int EnumAudioEndpoints(int flow, int mask, out IntPtr list); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); }
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+    interface IDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); [PreserveSig] int OpenPropertyStore(int mode, out IStore s); }
+    [StructLayout(LayoutKind.Sequential)] struct Key { public Guid set; public int id; }
+    [StructLayout(LayoutKind.Sequential)] struct Value { public short type, a, b, c; public IntPtr text, more; }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref Value v);
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IStore { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetAt(int i, out Key k); [PreserveSig] int GetValue(ref Key k, out Value v); }
+    [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMeter { [PreserveSig] int GetPeakValue(out float f); }
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IVolume
     {
@@ -165,5 +183,17 @@ static class SystemVolume
             var v = (IVolume)o; v.GetMute(out var mute); v.GetMasterVolumeLevelScalar(out var x); Marshal.ReleaseComObject(o); return mute ? 0 : x;
         }
         catch (COMException) { all = null; return null; }
+    }
+    /// Whether the sound goes to Bluetooth headphones that have nothing to play at the moment.
+    public static bool Dozing()
+    {
+        try
+        {
+            var e = (IEnumerator)new Enumerator(); if (e.GetDefaultAudioEndpoint(0, 0, out var d) != 0 || d.OpenPropertyStore(0, out var s) != 0) return false;
+            var k = new Key { set = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), id = 24 };      // the name of what it is plugged into: USB, HDAUDIO, BTHENUM…
+            if (s.GetValue(ref k, out var v) != 0) return false; string bus = v.type == 31 ? Marshal.PtrToStringUni(v.text) : ""; PropVariantClear(ref v); if (!bus.StartsWith("BTH", StringComparison.OrdinalIgnoreCase)) return false;
+            var iid = typeof(IMeter).GUID; return d.Activate(ref iid, 23, IntPtr.Zero, out var o) == 0 && ((IMeter)o).GetPeakValue(out var f) == 0 && f < 0.0001f;
+        }
+        catch (Exception e) when (e is COMException || e is InvalidCastException) { return false; }      // not worth losing the sound, or the pet, for
     }
 }

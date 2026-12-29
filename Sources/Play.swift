@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension Font {
+    /// The system font, with Nokora or Hanuman for Khmer where they are installed.
+    static func app(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        if Lang.khmer.isEmpty { return .system(size: size, weight: weight, design: design) }
+        let weights: [Font.Weight: NSFont.Weight] = [.medium: .medium, .semibold: .semibold, .bold: .bold, .black: .black], w = weights[weight] ?? .regular
+        let f = NSFont.systemFont(ofSize: size, weight: w), round = design == .rounded ? f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } : nil
+        return Font(Lang.reading(round ?? f, w) as CTFont)
+    }
+}
+
 /// How the settings look and move. Yarn is what everybody starts with.
 enum Look: String, CaseIterable, Identifiable {
     case yarn, parts
@@ -131,7 +141,7 @@ struct PlaySlider: View {
     private func put(_ x: CGFloat) { value = range.lowerBound + Double(max(0, min(1, x))) * (range.upperBound - range.lowerBound) }
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            Text(label).font(.app(size: 12.5, weight: .semibold))
             GeometryReader { g in
                 let R: CGFloat = look == .yarn ? 18 : 20, run = max(1, g.size.width - 2 * R)
                 ZStack(alignment: .leading) {
@@ -178,7 +188,7 @@ struct Swatches: View {
     static let all = ["050505", "FFFFFF", "8A5A3C", "F08A2C", "F3CB57", "D8382E", "F2A0B5", "8E4FD0", "3E86D0"]
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            Text(label).font(.app(size: 12.5, weight: .semibold))
             HStack(spacing: 4) {
                 ZStack {
                     Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)); Circle().fill(Color.hex(hex)).padding(5).overlay(Circle().stroke(.white, lineWidth: 1.5).padding(5))
@@ -203,13 +213,13 @@ struct Tiles: View {
     var across = 4
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            if !label.isEmpty { Text(label).font(.app(size: 12.5, weight: .semibold)) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: across), spacing: 6) {
                 ForEach(items) { i in
                     Button(action: i.pick) {
                         VStack(spacing: 1) {
                             if let s = i.style { Image(nsImage: Thumbs.image(s, 50)).frame(width: 50, height: 50) } else if let p = i.picture { Image(nsImage: p).frame(width: 46, height: 46) } else { Image(systemName: i.symbol ?? "circle").font(.system(size: 21)).foregroundStyle(tint).shadow(color: .black.opacity(0.35), radius: 0.6).frame(height: 38) }
-                            Text(i.label).font(.system(size: 10.5, weight: i.on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).foregroundStyle(i.on ? look.ink : .black)
+                            Text(i.label).font(.app(size: 10.5, weight: i.on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).foregroundStyle(i.on ? look.ink : .black)
                         }.padding(4).frame(maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 10).fill(i.on ? look.accent : look.tile)).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel(i.label).accessibilityAddTraits(i.on ? .isSelected : [])
                 }
@@ -226,25 +236,25 @@ struct Bubble: Shape {
         return Path(roundedRect: b, cornerRadius: min(13, b.height / 2)).union(Path { $0.addLines([CGPoint(x: b.minX + b.width * 0.24, y: b.maxY - 3), CGPoint(x: b.minX + b.width * 0.2, y: r.maxY), CGPoint(x: b.minX + b.width * 0.42, y: b.maxY - 3)]); $0.closeSubpath() })
     }
 }
-/// Every language shows how its cats say hello.
+/// Every language shows how your pet says hello in it.
 struct LanguagePicker: View {
     @ObservedObject var model: Model
     var close: () -> Void
-    private func say(_ l: Language?) -> String { l?.texts["word.meow"] ?? Lang.english?.texts["word.meow"] ?? "MEOW!" }
+    private func say(_ l: Language?) -> String { model.current.greets(l) }
     private func card(_ id: String, _ word: String, _ name: String) -> some View {
         let on = model.language == id
         return Button { model.language = id; close() } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(word).font(.system(size: 17, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10).padding(.bottom, 6).frame(maxWidth: .infinity).frame(height: 44)
+                Text(word).font(.app(size: 17, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10).padding(.bottom, 6).frame(maxWidth: .infinity).frame(height: 44)
                     .background(Bubble().fill(on ? model.look.accent : .white)).background(Bubble().stroke(.black.opacity(0.14), lineWidth: 1)).foregroundStyle(on ? model.look.ink : .black)
-                HStack(spacing: 5) { FaceView(style: model.current, side: 22); Text(name).font(.system(size: 12.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
+                HStack(spacing: 5) { FaceView(style: model.current, side: 22); Text(name).font(.app(size: 12.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
-    private func act(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View { Button { close(); DispatchQueue.main.async(execute: a) } label: { Label(t, systemImage: icon).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).background(RoundedRectangle(cornerRadius: 9).fill(.black.opacity(0.06))).contentShape(Rectangle()) }.buttonStyle(.plain) }
+    private func act(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View { Button { close(); DispatchQueue.main.async(execute: a) } label: { Label(t, systemImage: icon).font(.app(size: 12, weight: .semibold)).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).background(RoundedRectangle(cornerRadius: 9).fill(.black.opacity(0.06))).contentShape(Rectangle()) }.buttonStyle(.plain) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("language.title")).font(.system(size: 15, weight: .bold))
+            Text(L("language.title")).font(.app(size: 15, weight: .bold))
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), alignment: .leading, spacing: 12) {
                     card("", say(Lang.match(Locale.preferredLanguages) ?? Lang.english), L("language.auto"))
@@ -277,15 +287,15 @@ private struct Ears: Shape {
 }
 struct CatMenu: View {
     @ObservedObject var model: Model
-    var yarnOut: Bool, throwYarn: () -> Void, customize: () -> Void, quit: () -> Void
+    var yarnOut: Bool, treat: () -> Void, throwYarn: () -> Void, customize: () -> Void, quit: () -> Void
     static let edge: CGFloat = 18                                  // room for the shadow
     var body: some View {
         let s = model.current, look = model.look, pic = s.animal == .picture, fur = pic ? "F3CB57" : (s.pattern.rawValue >= 6 ? s.fur2 : s.fur), dark = NSColor(hex: fur).luma < 0.55
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(s.title).font(.system(size: 19, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
-                    Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.system(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s, plain: true))
+                    Text(s.title).font(.app(size: 19, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                    Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.app(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s, plain: true))
                         .padding(.leading, 11).padding(.trailing, 6).frame(height: 36).background(Capsule().fill(.white)).foregroundStyle(.black).accessibilityLabel("Pet Cursor").help("⌃⌥⌘C")
                 }.foregroundStyle(dark ? .white : .black)
                 Spacer(minLength: 0)
@@ -304,12 +314,13 @@ struct CatMenu: View {
                     }.onAppear { sc.scrollTo(model.selected, anchor: .center) }
                 }
                 Group {
-                    Button(action: throwYarn) {
-                        HStack(spacing: 10) { Ball(color: look == .yarn ? .hex("F3CB57") : Look.yarn.accent, side: 32); Text(L(yarnOut ? "menu.yarnAway" : "menu.yarnThrow")).font(.system(size: 13.5, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 0) }
-                            .padding(.horizontal, 12).frame(height: 48).background(RoundedRectangle(cornerRadius: 15).fill(look.accent)).foregroundStyle(look.ink).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
+                    HStack(spacing: 8) {
+                        big(L("menu.treat"), treat) { Image(nsImage: Plaything.treatPicture(s, 32)) }
+                        big(L(yarnOut ? "menu.yarnAway" : "menu.yarnThrow"), throwYarn) { Ball(color: look == .yarn ? .hex("F3CB57") : Look.yarn.accent, side: 30) }
+                    }.disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
                     PlaySlider(label: L("cursor.size"), part: .size, look: look, style: s, range: 36...150, value: $model.size)
-                    Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("menu.sounds")).font(.system(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
+                    Toggle(isOn: $model.lasers) { Text(L("menu.laser")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
+                    Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("menu.sounds")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
                     HStack(spacing: 8) {
                         foot(L("menu.customize"), "paintbrush.fill", customize).keyboardShortcut(",", modifiers: .command)
                         foot(L("menu.quit"), "power", quit).keyboardShortcut("q", modifiers: .command)
@@ -320,8 +331,16 @@ struct CatMenu: View {
         .background(Ears().fill(Color.hex(fur)).shadow(color: .black.opacity(0.35), radius: 9, y: 4)).overlay(Ears().stroke(.black.opacity(0.12), lineWidth: 1))
         .padding(Self.edge).preferredColorScheme(.light)
     }
+    /// The two things you can do for your pet.
+    private func big<P: View>(_ t: String, _ a: @escaping () -> Void, @ViewBuilder _ picture: () -> P) -> some View {
+        let pic = picture()
+        return Button(action: a) {
+            HStack(spacing: 7) { pic.frame(width: 32, height: 32); Text(t).font(.app(size: 12.5, weight: .bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading); Spacer(minLength: 0) }
+                .padding(.horizontal, 9).frame(height: 48).background(RoundedRectangle(cornerRadius: 15).fill(model.look.accent)).foregroundStyle(model.look.ink).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
     private func foot(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 11)); Text(t).font(.system(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading) }.padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 36).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.07))).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: a) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 11)); Text(t).font(.app(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading) }.padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 36).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.07))).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
 extension NSColor { var luma: CGFloat { let c = usingColorSpace(.sRGB) ?? self; return 0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent } }

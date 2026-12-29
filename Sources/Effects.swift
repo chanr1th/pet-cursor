@@ -14,7 +14,15 @@ enum Effects {
         let t = CGFloat(a.t), head = CGPoint(x: CGFloat(f.head.x), y: CGFloat(f.head.y)), top = CGFloat(f.earTop.y)
         let accent = NSColor(hex: s.accent), white = NSColor(hex: "FAFAF7")
         c.setLineCap(.round); c.setLineJoin(.round)
-        if a.toyShow > 0.02 { Plaything.draw(c, a, f) }
+        if a.toyShow > 0.02 { Plaything.draw(c, a, f, s) }
+        func hearts(_ now: CGFloat, _ count: Int) {      // they rise on both sides of the head, one after the other
+            for i in 0..<count {
+                let k: CGFloat = now - CGFloat(i) * 0.16
+                guard k > 0, k < 1 else { continue }
+                let side: CGFloat = i % 2 == 0 ? 1 : -1
+                heart(c, CGPoint(x: head.x + side * (17 + CGFloat(i) * 4) + sin(k * 8) * 2, y: top - 8 + 34 * k), 5.5 + CGFloat(i % 3) * 1.6, accent.withAlphaComponent(1 - k * k), white.withAlphaComponent(1 - k * k))
+            }
+        }
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws:
             let k = (t - 0.09) / 0.3
@@ -49,18 +57,14 @@ enum Effects {
             text(c, s.says, at: .zero, size: 23, color: NSColor(white: 0.04, alpha: 1), halo: nil, tilt: 0.03)
             c.restoreGState()
         case .purr:
-            for i in 0..<4 {
-                let k = t / 1.5 - CGFloat(i) * 0.16
-                guard k > 0, k < 1 else { continue }
-                let side: CGFloat = i % 2 == 0 ? 1 : -1
-                heart(c, CGPoint(x: head.x + side * (17 + CGFloat(i) * 4) + sin(k * 8) * 2, y: top - 8 + 34 * k), 5.5 + CGFloat(i % 3) * 1.6, accent.withAlphaComponent(1 - k * k), white.withAlphaComponent(1 - k * k))
-            }
+            hearts(t / 1.5, 4)
             let v = sin(t * 45) * 1
             for side in [CGFloat(-1), 1] { for (i, r) in [CGFloat(46), 51].enumerated() {
                 let q = CGMutablePath(), x = 120 + side * (r + v)
                 q.move(to: CGPoint(x: x, y: 82)); q.addQuadCurve(to: CGPoint(x: x, y: 104), control: CGPoint(x: x + side * 5, y: 93))
                 c.addPath(q); c.setStrokeColor(NSColor(white: 0.45, alpha: i == 0 ? 0.75 : 0.35).cgColor); c.setLineWidth(1.6); c.strokePath()
             } }
+        case .treat: hearts((t - 4.25) / 1.05, 3)
         case .fall where t > 0.8:
             let fade = min(1, (t - 0.8) * 5) * min(1, max(0, (2.6 - t) * 4))
             for i in 0..<5 {
@@ -87,8 +91,8 @@ enum Effects {
         c.setFillColor(.white); c.fillEllipse(in: r); c.setStrokeColor(NSColor(white: 0.04, alpha: 1).cgColor); c.setLineWidth(w); c.strokeEllipse(in: r)
         if r.width > 30 { c.setLineWidth(w * 0.55); c.strokeEllipse(in: r.insetBy(dx: -0.6, dy: 1).offsetBy(dx: 1.1, dy: -0.8)) }
     }
-    /// The hand-written font has no Chinese, Japanese or Korean, and what macOS puts in its place is thin. The heavy system font suits a shout better.
-    static func bubbleFont(_ s: CGFloat, _ t: String = "") -> NSFont { (t.unicodeScalars.contains { $0.value >= 0x2E80 && $0.value < 0x10000 } ? nil : NSFont(name: "ChalkboardSE-Bold", size: s)) ?? .systemFont(ofSize: s, weight: .black) }
+    /// The hand-written font has no Khmer, Chinese, Japanese or Korean, and what macOS puts in its place is thin. The heavy system font suits a shout better.
+    static func bubbleFont(_ s: CGFloat, _ t: String = "") -> NSFont { (t.unicodeScalars.contains { $0.value >= 0x2E80 && $0.value < 0x10000 || $0.value >= 0x1780 && $0.value < 0x1800 } ? nil : NSFont(name: "ChalkboardSE-Bold", size: s)) ?? Lang.reading(.systemFont(ofSize: s, weight: .black), .black) }
     private static func text(_ c: CGContext, _ s: String, at p: CGPoint, size: CGFloat, color: NSColor, halo: NSColor?, tilt: CGFloat) {
         let font = bubbleFont(size, s), lang = NSAttributedString.Key(kCTLanguageAttributeName as String), code = Lang.now?.code ?? "en"      // Chinese and Japanese share characters but not shapes
         c.saveGState(); c.translateBy(x: p.x, y: p.y); c.rotate(by: tilt)

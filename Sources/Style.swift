@@ -91,6 +91,11 @@ struct Style: Codable, Identifiable, Equatable {
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     var title: String { let b = Style.builtins.first { $0.id == id }; return b?.name == name ? L("style.\(id)") : name }
     var says: String { Style.words[word].map { L("word.\($0)") } ?? word }
+    /// How it says hello in any of the languages. Without a word of its own it borrows the one of its kind.
+    func greets(_ l: Language?) -> String {
+        let own = word.trimmingCharacters(in: .whitespaces).isEmpty ? animal.word : word
+        return Style.words[own].map { l?.texts["word.\($0)"] ?? Lang.english?.texts["word.\($0)"] ?? own } ?? own
+    }
     private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
     var isBuiltin: Bool { Style.builtins.contains { $0.id == id } }
 

@@ -38,6 +38,7 @@ Every pet can also sip a glass of juice with sunglasses on, or tie on a big bow 
 
 ## Limits
 
+- A [treat](treats.md) is something else: you give it from the menu, and it doesn't depend on the chosen toy.
 - The ball of yarn is not a toy for the pet: the pet doesn't run after it.
 - With the toy set to nothing, the pet goes to sleep sooner, after 40 seconds instead of 80.
 

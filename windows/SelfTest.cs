@@ -73,8 +73,41 @@ static class SelfTest
         Toys.Drink(0, out _, out float full, out _); Toys.Drink(4.6f, out _, out float little, out _); Toys.Drink(7.99f, out float sip, out float refill, out float down); Check("the juice goes down, and the glass is filled again", full == 1 && little < 0.2f && little > 0 && refill > 0.98f && sip < 0.01f && down < 0.01f, little + " " + refill);
         Check("one sound per click", Cues(1, (t, i) => Still500((n, b) => b.m.leftClicks = n == 2 ? 1 : 0, i)).SequenceEqual(new[] { Act.leftPaw })); Check("one sound per scroll", Cues(1, (t, i) => Still500((n, b) => b.m.scroll = 4, i)).SequenceEqual(new[] { Act.roll }));
         Check("one sound per volume change", Cues(1, (t, i) => Still500((n, b) => b.m.volume = n == 1 ? 0.5f : (float?)null, i)).SequenceEqual(new[] { Act.meow }));
+        // Treats
+        Style Who(string id) => Style.Builtins.First(x => x.id == id); bool Likes(Plaything what, params string[] l) => l.All(x => Toys.Treat(Who(x)) == what);
+        Check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", Likes(Plaything.fish, "midnight", "santa", "fox", "bunny", "frog") && Likes(Plaything.bone, "puppy", "pug", "bulldog") && Likes(Plaything.bamboo, "bear", "panda"));
+        f = Fresh(); Go(60, f, (t, i) => At(500, 500)); bool slept = f.anim.act == Act.sleep; f.feed(); int bites = 0; bool always = true; for (int i = 0; i < 325; i++) { var m = At(500, 500); m.leftClicks = i % 40 == 7 ? 1 : 0; m.scroll = i % 50 == 9 ? 4 : 0; f.step(1 / 60.0, m); if (f.cue == Act.treat) bites++; always &= f.anim.act == Act.treat; }
+        Check("wakes up for a treat, and clicks don't take it away", slept && always, f.anim.act); Check("three bites can be heard", bites == 3, bites); Go(1, f, (t, i) => At(500, 500)); Check("and then it goes on as before", f.anim.act == Act.idle && f.anim.toyShow < 0.02f, f.anim.act);
+        f = Fresh(); f.feed(); Go(1, f, (t, i) => At(500, 500)); s = Go(1.6, f, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)); Check("a hard shake does take it away", s.Contains(Act.fall));
+        f = Fresh(); Go(0.5, f, (t, i) => At(500, 500 + 500 * t)); f.feed(); Go(1, f, (t, i) => At(500, 750)); Check("nobody eats with their back to you", M.sin(f.anim.heading) < 0, f.anim.heading);
+        {
+            f = Fresh(); f.feed(); int stalls = 0, busy = 0; double far = 0; for (int i = 0; i < 100; i++) { double q = i / 60.0 * 2.2; var p = f.pos; f.step(1 / 60.0, At(500 + 400 * Math.Sin(q), 900 - 400 * Math.Cos(q))); if (f.anim.act == Act.treat) busy++; if (i > 30) { far = Math.Max(far, f.gap); if (M.hypot(f.pos.x - p.x, f.pos.y - p.y) < 2) stalls++; } }
+            Check("glides along while eating", stalls == 0 && busy == 100 && far < 260, $"{stalls} stalls, {busy} frames, {far:0} away");
+            float rest = 1, body = 0; bool less = true; Toys.Eat(0, out _, out float entire); Toys.Eat(Toys.Meal, out float shut, out float none); for (int i = 0; i < 700; i++) { Toys.Eat(i / 125f, out _, out float now); less &= now <= rest + 1e-5f; rest = now; }
+            var a = new Animator(); a.play(Act.treat); for (int i = 0; i < 340; i++) { a.step(1 / 60f); body = new[] { body, a.pose.head.Length, a.pose.fl.Length, a.pose.hl.Length }.Max(); }
+            Check("a treat gets smaller with every bite, until nothing is left", entire == 1 && less && none == 0 && shut < 0.01f && body < 95, body);
+        }
+        // The dot and the laser
+        System.Drawing.Color Spot(string look, int x) { using (var b = new Bitmap(32, 32)) { using (var g = Graphics.FromImage(b)) SystemPointer.Draw(g, look, 16, 1, 15); return b.GetPixel(x, 16); } }
+        Check("the laser is red and glows, the dot is dark, and hidden is nothing at all", Spot("laser", 13).R > 200 && Spot("laser", 13).G < 90 && Spot("laser", 9).A > 20 && Spot("laser", 9).R > 200 && Spot("dot", 16).R < 90 && Spot("dot", 16).A > 200 && Spot("dot", 9).A == 0 && Spot("none", 16).A == 0, Spot("laser", 13) + " " + Spot("laser", 9));
+        string Typeface(string text, System.Windows.FontWeight w)      // the font the window really uses for these letters
+        {
+            var v = new System.Windows.Media.DrawingVisual(); using (var c = v.RenderOpen()) c.DrawText(new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, new System.Windows.Media.Typeface(new System.Windows.Media.FontFamily(Lang.Font), System.Windows.FontStyles.Normal, w, System.Windows.FontStretches.Normal), 13, System.Windows.Media.Brushes.Black, 1), new System.Windows.Point());
+            var found = new HashSet<string>(); void Look(System.Windows.Media.DrawingGroup d) { foreach (var x in d.Children) if (x is System.Windows.Media.DrawingGroup g) Look(g); else if (x is System.Windows.Media.GlyphRunDrawing r) foreach (var n in r.GlyphRun.GlyphTypeface.FamilyNames.Values.Take(1)) found.Add(n); }
+            Look(v.Drawing); return string.Join("+", found);
+        }
+        string tongue = Lang.Now.id, meow = Tongue2("km").texts["word.meow"].Trim('!'); bool same = true; string fonts = ""; foreach (var id in new[] { "en", "km", "zh-Hans" }) { Lang.Use(id); string a = Typeface(meow, System.Windows.FontWeights.Normal), b = Typeface(meow, System.Windows.FontWeights.SemiBold), c = Typeface("Pet", System.Windows.FontWeights.Normal); fonts += $"{id}: {a}, {b}, {c}  "; same &= a == Lang.KhmerFont && b == a && c == "Segoe UI"; } Lang.Use(tongue);
+        Check("Khmer is drawn in Nokora, or else in Hanuman, and other letters as before", same && string.Join(" ", Lang.Khmer).StartsWith("Nokora Hanuman ") && Effects.BubbleFor(meow).Name == Lang.KhmerFont && Effects.BubbleFor("MEOW!").Name != Lang.KhmerFont, fonts + "bubble: " + Effects.BubbleFor(meow).Name);
+        System.Drawing.Color Shown(string look, int x)      // as a real pointer on a white window
+        {
+            var c = SystemPointer.Make(look, 1); int n = Math.Max(32, Native.GetSystemMetrics(13));
+            using (var u = new Surface(n, n)) { using (var g = Graphics.FromImage(u.bmp)) g.Clear(System.Drawing.Color.White); Native.GdiFlush(); Native.DrawIconEx(u.dc, 0, 0, c, n, n, 0, IntPtr.Zero, 3); Native.GdiFlush(); Native.DestroyIcon(c); return System.Drawing.Color.FromArgb(System.Runtime.InteropServices.Marshal.ReadInt32(u.bits, (n / 2 * n + n / 2 + x) * 4)); }
+        }
+        var halo = Shown("laser", -7); Check("the laser's glow is red on a white window, not grey", halo.R > 250 && halo.G < 245 && halo.G == Math.Max(halo.G, halo.B) && Shown("dot", 0).R < 90 && Shown("dot", -9).R == 255, halo);
         Check("hard shake sounds once", Cues(1.6, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)).SequenceEqual(new[] { Act.fall })); Check("moving and resting are silent", Cues(60, (t, i) => At(500 + Math.Min(400, 300 * t), 500)).Count == 0);
         var broken = Sounds.Broken(); Check("every sound is there", broken.Length == 0, string.Join(" ", broken));
+        var talk = Enum.GetNames(typeof(Animal)).ToDictionary(a => a, a => Sounds.Heard("voice-" + a)); Check("a bark lasts about as long as a meow, and no voice is just a click", talk["dog"] > 0.45 && talk.Values.All(x => x > 0.12), string.Join(" ", talk.Select(x => $"{x.Key} {x.Value:0.00}")));
+        var tone = Enumerable.Range(0, 4800).Select(i => (short)(9000 * Math.Sin(i * 0.1))).ToArray(); var roused = Sounds.Rouse(tone, 48000); Check("sleeping headphones are woken before a pet talks", roused.Skip(24000).Take(4800).SequenceEqual(tone) && roused.Take(24000).Concat(roused.Skip(28800)).All(x => Math.Abs((int)x) < 8) && roused.Take(24000).Any(x => x != 0), roused.Length);
         f = Fresh(); Go(0.6, f, (t, i) => At(900, 500)); Go(1.5, f, (t, i) => At(900, 500)); Check("turns back to face you", M.abs(M.wrapAngle(f.anim.heading + 0.8f)) < 0.1f, f.anim.heading);
         var js = new System.Web.Script.Serialization.JavaScriptSerializer(); int lost = 0;
         for (int i = 0; i < 200; i++) { var r = Style.Surprise(kinds[i % kinds.Length]); if (r.animal != kinds[i % kinds.Length] || Style.FromJson(js.Deserialize<Dictionary<string, object>>(js.Serialize(r.ToJson()))).Key != r.Key) lost++; } Check("styles survive saving", lost == 0, lost);
@@ -83,10 +116,11 @@ static class SelfTest
         a1.Save(); var b1 = new Model(); Check("settings and styles survive a restart", b1.custom.Count == 1 && b1.Current.Key == a1.Current.Key && !b1.set.sounds && b1.set.soundVolume == 0.3); b1.Remove(b1.Current); Check("delete falls back to Midnight", b1.custom.Count == 0 && b1.Current.id == "midnight"); b1.Save();
         var zoo = new Model(); zoo.Add(Style.Surprise(Animal.dog)); string mine = zoo.Current.id; zoo.Select("pug"); zoo.Visit(Animal.cat); string cat = zoo.Current.id; zoo.Visit(Animal.dog);
         Check("every kind of pet has its own shelf, with yours first", kinds.Sum(a => zoo.Shelf(a).Count()) == zoo.All.Count() && kinds.All(a => zoo.Shelf(a).All(x => x.animal == a)) && zoo.Shelf(Animal.dog).First().id == mine); Check("a kind brings back the pet you had", cat == "midnight" && zoo.Current.id == "pug", cat + " " + zoo.Current.id);
+        { var l = new Model(); bool off = !l.Laser; l.set.showDot = l.set.hidePointer = false; l.Laser = true; l.Save(); var kept = new Model(); Check("the laser is remembered, and brings the dot back", off && l.set.showDot && l.set.hidePointer && kept.Laser, kept.Laser); l.set.showDot = false; bool dark = l.Laser; l.set.showDot = true; l.Laser = false; l.Save(); Check("without a dot there is no laser", !dark && !new Model().Laser); }
         zoo.Select(mine); zoo.Remove(zoo.Current); Check("deleting one shows the next of its kind", zoo.Current.id == "puppy", zoo.Current.id);
         string old1 = Path.Combine(Store.Folder, "old"), new1 = Path.Combine(Store.Folder, "new"), note1 = Path.Combine("in", "a.txt"); Directory.CreateDirectory(Path.Combine(old1, "in")); File.WriteAllText(Path.Combine(old1, note1), "1"); Store.Adopt(old1, new1); File.WriteAllText(Path.Combine(old1, note1), "2"); Store.Adopt(old1, new1);
         Check("takes along what Cat Cursor had saved, once, and leaves it there", File.ReadAllText(Path.Combine(new1, note1)) == "1" && File.ReadAllText(Path.Combine(old1, note1)) == "2" && !Directory.Exists(new1 + ".new")); Directory.Delete(old1, true); Directory.Delete(new1, true);
-        var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "ja", "es" }.All(ids.Contains), string.Join(" ", ids));
+        var en = Lang.English.texts; var ids = Lang.All.Where(l => l.file == null).Select(l => l.id).ToArray(); Check("ships five languages", new[] { "en", "zh-Hans", "fr", "km", "ko" }.All(ids.Contains), string.Join(" ", ids));
         foreach (var l in Lang.All.Where(l => l.file == null && l.id != "en")) { var gone = en.Keys.Where(k => Language.Base(k) == k && !l.texts.ContainsKey(k)).ToArray(); Check(l.code + " is complete", gone.Length == 0, string.Join(" ", gone)); }
         var need = Enum.GetNames(typeof(Act)).Select(x => "move." + x).Concat(Enum.GetNames(typeof(Plaything)).Select(x => "toy." + x)).Concat(Enum.GetNames(typeof(Animal)).Select(x => "animal." + x)).Concat(Enum.GetNames(typeof(Pattern)).Select(x => "pattern." + x)).Concat(Enum.GetNames(typeof(Accessory)).Select(x => "wear." + x)).Concat(Style.Builtins.Select(x => "style." + x.id)).Where(k => !en.ContainsKey(k)).ToArray(); Check("every move and style has a text", need.Length == 0, string.Join(" ", need));
         var pug = Style.Builtins.First(x => x.id == "pug"); Check("a pug keeps its face when saved", pug.flat && Style.FromJson(pug.ToJson()).Key == pug.Key && !Style.FromJson(new Dictionary<string, object>()).flat);
@@ -177,7 +211,9 @@ static class SelfTest
         }
         Lang.Use("en"); Check("English stays as it was", Style.Builtins.All(x => x.Title == x.name && x.Says == x.word) && Lang.L("menu.off") == "Turn off" && Lang.L("cursor.login") == "Open when I sign in");
         string Finds(params string[] w) => Lang.Match(w)?.id;
-        Check("follows the computer", Finds("fr-CA") == "fr" && Finds("zh-CN") == "zh-Hans" && Finds("es-MX") == "es" && Finds("ja") == "ja" && Finds("xx", "ja-JP") == "ja" && Finds("en-GB", "fr") == "en" && Finds("") == null); Check("Traditional Chinese readers don't get Simplified", Finds("zh-Hant-TW") == null && Finds("zh-HK") == null);
+        Check("follows the computer", Finds("fr-CA") == "fr" && Finds("zh-CN") == "zh-Hans" && Finds("km-KH") == "km" && Finds("ko") == "ko" && Finds("xx", "ko-KR") == "ko" && Finds("es-MX") == null && Finds("en-GB", "fr") == "en" && Finds("") == null); Check("Traditional Chinese readers don't get Simplified", Finds("zh-Hant-TW") == null && Finds("zh-HK") == null);
+        Language Tongue2(string id) => Lang.All.First(l => l.id == id); var typed = Who("puppy").Copy(); typed.word = "Hi"; var blank = Who("puppy").Copy(); blank.word = " ";
+        Check("every pet says hello in its own way, in every language", Who("puppy").Greets(Lang.English) == "WOOF!" && Who("midnight").Greets(Lang.English) == "MEOW!" && Who("bear").Greets(Lang.English) == "ROAR!" && Who("puppy").Greets(Tongue2("ko")) == Tongue2("ko").texts["word.woof"] && Who("puppy").Greets(Tongue2("km")) != Who("midnight").Greets(Tongue2("km")) && typed.Greets(Tongue2("fr")) == "Hi" && blank.Greets(Lang.English) == "WOOF!");
         Lang.Use("fr"); var own = Style.Builtins[8].Copy(); string was = own.Title; own.id = "X"; own.word = "Hello"; Check("built-in styles are translated, own names and words are not", was == "Ours" && own.Title == "Bear" && own.Says == "Hello" && Style.Builtins[8].Says == "GROAR !");
         Check("a copy of a copy keeps its name", Model.CopyName("Ours") == "Ours à moi" && Model.CopyName("Ours à moi") == "Ours à moi"); Check("fills in words", Lang.L("delete.ask", "name", "{name} $1") == "Supprimer « {name} $1 » ?");
         Language Read(string t) { try { return new Language(t, "t", null, en); } catch (Language.Problem) { return null; } }
@@ -218,6 +254,7 @@ static class SelfTest
         // Real input, sent through Windows itself
         long arrow = SystemPointer.Fingerprint(); seen.Clear(); o = new Overlay(model); o.watch = (t, s, f) => { lock (seen) seen.Add(f.anim.act); };
         o.Start(); Thread.Sleep(1500); long dot = SystemPointer.Fingerprint(); Check("the arrow turns into a dot", dot != arrow);
+        model.set.laser = true; Thread.Sleep(500); long laser = SystemPointer.Fingerprint(); Check("or into a laser", laser != dot && laser != arrow); model.set.laser = false; Thread.Sleep(500); Check("and back", SystemPointer.Fingerprint() == dot);
         void Send(int x, int y, int data, int flags) => Native.SendInput(1, new[] { new Native.MOUSEINPUT { dx = x, dy = y, data = data, flags = flags } }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.MOUSEINPUT)));
         void Move(double x, double y) => Send((int)(x * 65535), (int)(y * 65535), 0, 0x8001);
         bool Saw(Act a) { lock (seen) return seen.Contains(a); }
@@ -264,6 +301,28 @@ static class SelfTest
         Wait(1.5); s.Snap(Path.Combine(dir, "studio-style.png")); Shot(Path.Combine(dir, "studio-screen.png")); int steps = 0; bool sorted = true;
         foreach (var now in s.ClickEverything()) { step = now; Wait(0.06); steps++; if (now == "cursor tab") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-cursor.png")); } if (now.StartsWith("kind ")) { sorted &= now == "kind " + model.Current.animal && s.Shown == model.Shelf(model.Current.animal).Count(); s.Snap(Path.Combine(dir, now.Replace(' ', '-') + ".png")); } if (now == "style Emoji") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-emoji.png")); } if (bad != null) { Check(now, false, bad); break; } }
         Check("every button works", bad == null, steps + " presses"); Check("a tab shows its own kind of pet only", sorted);
+        step = "greeting"; string Hello(string id) { model.Select(id); Wait(0.05); return s.Greeting; } string said = Hello("midnight") + Hello("puppy") + Hello("bear") + Hello("fox") + Hello("frog"); Check("the bubble at the top speaks for the pet", said == "MEOW!WOOF!ROAR!YIP!RIBBIT!", said); model.Select("puppy"); Wait(0.3); s.Snap(Path.Combine(dir, "studio-woof.png"));
+        step = "laser tiles"; s.OpenTab(5); foreach (bool on in new[] { true, false }) { model.Laser = on; Wait(0.1); s.ScrollTo(300); Wait(0.2); s.Snap(Path.Combine(dir, on ? "studio-laser.png" : "studio-dot.png")); } s.OpenTab(0);
+        step = "tray menu"; model.set.sounds = true; model.Laser = true; model.Select("bear");
+        using (var m = Tray.Menu())
+        {
+            Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); m.Show(new Point(200, 200)); System.Windows.Forms.Application.DoEvents();
+            using (var b = new Bitmap(m.Width, m.Height))
+            {
+                m.DrawToBitmap(b, new Rectangle(0, 0, m.Width, m.Height)); b.Save(Path.Combine(dir, "tray-menu.png"), ImageFormat.Png); var ticked = m.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Where(x => x.Checked).ToList(); string note = ""; bool centred = ticked.Count == 2;
+                int first = m.Items[0].Bounds.Left, row = m.Items[0].Bounds.Top + 3, edge = Enumerable.Range(first + 22, 40).OrderByDescending(x => Math.Abs(b.GetPixel(x, row).B - b.GetPixel(x - 1, row).B)).First();       // where the column for the pictures ends
+                foreach (var x in ticked)
+                {
+                    var r = x.Bounds; int l = 99, right = 0, top = 999, low = 0; for (int i = 2; i < 34; i++) for (int j = r.Top + 1; j < r.Bottom - 1; j++) if (b.GetPixel(r.Left + i, j).GetBrightness() < 0.6f) { l = Math.Min(l, r.Left + i); right = Math.Max(right, r.Left + i); top = Math.Min(top, j); low = Math.Max(low, j); }
+                    float dx = (l + right) / 2f - (first + edge) / 2f, dy = (top + low) / 2f - (r.Top + r.Bottom - 1) / 2f; note += $"{dx:0.0},{dy:0.0} "; centred &= Math.Abs(dx) <= 1.5f && Math.Abs(dy) <= 1.5f;
+                }
+                Check("the ticks are in the middle of their place", centred, note);
+            }
+            string was = Lang.Now.id, usual = m.Font.Name; Lang.Use("km"); Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); System.Windows.Forms.Application.DoEvents(); using (var b = new Bitmap(m.Width, m.Height)) { m.DrawToBitmap(b, new Rectangle(0, 0, m.Width, m.Height)); b.Save(Path.Combine(dir, "tray-menu-km.png"), ImageFormat.Png); }
+            string font = m.Font.Name; Lang.Use(was); Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); Check("the menu has the Khmer font in Khmer only", font == Lang.KhmerFont && m.Font.Name == usual, font + ", then " + m.Font.Name);
+            m.Close();
+        }
+        Check("the menu offers a treat and the laser", bad == null, bad); model.set.sounds = false; model.Laser = false; model.Select("tuxedo");
         step = "other pets"; Check("cats, dogs and bears have a tab, and the others a list", s.Kinds == "cat dog bear | fox bunny picture", s.Kinds); Wait(0.3); s.OpenMore(); Wait(0.4); bool open = s.MoreOpen; Shot(Path.Combine(dir, "more-screen.png")); Studio.Snap(s.More, Path.Combine(dir, "more.png"));
         ((System.Windows.Controls.Button)((System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)s.More).Child).Children[1]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Wait(0.3); Check("the list drops down, and folds up when you choose", open && !s.MoreOpen && model.Current.animal == Animal.bunny && bad == null, bad);
         string rabbit = s.Chosen; model.Speak("fr"); Wait(0.1); string lapin = s.Chosen; model.Speak("en"); model.Select("frog"); Wait(0.1); string frog = s.Chosen; s.Snap(Path.Combine(dir, "studio-chosen.png")); model.Select("pug"); Wait(0.1); Check("the list is called after the pet you chose from it", rabbit == "Bunny" && lapin == "Lapin" && frog == "Picture / emoji" && s.Chosen == "Other", rabbit + ", " + lapin + ", " + frog + ", " + s.Chosen);

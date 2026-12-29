@@ -23,6 +23,16 @@ enum SystemPointer {
             CGDisplayShowCursor(CGMainDisplayID()); CGDisplayHideCursor(CGMainDisplayID())
         }
     }
+    /// The dot or the laser, for the settings.
+    static func picture(_ laser: Bool, _ side: CGFloat) -> NSImage {
+        NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
+            func disc(_ c: NSColor, _ d: CGFloat) { c.setFill(); NSBezierPath(ovalIn: CGRect(x: r.midX - d, y: r.midY - d, width: 2 * d, height: 2 * d)).fill() }
+            let k = side / 26; disc(.white, side * 0.41)      // on white, because a chosen tile is red too
+            if laser { for (d, a) in [(11, 0.08), (8, 0.14), (5.5, 0.3)] as [(CGFloat, CGFloat)] { disc(NSColor(hex: "FF3B30").withAlphaComponent(a), d * k) }; disc(NSColor(hex: "FF2A20"), 3.7 * k); disc(NSColor(hex: "FFE4DE"), 1.7 * k) }
+            else { disc(NSColor(white: 0, alpha: 0.18), 5 * k); disc(.white, 4.5 * k); disc(NSColor(white: 0.25, alpha: 1), 3 * k) }
+            return true
+        }
+    }
     static func show() { if hidden > 0 { CGDisplayShowCursor(CGMainDisplayID()); hidden = 0 } }
 }
 
@@ -54,7 +64,7 @@ final class Overlay: NSObject {
     private let cat = CatView(frame: .zero)
     private let win = overlayWindow(CGSize(width: 100, height: 100), level: 2001)
     private let dotWin = overlayWindow(CGSize(width: 96, height: 96), level: 2002)
-    private let dot = CALayer(), glyph = CALayer()
+    private let dot = CALayer(), glyph = CALayer(), glow = CAGradientLayer()
     private var link: CADisplayLink?, before: CFTimeInterval = 0, slow: Double = 0, tick = 0
     private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, typingHidden = false, fade: CGFloat = 1
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
@@ -73,8 +83,23 @@ final class Overlay: NSObject {
         dot.bounds = CGRect(x: 0, y: 0, width: 9, height: 9); dot.cornerRadius = 4.5; dot.position = CGPoint(x: 48, y: 48)
         dot.borderWidth = 1.5; dot.borderColor = NSColor.white.cgColor; dot.backgroundColor = NSColor(white: 0.25, alpha: 0.95).cgColor
         dot.shadowOpacity = 0.3; dot.shadowRadius = 1.5; dot.shadowOffset = .zero
-        v.layer!.addSublayer(dot); v.layer!.addSublayer(glyph)
+        glow.type = .radial; glow.startPoint = CGPoint(x: 0.5, y: 0.5); glow.endPoint = CGPoint(x: 1, y: 1); glow.frame = CGRect(x: 37, y: 37, width: 22, height: 22); glow.isHidden = true
+        glow.colors = [0.9, 0.42, 0.12, 0].map { NSColor(hex: "FF3B30").withAlphaComponent($0).cgColor }; glow.locations = [0, 0.3, 0.55, 1]
+        v.layer!.addSublayer(glow); v.layer!.addSublayer(dot); v.layer!.addSublayer(glyph)
     }
+    /// The dot is dark with a white edge. The laser is a white-hot spot in red light.
+    private var lit = false
+    private func shine(_ on: Bool) {
+        CATransaction.begin(); CATransaction.setDisableActions(true); glow.isHidden = !on || dot.isHidden
+        if on != lit {
+            lit = on; let r: CGFloat = on ? 3.7 : 4.5
+            dot.bounds = CGRect(x: 0, y: 0, width: 2 * r, height: 2 * r); dot.cornerRadius = r; dot.borderWidth = on ? 2 : 1.5; dot.shadowOpacity = on ? 0 : 0.3
+            dot.borderColor = (on ? NSColor(hex: "FF2A20") : .white).cgColor; dot.backgroundColor = (on ? NSColor(hex: "FFE4DE") : NSColor(white: 0.25, alpha: 0.95)).cgColor
+        }
+        CATransaction.commit()
+    }
+    /// Gives the pet its treat.
+    func treat() { if running { follower.feed() } }
 
     func start() {
         guard !running else { return }
@@ -176,12 +201,12 @@ final class Overlay: NSObject {
         power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
 
         let showDot = model.showDot && model.hidePointer && !typingHidden
-        dotWin.alphaValue = showDot ? 1 : 0
+        dotWin.alphaValue = showDot ? 1 : 0; shine(model.lasers)
         dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
 
         // Napping costs next to nothing: drop the frame rate when little is happening.
-        let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing && follower.anim.act != .play
+        let quiet = follower.idle > 1.5 && hypot(follower.pos.x - wasP.x, follower.pos.y - wasP.y) < 0.05 && !yarn.moving && !power.showing && follower.anim.act != .play && follower.anim.act != .treat
         let want: Float = follower.anim.act == .sleep && follower.idle > 45 ? 15 : (quiet ? 30 : 60)
         if l.preferredFrameRateRange.preferred != want { l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, want), maximum: want == 60 ? 120 : want, preferred: want) }
     }

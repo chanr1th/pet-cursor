@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using static M;
 
-enum Act { idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll, play }
+enum Act { idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll, play, treat }
 enum EyeMode { open = 0, happy = 1, closed = 2, dizzy = 3 }
 
 static class Acts
@@ -20,6 +20,7 @@ static class Acts
             case Act.stretch: return 1.3f;
             case Act.wake: return 0.9f;
             case Act.meow: return 1.1f;
+            case Act.treat: return Toys.Meal;
             default: return null;
         }
     }
@@ -82,9 +83,11 @@ sealed class Animator
     public float rollAngle, rollSpeed = 5, loudness = 0.7f;
     float blinkAt = 2, twitchAt = 3, rest;      // rest: how long it has been standing or sitting around
     bool resting => act == Act.idle || act == Act.sit;
+    bool busy => act == Act.play || act == Act.treat;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public Plaything[] suits = Toys.For[Animal.cat];     // what a surprise is picked from
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
+    public bool fed;                // what it shows is a treat, not a toy
 
     public bool finished => act.Duration() is float d && t >= d;
 
@@ -100,9 +103,9 @@ sealed class Animator
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
-        if (a == Act.play) toy = toys.Pick(suits);
+        if (a == Act.play) { toy = toys.Pick(suits); fed = false; } else if (a == Act.treat) { fed = true; toyShow = 0; }
     }
-    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; flapL = flapR = default; spun = spin; }
+    public void seek(float x) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; flapL = flapR = default; spun = spin; }
 
     public void step(float dt)
     {
@@ -110,9 +113,9 @@ sealed class Animator
         // While the button is held, freeze the tap at the moment of contact.
         if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws) && t > 0.16f) t = 0.16f; else t += dt;
         if (act.Duration() is float d && t > d) t = d;
-        if (act == Act.play) toyTime = t;
+        if (busy) toyTime = t;
         rest = resting ? rest + dt : 0;
-        toyShow += ((act == Act.play ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(act == Act.play ? 9 : 16) * dt));
+        toyShow += ((busy ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(busy ? 9 : 16) * dt));
         phase = frac(phase + gait * dt);
         if (act == Act.roll) rollAngle += rollSpeed * dt;
         if (time > blinkAt + 0.16f) blinkAt = time + (float)random(1.8, 4.5);
@@ -123,14 +126,14 @@ sealed class Animator
             case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: rate = 46; break;
             case Act.walk: case Act.run: case Act.drag: case Act.roll: rate = 34; break;
             case Act.sleep: case Act.sit: case Act.loading: rate = 11; break;
-            case Act.play: rate = 24; break;
+            case Act.play: case Act.treat: rate = 24; break;
         }
         // Whole-body rotations wrap, so unwind them before blending back.
         if (act != Act.roll && abs(pose.rollY) > PI) { pose.rollY = wrapAngle(pose.rollY); motion.rollY = 0; }
         var goal = target();
         Pose.Spring(ref pose, ref motion, goal, rate, min(dt, 0.05f));
         if (act == Act.roll) { pose.rollY = goal.rollY; motion.rollY = 0; }
-        pose.straw = toy == Plaything.juice ? toyShow : 0;
+        pose.straw = toy == Plaything.juice && !fed ? toyShow : 0;
         pose.squash = clamp(pose.squash, -0.22f, 0.2f); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon);
         pose.earBack = clamp(pose.earBack, -0.15f, 1); jiggle(min(dt, 0.05f));
         if (act != Act.roll) { pose.tailUp = max(-0.35f, pose.tailUp); pose.tailCurl = max(-0.12f, pose.tailCurl); }
@@ -160,6 +163,7 @@ sealed class Animator
                 case Act.purr: case Act.meow: return EyeMode.happy;
                 case Act.fall: return EyeMode.dizzy;
                 case Act.play: return toy.Happy(t) ? EyeMode.happy : EyeMode.open;
+                case Act.treat: return t > Toys.Bites[0] ? EyeMode.happy : EyeMode.open;
                 case Act.wake: return t < 0.55f ? EyeMode.closed : EyeMode.open;
                 case Act.stretch: return t > 0.35f && t < 0.95f ? EyeMode.closed : EyeMode.open;
                 default: return EyeMode.open;
@@ -188,6 +192,7 @@ sealed class Animator
         break; case Act.run: run(ref p);
         break; case Act.sit: sit(ref p);
         break; case Act.play: toy.Pose(ref p, t);
+        break; case Act.treat: Toys.Dine(ref p, t);
         break; case Act.loading:
             sit(ref p);
             p.headRoll = sin(time * 2.6f) * 0.2f; p.head.y = -sin(time * 2.6f) * 2.5f;
@@ -254,7 +259,7 @@ sealed class Animator
         switch (act) {
         case Act.sit: case Act.loading: case Act.sleep: p.headYaw = max(-0.5f, min(0.5f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
         break; case Act.idle: p.headYaw = max(-0.25f, min(0.25f, look));
-        break; case Act.play when toy == Plaything.juice || toy == Plaything.bored || toy == Plaything.bamboo: p.headYaw += max(-0.4f, min(0.4f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
+        break; case Act.treat: case Act.play when toy == Plaything.juice || toy == Plaything.bored || toy == Plaything.bamboo: p.headYaw += max(-0.4f, min(0.4f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
         break; default: break;
         }
         if (act == Act.idle || act == Act.walk || act == Act.run) {

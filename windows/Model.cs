@@ -35,7 +35,7 @@ static class Store
 sealed class Settings
 {
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
-    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
+    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true, laser = false;
     public double size = 72, opacity = 1, soundVolume = 0.5;
 }
 
@@ -97,6 +97,8 @@ sealed class Model
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
     public void Sound(Act a) { if (set.sounds) Sounds.Play(a, now.animal, set.soundVolume); }
+    /// The dot under the pet can be the light of a laser. Asking for it also shows it.
+    public bool Laser { get => set.laser && set.showDot && set.hidePointer; set { set.laser = value; if (value) set.showDot = set.hidePointer = true; SaveSoon(); Changed?.Invoke(); } }
 
     public void SaveSoon() { if (saving == null) saving = new Timer(_ => Save()); saving.Change(400, Timeout.Infinite); }
     public void Save()

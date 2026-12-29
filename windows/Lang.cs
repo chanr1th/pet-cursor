@@ -90,5 +90,10 @@ static class Lang
         return fill.Length == 0 ? s : Regex.Replace(s, @"\{([a-z]+)\}", m => { int i = Array.IndexOf(fill, m.Groups[1].Value); return i >= 0 && i % 2 == 0 ? fill[i + 1] : m.Value; });
     }
     /// Fonts that draw this language the way its readers expect. Chinese and Japanese share characters but not shapes.
-    public static string Font => "Segoe UI" + (now.code.StartsWith("ja") ? ", Yu Gothic UI, Meiryo UI" : now.code.StartsWith("zh-Hant") ? ", Microsoft JhengHei UI" : now.code.StartsWith("zh") ? ", Microsoft YaHei UI" : now.code.StartsWith("ko") ? ", Malgun Gothic" : "");
+    public static string Font => "Segoe UI" + (now.code.StartsWith("ja") ? ", Yu Gothic UI, Meiryo UI" : now.code.StartsWith("zh-Hant") ? ", Microsoft JhengHei UI" : now.code.StartsWith("zh") ? ", Microsoft YaHei UI" : now.code.StartsWith("ko") ? ", Malgun Gothic" : "") + ", " + string.Join(", ", Khmer);
+
+    /// Khmer fonts, the nicest first. Nokora and Hanuman don't come with Windows, the other two do.
+    public static readonly string[] Khmer = { "Nokora", "Hanuman", "Leelawadee UI", "Khmer UI" };
+    /// The first of them on this computer, for the places that take one font only.
+    public static readonly string KhmerFont = Khmer.FirstOrDefault(n => { try { using (new System.Drawing.FontFamily(n)) return true; } catch (ArgumentException) { return false; } }) ?? "Segoe UI";
 }

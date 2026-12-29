@@ -9,7 +9,7 @@ Turn the pet on or off, and reach the things you use often, without opening the 
 | What | Mac | Windows |
 |---|---|---|
 | The icon and the shortcut | `App` in `Sources/main.swift` | `Tray` in `windows/Program.cs` |
-| The menu | `CatMenu` and `MenuPanel` in `Sources/Play.swift` | `Tray.Fill` in `windows/Program.cs` |
+| The menu | `CatMenu` and `MenuPanel` in `Sources/Play.swift` | `Tray.Fill` and `Ticks` in `windows/Program.cs` |
 | Open at sign-in | `atLogin` in `Sources/Model.swift` | `AtLogin` in `windows/Model.cs` |
 
 ## How it works
@@ -18,8 +18,10 @@ Turn the pet on or off, and reach the things you use often, without opening the 
 |---|---|---|
 | Turn on or off | Switch | First line |
 | Choose a style | Row of pictures | Submenu with pictures |
+| Give a [treat](treats.md) | Yes | Yes |
 | Throw or put away the [ball of yarn](toys.md) | Yes | Yes |
 | Size | Slider | (none) |
+| [Laser pointer](pet-pointer.md) instead of the dark dot | Switch | Line with a tick |
 | [Sound effects](sounds.md) on or off | Switch | Line with a tick |
 | Customize, Quit | Yes | Yes |
 

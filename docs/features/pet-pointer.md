@@ -30,12 +30,13 @@ The mouse pointer becomes a pet. It runs after the mouse, faces where it goes, a
 | Shake gently | Purrs and turns around |
 | Shake hard | Spins, falls over and sees stars |
 | Open an app | Waits with you |
+| Give it a [treat](treats.md) from the menu | Eats it |
 | Nothing | Stands, sits after 6 seconds, [plays](toys.md), and sleeps after 80 seconds (40 without a toy) |
 
 The settings are in the **Cursor** tab:
 
 - Size (36 to 150, normally 72) and opacity.
-- Hide the normal arrow, and show a dark dot where you click. Only the arrow is replaced: text, hand and resize pointers stay as they are.
+- Hide the normal arrow, and show a dot where you click: a dark one, or the red light of a laser. The laser is also in the [menu](menu-and-shortcut.md), and choosing it there turns on the dot. Only the arrow is replaced: text, hand and resize pointers stay as they are.
 - Step aside while you type. The app only notices that something was typed, never which key.
 - Nap when you are away.
 

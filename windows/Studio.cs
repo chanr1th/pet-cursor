@@ -61,7 +61,7 @@ sealed class Studio : Window
     readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly Popup more = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; readonly Button other; readonly TextBlock chosen; readonly Border rest; DateTime folded; readonly List<Button> looks = new List<Button>(), kinds = new List<Button>();
     static readonly string[,] Names = { { "edit.coat", "coat" }, { "edit.face", "pupilSize" }, { "edit.shape", "ears" }, { "edit.extras", "extras" }, { "edit.sticker", "edge" }, { "tab.cursor", "size" } }; static readonly int[] Tabs = { 0, 1, 2, 3, 4, 5 };
     readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>();
-    WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
+    WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = "", hello = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
 
     public Studio(Model m, int firstTab = 0)
     {
@@ -113,7 +113,7 @@ sealed class Studio : Window
         turn = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }; words.Add(() => turn.Text = L("stage.turn")); corner.Children.Add(turn); corner.Children.Add(bone);
         var top = new Grid { Height = 326 }; top.Children.Add(view); top.Children.Add(corner);
         var wrap = new Rows { Margin = new Thickness(0, 12, 0, 0) };
-        foreach (Act a in Enum.GetValues(typeof(Act))) { var b = Pill("move." + a, () => { Play(a); model.Sound(a); }); b.Margin = new Thickness(3); moves[a] = b; wrap.Children.Add(b); }
+        foreach (Act a in Enum.GetValues(typeof(Act))) { var b = Pill("move." + a, () => { Play(a); if (a != Act.treat) model.Sound(a); }); b.Margin = new Thickness(3); moves[a] = b; wrap.Children.Add(b); }
         var left = new StackPanel(); left.Children.Add(top); left.Children.Add(wrap);
 
         // Style and cursor settings
@@ -149,7 +149,7 @@ sealed class Studio : Window
     {
         FontFamily = new FontFamily(Lang.Font); try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
         foreach (var w in words) w();
-        globe.Content = Hello(L("word.meow"), Lang.Now.name); AutomationProperties.SetName(globe, L("language.title") + ": " + Lang.Now.name); listed = form = ""; Refresh();
+        hello = ""; AutomationProperties.SetName(globe, L("language.title") + ": " + Lang.Now.name); listed = form = ""; Refresh();
     }
     static Button Bare(object content, Action a) { var b = new Button { Style = Toy.Get("bare"), Content = content }; b.Click += (o, e) => a(); return b; }
     static Grid Say(string word, double size, double h, string fill, string ink)
@@ -157,19 +157,19 @@ sealed class Studio : Window
         var g = new Grid { Height = h }; g.Children.Add(new Pic(0, 0, (d, z) => Toy.Bubble(d, z, Toy.B(fill))));
         g.Children.Add(new Viewbox { StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(10, 0, 10, 7), Child = new TextBlock { Text = word, FontSize = size, FontWeight = FontWeights.Black, Foreground = Toy.B(ink) } }); return g;
     }
-    /// The cat says hello in the language it speaks. People who can't read the current one still find it by its name.
+    /// The pet says hello in the language it speaks. People who can't read the current one still find it by its name.
     static StackPanel Hello(string word, string name)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal }; var b = Say(word, 11.5, 30, "FFFFFF", "111111"); b.Margin = new Thickness(0, 3, 7, 0); p.Children.Add(b);
         p.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }); return p;
     }
-    /// Every language shows how its cats say hello.
+    /// Every language shows how your pet says hello in it.
     public Border Languages()
     {
         var all = new StackPanel(); all.Children.Add(new TextBlock { Text = L("language.title"), FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 10) }); var grid = new UniformGrid { Columns = 2, Margin = new Thickness(-6, 0, -6, 0) };
         void Card(string id, global::Language l, string name)
         {
-            bool on = id == "" ? Lang.All.All(x => x.id != model.set.language) : id == model.set.language; string word = l.texts.TryGetValue("word.meow", out var w) ? w : Lang.English.texts["word.meow"];
+            bool on = id == "" ? Lang.All.All(x => x.id != model.set.language) : id == model.set.language; string word = model.Current.Greets(l);
             var p = new StackPanel(); p.Children.Add(Say(word, 17, 46, on ? Toy.Accent(model) : "FFFFFF", on ? Toy.Ink(model) : "111111"));
             var line = new DockPanel { Margin = new Thickness(0, 3, 0, 0) }; line.Children.Add(new Pic(22, 22, (g, z) => Toy.Face(g, 11, 12.8, 0.5, model.Current)) { Margin = new Thickness(0, 0, 5, 0) });
             line.Children.Add(new TextBlock { Text = name, FontSize = 12.5, FontWeight = on ? FontWeights.Bold : FontWeights.Medium, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }); p.Children.Add(line);
@@ -213,7 +213,7 @@ sealed class Studio : Window
     {
         var now = ((RenderingEventArgs)e).RenderingTime; if (now == last || WindowState == WindowState.Minimized) return;
         float dt = last == TimeSpan.Zero ? 1 / 60f : M.clamp((float)(now - last).TotalSeconds, 0.001f, 0.05f); last = now;
-        anim.gait = act == Act.run ? 2.7f : 1.5f; anim.step(dt);
+        anim.gait = act == Act.run ? 2.7f : 1.5f; float ate = anim.t; anim.step(dt); if (act == Act.treat && Toys.Crunch(ate, anim.t)) model.Sound(act);
         if (act.Duration() != null && anim.finished) Play(Act.idle);
         double z = 436 / 240.0 * VisualTreeHelper.GetDpi(this).DpiScaleX; int w = (int)(240 * z), h = (int)(220 * z);
         if (canvas == null || canvas.w != w) { canvas?.Dispose(); canvas = new Surface(w, h); frame = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null); stage.Source = frame; }
@@ -253,6 +253,7 @@ sealed class Studio : Window
         var s = model.Current; power.IsChecked = model.set.enabled; power.Words.Text = L(model.set.enabled ? "state.on" : "state.off"); power.Redraw();
         foreach (var b in looks) { bool on = (string)b.Tag == "yarn" == Toy.Yarn(model); var f = (Border)b.Content; f.Background = on ? Brushes.White : Brushes.Transparent; f.Child.InvalidateVisual(); AutomationProperties.SetName(b, L("look.title") + ": " + L("look." + b.Tag)); AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); }
         foreach (var b in kinds) { Mark(b, false); AutomationProperties.SetItemStatus(b, (Animal)b.Tag == s.animal ? L("state.on") : ""); }
+        string hi = s.Greets(Lang.Now); if (hello != hi) { hello = hi; globe.Content = Hello(hi, Lang.Now.name); }
         Choose(); rest.Background = Toy.B(Toy.Card(model));
         if (act == Act.play && anim.suits != Toys.Of(s)) Play(act);        // another pet, another toy
         delete.Visibility = s.IsBuiltin ? Visibility.Collapsed : Visibility.Visible; bone.IsEnabled = s.animal != Animal.picture;
@@ -403,12 +404,12 @@ sealed class Studio : Window
 
     void CursorForm()
     {
-        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null;
+        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null; FrameworkElement kind = null; void Dots() { dot.IsEnabled = c.hidePointer; kind.IsEnabled = c.hidePointer && c.showDot; kind.Opacity = kind.IsEnabled ? 1 : 0.45; }
         PlaySlider Level(string t, string bit, double lo, double hi, Func<double> get, Action<double> put) => Slide(t, bit, lo, hi, s => get(), v => { put(v); model.SaveSoon(); });
         void Line() => side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 4, 0, 12) });
         Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Line(); ToyTiles(); Line();
-        Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; dot.IsEnabled = v; model.SaveSoon(); });
-        dot = Check(L("cursor.dot"), () => c.showDot, v => { c.showDot = v; model.SaveSoon(); }); dot.IsEnabled = c.hidePointer;
+        Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; Dots(); model.SaveSoon(); });
+        dot = Check(L("cursor.dot"), () => c.showDot, v => { c.showDot = v; Dots(); model.SaveSoon(); }); kind = DotTiles(); updates.Add(s => Dots());
         Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();
@@ -418,16 +419,28 @@ sealed class Studio : Window
         Note(L("cursor.shortcut", "keys", "Ctrl + Alt + Shift + C"));
     }
 
+    /// One choice with a picture above its name.
+    void Tile(Panel grid, string title, string name, System.Drawing.Bitmap pic, Func<bool> chosen, Action a)
+    {
+        var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); p.Children.Add(new Image { Source = Source(pic), Width = 46, Height = 46 }); p.Children.Add(l);
+        var f = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 4, 3, 5), Child = p }; var b = Bare(f, () => { a(); Fill(); }); b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, title + ": " + name); grid.Children.Add(b);
+        updates.Add(s => { bool on = chosen(); f.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); l.Foreground = on ? Ink : Dark; l.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); });
+    }
+    /// What marks the place where you click: a dark dot, or the light of a laser.
+    UniformGrid DotTiles()
+    {
+        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -6, 6) }; side.Children.Add(grid);
+        foreach (bool laser in new[] { false, true })
+        {
+            var i = new System.Drawing.Bitmap(92, 92, System.Drawing.Imaging.PixelFormat.Format32bppPArgb); using (var g = System.Drawing.Graphics.FromImage(i)) { g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.FillEllipse(System.Drawing.Brushes.White, 8, 8, 76, 76); SystemPointer.Draw(g, laser ? "laser" : "dot", 46, 3.4f, 36); }      // on white, because a chosen tile is red too
+            Tile(grid, L("cursor.dot"), L(laser ? "dot.laser" : "dot.dark"), i, () => model.set.laser == laser, () => { model.set.laser = laser; model.SaveSoon(); });
+        }
+        return grid;
+    }
     void ToyTiles()
     {
         var grid = new UniformGrid { Columns = 3 }; var suits = Toys.Of(model.Current);
-        foreach (var k in new[] { Plaything.none, Plaything.any }.Concat(suits))
-        {
-            string name = L("toy." + k); var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); p.Children.Add(new Image { Source = Source(Toys.Picture(k, 92, suits)), Width = 46, Height = 46 }); p.Children.Add(l);
-            var f = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 4, 3, 5), Child = p }; var b = Bare(f, () => { model.set.toy = k.ToString(); model.SaveSoon(); if (k != Plaything.none) Play(Act.play); Fill(); });     // show it at once
-            b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, L("toy.title") + ": " + name); grid.Children.Add(b);
-            updates.Add(s => { bool on = Toys.Read(model.set.toy, suits) == k; f.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); l.Foreground = on ? Ink : Dark; l.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); });
-        }
+        foreach (var k in new[] { Plaything.none, Plaything.any }.Concat(suits)) Tile(grid, L("toy.title"), L("toy." + k), Toys.Picture(k, 92, suits), () => Toys.Read(model.set.toy, suits) == k, () => { model.set.toy = k.ToString(); model.SaveSoon(); if (k != Plaything.none) Play(Act.play); });     // show it at once
         Row(L("toy.title"), grid); grid.Margin = new Thickness(0, 0, -6, 6); Note(L("toy.note"));
     }
 
@@ -445,12 +458,15 @@ sealed class Studio : Window
     }
     public static int Count(FrameworkElement e, string tag) => Inside(e).Count(x => x is Button && (x.Tag as string) == tag);
     public void OpenTab(int i) => Tab(i);
+    public void ScrollTo(double y) => panel.ScrollToVerticalOffset(y);
     public void Dress(string look) { foreach (var b in looks) if ((string)b.Tag == look) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
     public void OpenLanguages(bool open) { if (open) globe.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else talk.IsOpen = false; }
     public bool LanguagesOpen => talk.IsOpen;
     public void OpenMore() => other.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     public bool MoreOpen => more.IsOpen;
     public string Chosen => chosen.Text;
+    /// What the bubble at the top says.
+    public string Greeting => hello;
     /// The kinds of pet in the row, and those in the list that drops down.
     public string Kinds => string.Join(" ", kinds.Where(b => !Rest.Contains((Animal)b.Tag)).Select(b => b.Tag)) + " | " + string.Join(" ", ((StackPanel)rest.Child).Children.OfType<Button>().Select(b => b.Tag));
     public FrameworkElement More => rest;

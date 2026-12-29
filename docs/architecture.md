@@ -25,7 +25,7 @@ Python is only used for tools: `Languages/check.py` needs nothing else, and `pro
 | `Sources/` | The Mac app |
 | `windows/` | The Windows app, with the same file names where the two do the same job |
 | `Languages/` | One JSON file for each language, shared by both apps, and the script that checks them |
-| `Sounds/` | The app's sounds as WAV files, made by `promo/sound.py` |
+| `Sounds/` | The app's sounds as WAV files, made by `promo/sound.py` from the recordings in `promo/recordings/` |
 | `promo/` | Code that draws the videos and pictures, and makes the sounds and the music |
 | `docs/` | These pages and their pictures |
 | `.github/workflows/` | Builds and tests on GitHub Actions |
