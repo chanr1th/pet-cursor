@@ -10,6 +10,7 @@ Windows 10 or 11, or macOS 14 or later: [Install, turn off and remove](docs/inst
 
 - [Pet pointer](docs/features/pet-pointer.md) — a pet that follows the mouse and reacts to clicks, scrolling, shaking and typing
 - [Characters](docs/features/characters.md) — cats, dogs, bears, a fox, a bunny, or any emoji or picture
+- [Human characters](docs/features/human-characters.md) — Nezha, who skates on burning wheels and makes funny faces
 - [Superheroes](docs/features/superheroes.md) — six characters with powers, on the Mac only
 - [Toys](docs/features/toys.md) — what the pet plays with when you leave it alone, and a ball of yarn to throw
 - [Treats](docs/features/treats.md) — a fish, a bone or some bamboo, given from the menu

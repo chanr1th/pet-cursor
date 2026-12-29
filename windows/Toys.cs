@@ -7,7 +7,7 @@ using System.Linq;
 using static M;
 
 /// What the character plays with when it is left alone. The same as Toys.swift on the Mac.
-enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored }
+enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, silk, pig }
 
 struct Spot { public V3 p; public float turn; public bool back; public float hold; public V3 face; }      // hold: how much it sticks to the nose or the mouth, which this pose has at `face`
 
@@ -23,6 +23,7 @@ static class Toys
         [Animal.bunny] = new[] { Plaything.ball, Plaything.yarn, Plaything.juice, Plaything.bored },
         [Animal.bear] = new[] { Plaything.fish, Plaything.ball, Plaything.juice, Plaything.bored },
         [Animal.picture] = Real,
+        [Animal.person] = new[] { Plaything.shuttlecock, Plaything.spear, Plaything.silk, Plaything.pig, Plaything.juice, Plaything.bored },
     };
     static readonly Plaything[] Panda = { Plaything.bamboo, Plaything.fish, Plaything.juice, Plaything.bored };
     /// What suits one character: a panda is a bear, but it would rather have bamboo.
@@ -342,6 +343,7 @@ static class Toys
 
     public static void Draw(Graphics g, Animator a, RigFrame f, Style who)
     {
+        if (f.person) { if (a.toy == Plaything.bored && !a.fed) Puff(g, f, Sigh(a.toyTime), a.toyShow); return; }        // what people hold is part of their picture
         if (a.fed) { Serve(g, a, f, Treat(who)); return; }
         var s = a.toy.At(a.toyTime); float h = a.heading, k = a.toyShow;
         PointF On(V3 v) => new PointF(120 + v.x * cos(h) - v.y * sin(h), 58 + (v.x * sin(h) + v.y * cos(h)) * 0.42f + v.z * 0.9075f);
@@ -470,22 +472,25 @@ static class Toys
         }
         foreach (var p in all) p.Dispose();
     }
-    /// The treat of a pet, for the menu.
-    public static Bitmap Picture(Style s, int px)
+    /// The treat of a character, for the menu.
+    public static Bitmap Treat(Style s, int px)
     {
+        if (s.Human) return Still.Thing(Plaything.none, s, px);
         var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(b)) { Effects.Setup(g, px, px / 36f); g.TranslateTransform(18, 18); g.RotateTransform(-38); if (Treat(s) == Plaything.fish) g.TranslateTransform(0, 3); Upright(Treat(s), g, 0); }      // a fish is longer behind than in front
         return b;
     }
-    /// For the tiles in the settings. A surprise shows the first four toys that suit the pet.
-    public static Bitmap Picture(Plaything toy, int px, Plaything[] suits)
+    /// For the tiles in the settings. A surprise shows the first four toys that suit the character.
+    public static Bitmap Picture(Plaything toy, int px, Style who)
     {
+        var suits = Of(who); if (who.Human && suits.Contains(toy)) return Still.Thing(toy, who, px);
         var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(b))
         {
             Effects.Setup(g, px, px / 38f);
             void Put(Plaything k, float x, float y, float z) { var st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(z, z); g.TranslateTransform(k == Plaything.mouse ? 3 : 0, k == Plaything.feather ? 9 : k == Plaything.mouse ? -3 : k == Plaything.juice ? -4.5f : k == Plaything.bored ? -2 : 0); k.Paint(g, 0.1f); g.Restore(st); }
-            if (toy == Plaything.any) for (int i = 0; i < 4; i++) Put(suits[i], i % 2 == 0 ? 10.3f : 27.7f, i < 2 ? 28 : 9.5f, 0.52f);
+            if (toy == Plaything.any && who.Human) for (int i = 0; i < 3; i++) using (var p = Still.Thing(suits[i == 0 ? 3 : i], who, px / 2)) { var st = g.Save(); g.TranslateTransform(i == 0 ? 9.5f : i == 1 ? 0 : 19, i == 0 ? 37 : 19); g.ScaleTransform(1, -1); g.DrawImage(p, 0, 0, 19, 19); g.Restore(st); }
+            else if (toy == Plaything.any) for (int i = 0; i < 4; i++) Put(suits[i], i % 2 == 0 ? 10.3f : 27.7f, i < 2 ? 28 : 9.5f, 0.52f);
             else if (toy == Plaything.none) using (var n = Round(Color.FromArgb(90, 0, 0, 0), 1.7f)) { g.DrawEllipse(n, 9.9f, 9.9f, 18.2f, 18.2f); g.DrawLine(n, 12.6f, 12.6f, 25.4f, 25.4f); }
             else Put(toy, 19, 19, toy == Plaything.juice ? 0.93f : 1.05f);
         }

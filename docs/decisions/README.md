@@ -10,6 +10,7 @@ Each record says what was decided and why. Records are not rewritten: when a dec
 | [0002](0002-windows-app-on-net-framework.md) | 0002-windows-app-on-net-framework | Accepted |
 | [0003](0003-compile-shaders-while-building.md) | 0003-compile-shaders-while-building | Accepted |
 | [0004](0004-one-json-file-per-language.md) | 0004-one-json-file-per-language | Accepted |
+| [0005](0005-people-apart-from-pets.md) | 0005-people-apart-from-pets | Accepted |
 
 ## Add a record
 

@@ -66,9 +66,10 @@ There is no linter or formatter in this repo. `Languages/check.py` is the only s
 
 ## Conventions
 
-- **Two apps, one behaviour.** A change to a move, a toy, a style or a setting is made in `Sources/*.swift` and in the file with the same name in `windows/*.cs`. Member names match, so that a style saved on one system opens on the other. The Mac shader is a string in `Sources/Renderer.swift`; the Windows one is `windows/cat.hlsl`.
+- **Two apps, one behaviour.** A change to a move, a toy, a style or a setting is made in `Sources/*.swift` and in the file with the same name in `windows/*.cs`. Member names match, so that a style saved on one system opens on the other. The Mac shaders are strings in `Sources/Renderer.swift`; the Windows ones are `windows/cat.hlsl` for animals and `windows/person.hlsl` for people.
 - **Code style.** Compact code: several short statements on one line, short names, 4 spaces, and `///` comments in plain English that say why. No packages: only what macOS, Windows and .NET Framework bring along.
-- **Texts.** Every text a person can read is a key in `Languages/en.json` and in all other shipped languages. The logic tests fail if a shipped language misses one.
+- **People and pets.** Human characters have their own shapes, moves, shader and items: `Person` and `Moves`. Don't give them pet toys, or the pets theirs.
+- **Texts.** Every text a person can read is a key in `Languages/en.json` and in all other shipped languages. A key that ends in `.person` is what a human character does instead. The logic tests fail if a shipped language misses one.
 - **Tests.** New behaviour gets a check in `Sources/SelfTest.swift` and in `windows/SelfTest.cs`.
 - **Branches.** Short, lowercase words with hyphens, such as `add-pug`, `add-bulldog`, `pet-groups` or `clear-drool`.
 - **Merging.** New work is merged into `development` through merge requests. TODO: confirm, because the remote only has `main` and is on GitHub, where they are called pull requests.

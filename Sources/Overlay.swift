@@ -177,7 +177,7 @@ final class Overlay: NSObject {
 
         if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
-        follower.size = k; follower.allowSleep = model.naps; follower.anim.suits = Plaything.of(model.current); follower.toy = model.toy.fit(follower.anim.suits)
+        follower.size = k; follower.allowSleep = model.naps; follower.anim.person = model.current.isHuman; follower.anim.suits = Plaything.of(model.current); follower.toy = model.pastime
         let wasP = follower.pos
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }

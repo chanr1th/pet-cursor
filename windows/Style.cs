@@ -5,9 +5,10 @@ using System.Linq;
 using System.Reflection;
 
 // Member names match the Mac app's styles.json, so styles can be shared between the two.
-enum Animal { cat, fox, bunny, bear, dog, picture }
+enum Animal { cat, fox, bunny, bear, dog, picture, person }
 enum Pattern { solid, tabby, tuxedo, patches, points, spots }
-enum Accessory { none, collar, bow, santa, glasses, sunglasses, birthday }
+/// `ring`, the Qiankun Ring, is only for people. It stays at the end, so that the lists of the pets can leave it out.
+enum Accessory { none, collar, bow, santa, glasses, sunglasses, birthday, ring }
 
 /// Everything that makes one character look different from another. Colours are "RRGGBB".
 sealed class Style
@@ -29,12 +30,19 @@ sealed class Style
     public bool flat = false;       // a pug's face, for dogs
     public bool bull = false;       // and with it, a bulldog's broad jaw
     public bool panda = false;      // dark legs, shoulders, ears and eye patches, for bears with dark points
+    public string top = "DE2430", bottom = "5A3527", belt = "F5A81C";      // the clothes of a person. Skin and hair are fur and fur2
     public bool Pug => flat && animal == Animal.dog;
     public bool Panda => panda && animal == Animal.bear;
+    public bool Human => animal == Animal.person;
+    /// What is said about this character. People do some things in their own way, so some texts have a second one that ends in ".person".
+    public string Text(string key) => Human && Lang.English.texts.ContainsKey(key + ".person") ? Lang.L(key + ".person") : Lang.L(key);
+    /// Ready-made colours for people, from light to dark.
+    public static readonly string[] Skins = { "FFE3D3", "FAD0B8", "F1BE98", "DDA071", "C28352", "A3673B", "7F4B2A", "5A3320", "3B2219" }, Hairs = { "17161B", "3A241B", "6B4226", "A5673A", "E0B566", "B23A24", "8C8C94", "DCD8D3", "3E86D0" };
 
     public static string[] PatternLabels => Enum.GetNames(typeof(Pattern)).Select(n => Lang.L("pattern." + n)).ToArray();
-    public static string[] AccessoryLabels => Enum.GetNames(typeof(Accessory)).Select(n => Lang.L("wear." + n)).ToArray();
-    public static string Word(Animal a) => new[] { "MEOW!", "YIP!", "SQUEAK!", "ROAR!", "WOOF!", "HEY!" }[(int)a];
+    /// What this kind of character can wear. A collar with a bell and a bow are for pets, and the Qiankun Ring is for people.
+    public static Accessory[] Wears(Animal a) => ((Accessory[])Enum.GetValues(typeof(Accessory))).Where(x => a == Animal.person ? x != Accessory.collar && x != Accessory.bow : x != Accessory.ring).ToArray();
+    public static string Word(Animal a) => new[] { "MEOW!", "YIP!", "SQUEAK!", "ROAR!", "WOOF!", "HEY!", "HELLO!" }[(int)a];
 
     public static readonly Style[] Builtins = {
         new Style { id = "midnight" },
@@ -52,13 +60,14 @@ sealed class Style
         new Style { id = "bulldog", name = "Luiz", animal = Animal.dog, pattern = Pattern.patches, fur = "F0E7E1", fur2 = "A84C22", eye = "FFFFFF", pupil = "4A2817", pupilSize = 0.7f, eyeSize = 0.95f, inner = "A84C22", nose = true, chub = 1.4f, head = 1.16f, ears = 0.68f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "BRRR!" },      // a snowman. It was a frog once, and keeps the id for the people who chose it
+        new Style { id = "nezha", name = "NeZha", animal = Animal.person, fur = "FAD0B8", fur2 = "17161B", eye = "8A2F16", inner = "F0846B", nose = true, accent = "F0405A", accessoryColor = "D8382E", word = "HELLO!" },
     };
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     public string Title { get { var b = Builtins.FirstOrDefault(x => x.id == id); return b != null && b.name == name ? Lang.L("style." + id) : name; } }
     public string Says => Words.TryGetValue(word ?? "", out var k) ? Lang.L("word." + k) : word;
     /// How it says hello in any of the languages. Without a word of its own it borrows the one of its kind.
     public string Greets(Language l) { string w = string.IsNullOrWhiteSpace(word) ? Word(animal) : word; return !Words.TryGetValue(w, out var k) ? w : l.texts.TryGetValue("word." + k, out var s) ? s : Lang.English.texts["word." + k]; }
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { ["MEOW!"] = "meow", ["YIP!"] = "yip", ["SQUEAK!"] = "squeak", ["ROAR!"] = "roar", ["WOOF!"] = "woof", ["HEY!"] = "hey", ["RIBBIT!"] = "ribbit", ["ZAP!"] = "zap", ["FWOOSH!"] = "fwoosh", ["BRRR!"] = "brrr", ["BOOM!"] = "boom", ["POOF!"] = "poof", ["TA-DA!"] = "tada" };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { ["MEOW!"] = "meow", ["YIP!"] = "yip", ["SQUEAK!"] = "squeak", ["ROAR!"] = "roar", ["WOOF!"] = "woof", ["HEY!"] = "hey", ["HELLO!"] = "hello", ["RIBBIT!"] = "ribbit", ["ZAP!"] = "zap", ["FWOOSH!"] = "fwoosh", ["BRRR!"] = "brrr", ["BOOM!"] = "boom", ["POOF!"] = "poof", ["TA-DA!"] = "tada" };
     public bool IsBuiltin => Builtins.Any(b => b.id == id);
     public Style Copy() => (Style)MemberwiseClone();
 
@@ -87,6 +96,7 @@ sealed class Style
             else if (f.FieldType == typeof(float)) { var x = Convert.ToSingle(v); if (!float.IsNaN(x) && !float.IsInfinity(x)) f.SetValue(s, x); }
             else f.SetValue(s, Convert.ChangeType(v, f.FieldType));
         }
+        if (!Wears(s.animal).Contains(s.accessory)) s.accessory = Accessory.none;
         return s;
     }
 
@@ -103,9 +113,14 @@ sealed class Style
         s.fur2 = Hsb(h + In(-0.08, 0.08), In(0.2, 0.7), dark ? In(0.6, 1) : In(0.3, 0.6));
         s.eye = Hsb(h + 0.5, 0.65, 0.95); s.pupil = "101010"; s.pupilSize = (float)In(0.6, 0.85);
         s.inner = Hsb(0.98, 0.3, 0.92); s.nose = R.Next(2) == 0; s.accent = s.eye;
-        s.accessory = Pick((Accessory[])Enum.GetValues(typeof(Accessory))); s.accessoryColor = Hsb(h + 0.35, 0.75, 0.85);
+        s.accessory = Pick(Wears(a)); s.accessoryColor = Hsb(h + 0.35, 0.75, 0.85);
         s.chub = (float)In(0.88, 1.22); s.head = (float)In(0.9, 1.15); s.ears = (float)In(0.8, 1.25); s.tail = (float)In(0.7, 1.2);
         s.fluff = s.animal == Animal.fox ? 2.4f : (float)In(0.9, 1.9);
+        if (a == Animal.person)
+        {
+            s.fur = Pick(Skins); s.fur2 = Pick(Hairs); s.pattern = Pattern.solid; s.eye = Pick("8A2F16", "5B3A1E", "2F6B4B", "2F62A8", "4A4A55"); s.pupilSize = (float)In(0.62, 0.78); s.head = (float)In(0.94, 1.08); s.inner = Hsb(0.02, 0.55, 0.92);
+            s.top = Hsb(h, In(0.6, 0.85), In(0.65, 0.95)); s.bottom = Hsb(h + In(0.3, 0.7), In(0.3, 0.6), In(0.25, 0.5)); s.belt = Hsb(h + In(0.08, 0.2), In(0.65, 0.9), 0.96); s.accent = s.top;
+        }
         return s;
     }
     static string Hsb(double h, double s, double b)

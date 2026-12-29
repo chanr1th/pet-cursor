@@ -17,10 +17,12 @@ final class Model: ObservableObject {
     @Published var hideTyping: Bool { didSet { d.set(hideTyping, forKey: "hideTyping") } }
     @Published var naps: Bool { didSet { d.set(naps, forKey: "naps") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
+    @Published var mute: [String] { didSet { d.set(mute, forKey: "mute") } }     // the kinds of sound that are switched off, so that a new kind is on at first
     @Published var soundVolume: Double { didSet { d.set(soundVolume, forKey: "soundVolume") } }
     @Published var language: String { didSet { d.set(language, forKey: "language"); Lang.use(language); onLanguage?() } }     // "" follows the computer
     @Published var look: Look { didSet { d.set(look.rawValue, forKey: "look"); Look.now = look; onLook?() } }
-    @Published var toy: Plaything { didSet { d.set(toy.rawValue, forKey: "toy") } }      // what it plays with when left alone
+    @Published var toy: Plaything { didSet { d.set(toy.rawValue, forKey: "toy") } }      // what a pet plays with when left alone
+    @Published var game: Plaything { didSet { d.set(game.rawValue, forKey: "game") } }      // and what a person does
     @Published var loginError: String?
     var onToggle: ((Bool) -> Void)?, onStyle: (() -> Void)?, onLanguage: (() -> Void)?, onLook: (() -> Void)?
     private var saving: DispatchWorkItem?
@@ -31,17 +33,22 @@ final class Model: ObservableObject {
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
         size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); laser = d.bool(forKey: "laser"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
-        sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
-        look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn
+        sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume"); mute = d.stringArray(forKey: "mute") ?? []
+        look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn; game = Plaything(rawValue: d.string(forKey: "game") ?? "") ?? .shuttlecock
         language = d.string(forKey: "language") ?? ""; Lang.use(language); Look.now = look
         if let x = try? Data(contentsOf: file) {
-            if let l = try? JSONDecoder().decode([Style].self, from: x) { custom = l }
+            if let l = try? JSONDecoder().decode([Style].self, from: x) { custom = l.map { var s = $0; if !Accessory.of(s.animal).contains(s.accessory) { s.accessory = .none }; return s } }
             else { try? FileManager.default.copyItem(at: file, to: Store.folder.appendingPathComponent("styles-unreadable-\(Int(Date().timeIntervalSince1970)).json")) }
         }
         last[current.animal] = current.id
     }
     /// Whether the laser can be seen: only in place of the dot, and only while the arrow is hidden.
     var lasers: Bool { get { laser && showDot && hidePointer } set { laser = newValue } }
+    /// What the current character does when it is left alone. People have their own games, so choosing one of those leaves the pets' toy as it is.
+    var pastime: Plaything {
+        get { let s = current; return (s.isHuman ? game : toy).fit(Plaything.of(s)) }
+        set { if current.isHuman { game = newValue } else { toy = newValue } }
+    }
     var all: [Style] { Style.builtins + custom }
     var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
     /// All pets of one kind, your own first.
@@ -97,7 +104,12 @@ final class Model: ObservableObject {
             do { if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { loginError = error.localizedDescription }
         }
     }
-    func sound(_ a: Act) { if sounds { Sounds.shared.play(a, current.animal, volume: soundVolume) } }
+    /// Whether this kind of sound is switched on, whatever the main switch says.
+    func hears(_ n: Noise) -> Bool { !mute.contains(n.rawValue) }
+    func hear(_ n: Noise, _ on: Bool) { mute = mute.filter { $0 != n.rawValue } + (on ? [] : [n.rawValue]) }
+    /// Lets you hear one kind of sound, or the first one that is on.
+    func sample(_ n: Noise? = nil) { if let x = n ?? Noise.allCases.first(where: hears) { sound(x.sample) } }
+    func sound(_ a: Act) { if sounds, let n = Sounds.kind(a), hears(n) { Sounds.shared.play(a, current.animal, volume: soundVolume) } }
     private func changed() { last[current.animal] = current.id; onStyle?() }
     private func scheduleSave() {
         saving?.cancel(); let w = DispatchWorkItem { [weak self] in self?.save() }; saving = w

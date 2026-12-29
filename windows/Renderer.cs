@@ -30,8 +30,10 @@ sealed unsafe class Renderer
     static Renderer shared; static readonly object gate = new object();
     public static Renderer Shared { get { lock (gate) return shared ?? (shared = new Renderer()); } }
     public bool Software { get; private set; }
+    /// As many shapes as a person can have, together with a flying pig. Animals have at most 100.
+    public const int Most = 140;
 
-    IntPtr dev, ctx, vs, ps, pug, cbU, cbP;
+    IntPtr dev, ctx, vs, ps, pug, person, cbU, cbP, cbL, cbR;
     sealed class Target { public int w, h; public IntPtr tex, rtv, staging; public long used; }
     readonly List<Target> targets = new List<Target>(); long clock;
 
@@ -53,18 +55,18 @@ sealed unsafe class Renderer
         int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx);
         Software = hr < 0;
         if (hr < 0) Ok(D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx), "Starting Direct3D 11");
-        vs = Shader(12, "vs", "Vertex shader"); ps = Shader(15, "fs", "Pixel shader"); pug = Shader(15, "pug", "The pug's pixel shader");
-        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * 100);
+        vs = Shader(12, "cat.vs", "Vertex shader"); ps = Shader(15, "cat.fs", "Pixel shader"); pug = Shader(15, "cat.pug", "The pug's pixel shader"); person = Shader(15, "person.fs", "The pixel shader for people");
+        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * Most); cbL = Buffer(sizeof(Look)); cbR = Buffer(sizeof(V4) * Most);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
     {
         foreach (var t in targets) Free(t);
-        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref ctx); Release(ref dev); Create();
+        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref cbL); Release(ref cbR); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref person); Release(ref ctx); Release(ref dev); Create();
     }
-    /// One part of cat.hlsl. It was compiled when the app was built, see PetCursor.csproj.
+    /// One part of cat.hlsl or person.hlsl. It was compiled when the app was built, see PetCursor.csproj.
     IntPtr Shader(int make, string part, string what)
     {
-        byte[] code; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("cat." + part)) using (var m = new MemoryStream()) { r.CopyTo(m); code = m.ToArray(); }
+        byte[] code; using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream(part)) using (var m = new MemoryStream()) { r.CopyTo(m); code = m.ToArray(); }
         IntPtr s; fixed (byte* c = code) Ok(((delegate* unmanaged[Stdcall]<IntPtr, byte*, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, make))(dev, c, (IntPtr)code.Length, IntPtr.Zero, &s), what);
         return s;
     }
@@ -100,27 +102,36 @@ sealed unsafe class Renderer
             if (!Try(f, to, scale, ox, oy)) { Reset(); if (!Try(f, to, scale, ox, oy)) throw new InvalidOperationException("The graphics driver stopped responding"); }
         }
     }
+    /// Where a shape of a person is in the picture, and the square of how far away it still matters. With this the shader passes over most shapes at once, which makes people a third quicker to draw.
+    public static V4 Reach(Prim q, float more)
+    {
+        bool cone = q.b.w > -0.5f; float x = cone ? (q.a.x + q.b.x) / 2 : q.a.x, y = cone ? (q.a.y + q.b.y) / 2 : q.a.y, b = new V3(q.b.x, q.b.y, q.b.z).Length, up = new V3(q.up.x, q.up.y, q.up.z).Length;
+        float wide = more + (cone ? new V3(q.b.x - x, q.b.y - y, 0).Length + Math.Max(q.a.w, q.b.w) : q.b.w < -1.5f ? b + q.a.w : Math.Max(Math.Max(b, up), q.a.w));
+        return new V4(x, y, wide * wide, 0);
+    }
     bool Try(RigFrame f, Surface to, float scale, float ox, float oy)
     {
-        var u = f.u; int n = Math.Min(100, f.prims.Count);
-        u.view.x = scale; u.view.y = to.h; u.view.z = n; u.headC.x -= ox; u.headC.y -= oy;
-        Prim* pr = stackalloc Prim[100];
+        var u = f.u; var l = f.look; int n = Math.Min(f.person ? Most : 100, f.prims.Count);
+        u.view.x = l.view.x = scale; u.view.y = l.view.y = to.h; u.view.z = l.view.z = n; u.headC.x -= ox; u.headC.y -= oy;
+        l.headC.x -= ox; l.headC.y -= oy; l.bodyC.x -= ox; l.bodyC.y -= oy; l.ring.x -= ox; l.ring.y -= oy; l.wheel.x -= ox; l.wheel.y -= oy; l.wind.z -= ox; l.wind.w -= oy;
+        Prim* pr = stackalloc Prim[Most]; V4* re = stackalloc V4[Most];
         for (int i = 0; i < n; i++)
         {
-            var q = f.prims[i];
-            q.a.x -= ox; q.a.y -= oy; q.b.x -= ox; q.b.y -= oy; q.sh.x -= ox; q.sh.y -= oy; q.sh.z -= ox; q.sh.w -= oy; pr[i] = q;
+            var q = f.prims[i]; q.a.x -= ox; q.a.y -= oy;
+            if (!f.person || q.b.w >= 0) { q.b.x -= ox; q.b.y -= oy; } if (!f.person) { q.sh.x -= ox; q.sh.y -= oy; q.sh.z -= ox; q.sh.w -= oy; }        // the balls and hoops of a person have their size there, and a colour
+            pr[i] = q; if (f.person) re[i] = Reach(q, l.edge.w + 5);
         }
         Target t; try { t = For(to.w, to.h); } catch (InvalidOperationException) { return false; }
         var update = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, void*, uint, uint, void>)Fn(ctx, 48);
-        update(ctx, cbU, 0, IntPtr.Zero, &u, 0, 0); update(ctx, cbP, 0, IntPtr.Zero, pr, 0, 0);
-        IntPtr rtv = t.rtv; IntPtr* cbs = stackalloc IntPtr[2]; cbs[0] = cbU; cbs[1] = cbP;
+        if (f.person) { update(ctx, cbL, 0, IntPtr.Zero, &l, 0, 0); update(ctx, cbR, 0, IntPtr.Zero, re, 0, 0); } else update(ctx, cbU, 0, IntPtr.Zero, &u, 0, 0); update(ctx, cbP, 0, IntPtr.Zero, pr, 0, 0);
+        IntPtr rtv = t.rtv; IntPtr* cbs = stackalloc IntPtr[3]; cbs[0] = f.person ? cbL : cbU; cbs[1] = cbP; cbs[2] = cbR;
         var v = new Viewport { w = to.w, h = to.h, max = 1 };
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, IntPtr, void>)Fn(ctx, 33))(ctx, 1, &rtv, IntPtr.Zero);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, Viewport*, void>)Fn(ctx, 44))(ctx, 1, &v);
         ((delegate* unmanaged[Stdcall]<IntPtr, int, void>)Fn(ctx, 24))(ctx, 4);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 11))(ctx, vs, IntPtr.Zero, 0);
-        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 9))(ctx, u.p3.w > 1 ? pug : ps, IntPtr.Zero, 0);
-        ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, IntPtr*, void>)Fn(ctx, 16))(ctx, 0, 2, cbs);
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 9))(ctx, f.person ? person : u.p3.w > 1 ? pug : ps, IntPtr.Zero, 0);
+        ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, IntPtr*, void>)Fn(ctx, 16))(ctx, 0, 3, cbs);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, void>)Fn(ctx, 13))(ctx, 3, 0);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, void>)Fn(ctx, 47))(ctx, t.staging, t.tex);
         Mapped m;

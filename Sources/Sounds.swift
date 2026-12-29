@@ -1,6 +1,13 @@
 import AVFoundation
 
-/// Short sounds for what the cat does. The files are made by promo/sound.py.
+/// The kinds of sound that can be switched off one by one, for pets and people alike. `purr` is the giggle of a person.
+enum Noise: String, CaseIterable {
+    case talk, click, scroll, purr, fall, eat
+    /// A move that makes this kind of sound.
+    var sample: Act { switch self { case .talk: return .meow; case .click: return .leftPaw; case .scroll: return .roll; case .purr: return .purr; case .fall: return .fall; case .eat: return .treat } }
+}
+
+/// Short sounds for what the pet does. The files are made by promo/sound.py.
 final class Sounds {
     static let shared = Sounds()
     static let names = ["tap", "tap2", "roll", "purr", "fall", "munch"] + Animal.allCases.map { "voice-\($0.rawValue)" }
@@ -9,9 +16,23 @@ final class Sounds {
         switch a {
         case .leftPaw, .bothPaws: return "tap"
         case .rightPaw: return "tap2"
+        case .purr where animal == .person: return "voice-person"      // people giggle instead
         case .roll, .purr, .fall: return a.rawValue
         case .meow: return "voice-\(animal.rawValue)"
         case .treat: return "munch"
+        default: return nil
+        }
+    }
+
+    /// What kind of sound goes with a move. It goes by the move and not by the file, because a person talks and giggles with the same voice.
+    static func kind(_ a: Act) -> Noise? {
+        switch a {
+        case .meow: return .talk
+        case .leftPaw, .rightPaw, .bothPaws: return .click
+        case .roll: return .scroll
+        case .purr: return .purr
+        case .fall: return .fall
+        case .treat: return .eat
         default: return nil
         }
     }

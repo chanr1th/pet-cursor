@@ -32,6 +32,9 @@ sealed class Follower
     float wanted = -2.3f; bool dragging;
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
 
+    /// Where it looks when it stands still: to the front left or to the front right. People turn a little further to you, because of their face.
+    float Settled(float way) => cos(way) <= 0 ? anim.person ? -2 : -2.35f : anim.person ? -1.14f : -0.8f;
+
     public void step(double dt, MouseSample m)
     {
         clock += dt; cooldown -= dt; cue = null;
@@ -68,8 +71,8 @@ sealed class Follower
             wanted = (float)Math.Atan2(py / 0.62, px);
         }
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
-        else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
-        if (eating) wanted = cos(anim.heading) <= 0 ? -2.35f : -0.8f;       // nobody eats with their back to you
+        else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = Settled(wanted);
+        if (eating) wanted = Settled(anim.heading);       // nobody eats with their back to you
         bool locked = (act == Act.fall || act == Act.purr || eating) && !anim.finished;
         if (!locked || eating)
         {

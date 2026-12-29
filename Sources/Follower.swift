@@ -71,9 +71,9 @@ final class Follower {
         }
         else if idle > 0.35, !m.left, act != .fall, act != .purr {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
-            wanted = cos(wanted) <= 0 ? -2.35 : -0.8
+            wanted = settled(wanted)
         }
-        if eating { wanted = cos(anim.heading) <= 0 ? -2.35 : -0.8 }       // nobody eats with their back to you
+        if eating { wanted = settled(anim.heading) }       // nobody eats with their back to you
         let locked = (act == .fall || act == .purr || eating) && !anim.finished
         if !locked || eating {
             var turn = wrapAngle(wanted - anim.heading)
@@ -140,6 +140,9 @@ final class Follower {
         anim.step(Float(dt))
         if eating, anim.act == .treat, Plaything.crunch(ate, anim.t) { cue = .treat }
     }
+    /// Where it looks when it stands still: to the front left or to the front right. People turn a little further to you, because of their face.
+    private func settled(_ way: Float) -> Float { cos(way) <= 0 ? (anim.person ? -2 : -2.35) : (anim.person ? -1.14 : -0.8) }
+
     /// Here is a treat. Whatever it was doing can wait.
     func feed() { anim.play(.treat, restart: true); idle = 0; calm = 0; nextStretch = .random(in: 12...17) }
     func jump(to p: CGPoint) { pos = p; last = p }

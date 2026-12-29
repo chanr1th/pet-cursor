@@ -27,6 +27,7 @@ enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow
 struct RigFrame {
     var prims: [Prim] = []
     var u = Uniforms()
+    var look = Figure(), person = false     // a person is drawn by its own shader, which needs to know other things
     var head = V2(), earTop = V2(), paw = V2(), nose = V2(), mouth = V2()
     var cup = V2(), tip = V2(), foot = V2(), lean: Float = 0       // a glass of juice: its middle on the screen, both ends of its straw as seen from there, and how it leans
     var bones: [[V2]] = []
@@ -304,8 +305,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             add(H(12.5, 0.4, -1.8), 5.6 * hs, H(12.5, -0.4, -1.8), 5.6 * hs, .muzzle, k: 4, up: U)
             add(H(11.5, 0.8, lips), 7 * hs, H(11.5, -0.8, lips), 7 * hs, .muzzle, k: 4, up: U)
         }
-        let tip: Float = dark || s.accessory == .glasses ? 4.5 : 3.6
-        layer = head + (there > 0 ? tip : -3.6)                                                               // glasses sit behind the nose
+        let over: Float = dark || s.accessory == .glasses ? 4.5 : 3.6
+        layer = head + (there > 0 ? over : -3.6)                                                              // glasses sit behind the nose
         let rise: Float = bull ? 4.5 : 0, tip: Float = bull ? 13 : 17       // a bulldog's nose lies flat between its eyes, so that it stays there when the head turns
         add(H(tip, 1.7, rise - 1.5), 2.4 * hs, H(tip, -1.7, rise - 1.5), 2.4 * hs, .nose, k: 0, up: U)
         add(H(tip, 0, rise - 1.8), 2.8 * hs, H(tip, 0, rise - 3), 2.3 * hs, .nose, k: 2, up: U)
@@ -526,6 +527,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     switch s.accessory {
     case .none, .glasses, .sunglasses: break
     case .birthday: if !tied { partyHat() }
+    case .ring: break       // for people only
     case .santa where tied: break
     case .collar, .bow:
         let n = simd_mix(pose.chest, pose.head, V3(repeating: pug ? 0 : panda ? 0.26 : 0.42)), f = simd_normalize(pose.head - pose.chest)      // a pug has no neck to speak of

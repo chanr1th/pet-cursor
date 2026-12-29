@@ -13,17 +13,21 @@ static class Still
     /// Draws the character as it is right now. (ox, oy) is the canvas point at the bottom left corner of the picture.
     public static void Live(Surface to, Animator a, Style s, float scale, float ox = 0, float oy = 0, bool bones = false)
     {
-        bool pic = s.animal == Animal.picture;
-        var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time);
+        bool pic = s.animal == Animal.picture; a.person = s.Human;
+        var f = Frame(a, a.pose, s, a.act == Act.loading ? M.frac(a.time * 1.1f) : -1, a.time);
         if (pic) to.Clear(); else Renderer.Shared.Draw(f, to, scale, ox, oy);
         if (!pic && !bones && !Effects.Active(a)) return;
         using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); if (pic) Sticker.Draw(g, a, s); Effects.Draw(g, a, f, s, bones && !pic); }
     }
 
-    public static Bitmap Image(Style s, Act act = Act.idle, float t = 0, float heading = -2.3f, float scale = 2, RectangleF? crop = null, float shadow = 1, bool bones = false, Func<Pose, Pose> tweak = null)
+    /// Animals and people are built in different ways.
+    static RigFrame Frame(Animator a, Pose p, Style s, float spinner, float time, float shadow = 1) =>
+        s.Human ? Person.Build(p, a.mood, s, a.heading + a.spin, spinner, time, shadow, a.prop) : Rig.Build(p, s, a.heading + a.spin, a.eyes, spinner, time, shadow);
+
+    public static Bitmap Image(Style s, Act act = Act.idle, float t = 0, float heading = -2.3f, float scale = 2, RectangleF? crop = null, float shadow = 1, bool bones = false, Func<Pose, Pose> tweak = null, Plaything toy = Plaything.yarn)
     {
         var r = crop ?? Whole; int w = Math.Max(1, (int)(r.Width * scale)), h = Math.Max(1, (int)(r.Height * scale));
-        var a = new Animator { heading = heading }; if (act == Act.walk) a.gait = 1.6f; else if (act == Act.run) a.gait = 2.6f;
+        var a = new Animator { heading = heading, person = s.Human, toys = toy }; if (act == Act.walk) a.gait = 1.6f; else if (act == Act.run) a.gait = 2.6f;
         a.play(act); a.seek(t);
         using (var to = new Surface(w, h))
         {
@@ -34,7 +38,7 @@ static class Still
             }
             else
             {
-                var f = Rig.Build(tweak == null ? a.pose : tweak(a.pose), s, heading + a.spin, a.eyes, act == Act.loading ? M.frac(t) : -1, t, shadow);
+                var f = Frame(a, tweak == null ? a.pose : tweak(a.pose), s, act == Act.loading ? M.frac(t) : -1, t, shadow);
                 Renderer.Shared.Draw(f, to, scale, r.X, r.Y);
                 using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, h, scale, r.X, r.Y); Effects.Draw(g, a, f, s, bones); }
             }
@@ -42,9 +46,23 @@ static class Still
         }
     }
 
+    /// The face of a person, for icons and tiles. `side`: how much of the canvas is in the picture.
+    public static Bitmap Face(Style s, int px, float side, Plaything toy = Plaything.none)
+    {
+        bool bored = toy == Plaything.bored;       // that is how he looks when there is nothing to do
+        return Image(s, bored ? Act.play : Act.idle, bored ? 1.5f : 0, -1.72f, px / side + 0.0001f, new RectangleF((bored ? 107 : 120) - side / 2, (bored ? 90 : 130) - side / 2, side, side), 0, false, p => { if (!bored) p.headRoll = 0.07f; p.eyeOpen = 1; return p; }, toy);
+    }
+    /// One of the things people play with or eat, for the settings and the menu.
+    public static Bitmap Thing(Plaything what, Style s, int px)
+    {
+        if (what == Plaything.bored) return Face(s, px, 84, what);
+        using (var to = new Surface(px, px)) { Renderer.Shared.Draw(Person.Alone(what, s), to, px / 38f); return new Bitmap(to.bmp); }
+    }
+
     /// Just the head, for the taskbar corner icon.
     public static Bitmap Head(Style s, int px)
     {
+        if (s.Human) return Face(s, px, 70);
         float side = s.animal == Animal.bunny ? 106 : s.Pug ? s.accessory == Accessory.birthday ? 101 : 93 : 78;
         if (s.animal == Animal.picture) { var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; Sticker.Use(s, img => g.DrawImage(img, 0, 0, px, px)); } return b; }
         return Image(s, Act.sit, 0, -1.75f, px / side + 0.0001f, new RectangleF(120 - side / 2, s.Pug ? 73 : 92, side, side), 0, false, p => { p.headPitch = 0.3f; p.headRoll = 0.1f; p.eyeOpen = 1; p.earBack = 0; return p; });
@@ -59,7 +77,7 @@ static class Still
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.FillEllipse(gold, 0, 0, px, px);
             if (s.animal == Animal.picture) { Sticker.Use(s, img => g.DrawImage(img, px * 0.12f, px * 0.12f, px * 0.76f, px * 0.76f)); return b; }
             float side = s.animal == Animal.bunny ? 124 : s.Pug ? 102 : 96, y = s.animal == Animal.bunny ? 78 : s.Pug ? 71 : 74;
-            using (var i = Image(s, Act.sit, 0, -1.75f, px / side + 0.0001f, new RectangleF(120 - side / 2, y, side, side), 0, false, p => { p.headPitch = 0.3f; p.headRoll = 0.1f; p.eyeOpen = 1; p.earBack = 0; p.tailSide = 0; p.tailUp = 0; return p; }))
+            using (var i = s.Human ? Face(s, px, 88) : Image(s, Act.sit, 0, -1.75f, px / side + 0.0001f, new RectangleF(120 - side / 2, y, side, side), 0, false, p => { p.headPitch = 0.3f; p.headRoll = 0.1f; p.eyeOpen = 1; p.earBack = 0; p.tailSide = 0; p.tailUp = 0; return p; }))
             using (var q = new TextureBrush(i)) g.FillEllipse(q, 0, 0, px, px);
         }
         return b;
@@ -76,7 +94,7 @@ static class Still
             using (var q = new LinearGradientBrush(new PointF(0, 0), new PointF(0, px), Style.Rgb(Model.Red ? "DE5F76" : "F3CB57"), Style.Rgb(Model.Red ? "A92C46" : "DDA526"))) g.FillPath(q, path);
             if (s.animal == Animal.picture) { Sticker.Use(s, img => g.DrawImage(img, px * 0.13f, px * 0.13f, px * 0.74f, px * 0.74f)); return b; }
             float side = s.animal == Animal.bunny ? 132 : s.Pug ? 104 : 95;
-            using (var i = Image(s, Act.sit, 0, -1.85f, px / side + 0.0001f, new RectangleF(120 - side / 2, s.Pug ? 76 : 80, side, side), 0, false, p => { p.headRoll = 0.1f; p.headPitch = 0.3f; p.tailSide = 0; p.tailUp = 0; p.eyeOpen = 1; p.earBack = 0; return p; }))
+            using (var i = s.Human ? Face(s, px, 86) : Image(s, Act.sit, 0, -1.85f, px / side + 0.0001f, new RectangleF(120 - side / 2, s.Pug ? 76 : 80, side, side), 0, false, p => { p.headRoll = 0.1f; p.headPitch = 0.3f; p.tailSide = 0; p.tailUp = 0; p.eyeOpen = 1; p.earBack = 0; return p; }))
             using (var q = new TextureBrush(i)) g.FillPath(q, path);
         }
         return b;

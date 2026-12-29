@@ -2,7 +2,7 @@ import AppKit
 import simd
 
 enum Animal: String, Codable, CaseIterable, Identifiable {
-    case cat, fox, bunny, bear, dog, picture
+    case cat, fox, bunny, bear, dog, picture, person
     var id: String { rawValue }
     var label: String { L("animal.\(rawValue)") }
     var word: String {
@@ -13,6 +13,7 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
         case .bear: return "ROAR!"
         case .dog: return "WOOF!"
         case .picture: return "HEY!"
+        case .person: return "HELLO!"
         }
     }
 }
@@ -23,10 +24,13 @@ enum Pattern: Int, Codable, CaseIterable, Identifiable {
     var label: String { L("pattern.\(self)") }
 }
 
+/// `ring`, the Qiankun Ring, is only for people. A collar with a bell, a bow and a cape are only for pets.
 enum Accessory: String, Codable, CaseIterable, Identifiable {
-    case none, collar, bow, santa, cape, glasses, sunglasses, birthday
+    case none, collar, bow, santa, cape, glasses, sunglasses, birthday, ring
     var id: String { rawValue }
     var label: String { L("wear.\(rawValue)") }
+    /// What this kind of character can wear.
+    static func of(_ a: Animal) -> [Accessory] { allCases.filter { a == .person ? ![.collar, .bow, .cape].contains($0) : $0 != .ring } }
 }
 
 /// Everything that makes one character look different from another. Colours are "RRGGBB".
@@ -60,8 +64,18 @@ struct Style: Codable, Identifiable, Equatable {
     var flat: Bool? = nil           // a pug's face, for dogs; optional for the same reason
     var bull: Bool? = nil           // and with it, a bulldog's broad jaw
     var panda: Bool? = nil          // dark legs, shoulders, ears and eye patches, for bears with dark points
+    var top: String? = nil, bottom: String? = nil, belt: String? = nil      // the clothes of a person. Skin and hair are fur and fur2
     var isPug: Bool { flat == true && animal == .dog }
     var isPanda: Bool { panda == true && animal == .bear }
+    var isHuman: Bool { animal == .person }
+    var vest: String { get { top ?? "DE2430" } set { top = newValue } }
+    var trousers: String { get { bottom ?? "5A3527" } set { bottom = newValue } }
+    var sash: String { get { belt ?? "F5A81C" } set { belt = newValue } }
+    /// What is said about this character. People do some things in their own way, so some texts have a second one that ends in ".person".
+    func text(_ key: String) -> String { L(isHuman && Lang.english?.texts[key + ".person"] != nil ? key + ".person" : key) }
+    /// Ready-made colours for people, from light to dark.
+    static let skins = ["FFE3D3", "FAD0B8", "F1BE98", "DDA071", "C28352", "A3673B", "7F4B2A", "5A3320", "3B2219"]
+    static let hairs = ["17161B", "3A241B", "6B4226", "A5673A", "E0B566", "B23A24", "8C8C94", "DCD8D3", "3E86D0"]
     var power: Power { get { hero ?? .none } set { hero = newValue == .none ? nil : newValue } }
 
     static let builtins: [Style] = [
@@ -80,6 +94,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bulldog", name: "Luiz", animal: .dog, pattern: .patches, fur: "F0E7E1", fur2: "A84C22", eye: "FFFFFF", pupil: "4A2817", pupilSize: 0.7, eyeSize: 0.95, inner: "A84C22", nose: true, chub: 1.4, head: 1.16, ears: 0.68, tail: 0.6, word: "WOOF!", flat: true, bull: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "BRRR!", emoji: "⛄"),      // a snowman. It was a frog once, and keeps the id for the people who chose it
+        Style(id: "nezha", name: "NeZha", animal: .person, fur: "FAD0B8", fur2: "17161B", eye: "8A2F16", inner: "F0846B", nose: true, accent: "F0405A", accessoryColor: "D8382E", word: "HELLO!"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
         Style(id: "voltpaw", name: "Voltpaw", animal: .cat, pattern: .hood, fur: "FFD9A0", fur2: "4B2A9B", eye: "FFFFFF", pupil: "1B1036", pupilSize: 0.72, inner: "FFC83D", nose: true, accent: "27C4F5", accessory: .cape, accessoryColor: "FFC21F", word: "ZAP!", hero: .lightning),
         Style(id: "emberfox", name: "Emberfox", animal: .fox, pattern: .suit, fur: "E2642B", fur2: "2C2A33", eye: "FFFFFF", pupil: "1A0E0A", pupilSize: 0.75, eyeSize: 0.95, inner: "3A2019", nose: true, accent: "FF7A1A", accessory: .cape, accessoryColor: "E8352B", ears: 1.05, tail: 1.05, fluff: 2.6, word: "FWOOSH!", hero: .fire),
@@ -96,7 +111,7 @@ struct Style: Codable, Identifiable, Equatable {
         let own = word.trimmingCharacters(in: .whitespaces).isEmpty ? animal.word : word
         return Style.words[own].map { l?.texts["word.\($0)"] ?? Lang.english?.texts["word.\($0)"] ?? own } ?? own
     }
-    private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
+    private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "HELLO!": "hello", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
     var isBuiltin: Bool { Style.builtins.contains { $0.id == id } }
 
     static func random(_ a: Animal) -> Style {
@@ -117,12 +132,20 @@ struct Style: Codable, Identifiable, Equatable {
         s.inner = hex(0.98, 0.3, 0.92)
         s.nose = Bool.random()
         s.accent = s.eye
-        s.accessory = Accessory.allCases.randomElement()!
+        s.accessory = Accessory.of(a).randomElement()!
         s.accessoryColor = hex(h + 0.35, 0.75, 0.85)
         s.chub = .random(in: 0.88...1.22); s.head = .random(in: 0.9...1.15)
         s.ears = .random(in: 0.8...1.25); s.tail = .random(in: 0.7...1.2)
         s.fluff = s.animal == .fox ? 2.4 : .random(in: 0.9...1.9)
+        if a == .person { s.dress(h, hex) }
         return s
+    }
+    /// Skin, hair and clothes by chance. `h`: the colour that the vest and the sash go with.
+    private mutating func dress(_ h: CGFloat, _ hex: (CGFloat, CGFloat, CGFloat) -> String) {
+        fur = Style.skins.randomElement()!; fur2 = Style.hairs.randomElement()!; pattern = .solid; inner = hex(0.02, 0.55, 0.92)
+        eye = ["8A2F16", "5B3A1E", "2F6B4B", "2F62A8", "4A4A55"].randomElement()!; pupilSize = .random(in: 0.62...0.78); head = .random(in: 0.94...1.08)
+        vest = hex(h, .random(in: 0.6...0.85), .random(in: 0.65...0.95)); trousers = hex(h + .random(in: 0.3...0.7), .random(in: 0.3...0.6), .random(in: 0.25...0.5))
+        sash = hex(h + .random(in: 0.08...0.2), .random(in: 0.65...0.9), 0.96); accent = vest
     }
 }
 

@@ -6,22 +6,39 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-/// Short sounds for what the cat does. The files are made by promo/sound.py and live inside the .exe.
+/// The kinds of sound that can be switched off one by one, for pets and people alike. `purr` is the giggle of a person.
+enum Noise { talk, click, scroll, purr, fall, eat }
+
+/// Short sounds for what the pet does. The files are made by promo/sound.py and live inside the .exe.
 static class Sounds
 {
     public static readonly string[] Names = new[] { "tap", "tap2", "roll", "purr", "fall", "munch" }.Concat(Enum.GetNames(typeof(Animal)).Select(a => "voice-" + a)).ToArray();
-    static string Name(Act a, Animal n)
+    public static string Name(Act a, Animal n)
     {
         switch (a)
         {
             case Act.leftPaw: case Act.bothPaws: return "tap";
             case Act.rightPaw: return "tap2";
-            case Act.roll: case Act.purr: case Act.fall: return a.ToString();
+            case Act.purr when n == Animal.person:      // people giggle instead
             case Act.meow: return "voice-" + n;
+            case Act.roll: case Act.purr: case Act.fall: return a.ToString();
             case Act.treat: return "munch";
             default: return null;
         }
     }
+    /// What kind of sound goes with a move. It goes by the move and not by the file, because a person talks and giggles with the same voice.
+    public static Noise? Kind(Act a)
+    {
+        switch (a)
+        {
+            case Act.meow: return Noise.talk;
+            case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: return Noise.click;
+            case Act.roll: return Noise.scroll; case Act.purr: return Noise.purr; case Act.fall: return Noise.fall; case Act.treat: return Noise.eat;
+            default: return null;
+        }
+    }
+    /// A move that makes this kind of sound.
+    public static Act Sample(Noise n) => new[] { Act.meow, Act.leftPaw, Act.roll, Act.purr, Act.fall, Act.treat }[(int)n];
     [StructLayout(LayoutKind.Sequential, Pack = 2)] struct Format { public ushort tag, channels; public uint rate, bytes; public ushort align, bits, extra; }
     [StructLayout(LayoutKind.Sequential)] struct Header { public IntPtr data; public uint length, recorded; public IntPtr user; public uint flags, loops; public IntPtr next, reserved; }
     [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr h, int device, ref Format f, IntPtr cb, IntPtr inst, int flags);

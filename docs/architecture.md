@@ -42,8 +42,9 @@ Python is only used for tools: `Languages/check.py` needs nothing else, and `pro
 | Overlay | `Sources/Overlay.swift` | `windows/Overlay.cs` | Reads the mouse, moves the see-through window, swaps the arrow, and holds the ball of yarn |
 | Follower | `Sources/Follower.swift` | `windows/Follower.cs` | Decides where the pet stands and which move it makes |
 | Animator and pose | `Sources/Pose.swift` | `windows/Pose.cs` | Turns a move into joint positions, with springs between them |
-| Rig | `Sources/Rig.swift` | `windows/Rig.cs` | Turns a pose and a style into rounded shapes on the screen (at most 100) |
-| Renderer | `Sources/Renderer.swift` | `windows/Renderer.cs`, `windows/cat.hlsl` | Draws those shapes on the GPU |
+| Rig | `Sources/Rig.swift` | `windows/Rig.cs` | Turns the pose of an animal and a style into rounded shapes on the screen (at most 100) |
+| People | `Sources/Person.swift`, `Sources/Moves.swift` | `windows/Person.cs`, `windows/Moves.cs` | The same for [human characters](features/human-characters.md): their moods, moves and games, and their shapes (at most 140) |
+| Renderer | `Sources/Renderer.swift` | `windows/Renderer.cs`, `windows/cat.hlsl`, `windows/person.hlsl` | Draws those shapes on the GPU, animals and people each with a shader of their own |
 | Effects | `Sources/Effects.swift` | `windows/Effects.cs` | Speech bubble, Zzz, hearts, stars and tap marks |
 | Toys | `Sources/Toys.swift` | `windows/Toys.cs` | The toys, and how each is played with |
 | Styles | `Sources/Style.swift` | `windows/Style.cs` | The built-in characters, and what a style is made of |
@@ -62,7 +63,7 @@ Python is only used for tools: `Languages/check.py` needs nothing else, and `pro
 1. The overlay reads the pointer's position, buttons, scrolling and a few system signs into a `MouseSample`.
 2. The follower moves the pet's feet towards the pointer and picks the most urgent move: shake, click, drag, volume, scroll, walk or run, wait, sleep, play, sit.
 3. The animator moves every joint towards the pose of that move.
-4. The rig turns the pose into shapes, and the renderer draws them.
+4. The rig, or `Person` for a human character, turns the pose into shapes, and the renderer draws them.
 5. The effects and the toy are drawn on top, and the see-through window moves to the new place.
 6. If a move with a sound begins in this frame, the sound is played.
 

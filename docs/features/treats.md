@@ -20,10 +20,11 @@ Give your pet something nice to eat, whenever you like.
 |---|---|
 | Dog | Bone |
 | Bear, Panda | Bamboo |
+| NeZha | Candied haws on a stick |
 | Cat and everybody else | Fish |
 
 - Choose **Give a treat** in the [menu](menu-and-shortcut.md). The picture next to it shows what your pet gets.
-- The treat falls from above and bounces twice. The pet picks it up with both paws, eats it in three bites, and is happy. That takes 5.6 seconds.
+- The treat falls from above and bounces twice. The pet picks it up with both paws, eats it in three bites, and is happy. A person catches it in the air. That takes 5.6 seconds.
 - Every bite can be [heard](sounds.md).
 - A sleeping pet wakes up for it. Clicks and scrolling don't take the treat away, but a shake does. If the mouse goes far away, the pet slides after it and keeps eating.
 - **Treat** under the preview in the [settings](style-editor.md) shows it too.

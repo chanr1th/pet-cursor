@@ -33,6 +33,8 @@ The mouse pointer becomes a pet. It runs after the mouse, faces where it goes, a
 | Give it a [treat](treats.md) from the menu | Eats it |
 | Nothing | Stands, sits after 6 seconds, [plays](toys.md), and sleeps after 80 seconds (40 without a toy) |
 
+People react to the same things [in their own way](human-characters.md).
+
 The settings are in the **Cursor** tab:
 
 - Size (36 to 150, normally 72) and opacity.

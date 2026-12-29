@@ -2,10 +2,10 @@ import AppKit
 
 /// Still pictures: gallery thumbnails, app icon, menu bar icon, test sheets.
 enum Still {
-    static func image(_ s: Style, act: Act = .idle, t: Float = 0, heading: Float = -2.3, scale: CGFloat = 2, crop: CGRect = CGRect(x: 0, y: 0, width: 240, height: 220), shadow: Float = 1, bones: Bool = false, tweak: ((inout Pose) -> Void)? = nil) -> CGImage? {
+    static func image(_ s: Style, act: Act = .idle, t: Float = 0, heading: Float = -2.3, scale: CGFloat = 2, crop: CGRect = CGRect(x: 0, y: 0, width: 240, height: 220), shadow: Float = 1, bones: Bool = false, toy: Plaything = .yarn, tweak: ((inout Pose) -> Void)? = nil) -> CGImage? {
         let w = Int(crop.width * scale), h = Int(crop.height * scale)
         guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let a = Animator(); a.heading = heading
+        let a = Animator(); a.heading = heading; a.person = s.isHuman; a.toys = toy
         if act == .walk { a.gait = 1.6 } else if act == .run { a.gait = 2.6 }
         a.play(act); a.seek(t)
         c.scaleBy(x: scale, y: scale); c.translateBy(x: -crop.minX, y: -crop.minY)
@@ -15,14 +15,35 @@ enum Still {
             return c.makeImage()
         }
         var p = a.pose; tweak?(&p)
-        let f = buildRig(p, style: s, heading: heading + a.spin, eyes: a.eyes, spinner: act == .loading ? frac(t) : -1, time: t, shadow: shadow, wind: a.wind)
+        let f = frame(a, p, s, spinner: act == .loading ? frac(t) : -1, time: t, wind: a.wind, shadow: shadow)
         if let g = Renderer.shared.image(f, crop: crop, scale: scale) { c.draw(g, in: crop) }
         Effects.draw(c, a, f, s, bones: bones)
         return c.makeImage()
     }
 
+    /// Animals and people are built in different ways.
+    static func frame(_ a: Animator, _ p: Pose, _ s: Style, spinner: Float, time: Float, wind: Float, shadow: Float = 1) -> RigFrame {
+        let way = a.heading + a.spin
+        return s.isHuman ? Person.build(p, a.mood, style: s, heading: way, spinner: spinner, time: time, shadow: shadow, prop: a.prop) : buildRig(p, style: s, heading: way, eyes: a.eyes, spinner: spinner, time: time, shadow: shadow, wind: wind)
+    }
+
+    /// The face of a person, for icons and tiles. `side`: how much of the canvas is in the picture.
+    static func face(_ s: Style, px: CGFloat, side: CGFloat, toy: Plaything = .none) -> CGImage? {
+        let bored = toy == .bored, x: CGFloat = bored ? 107 : 120, y: CGFloat = bored ? 90 : 130       // that is how he looks when there is nothing to do
+        return image(s, act: bored ? .play : .idle, t: bored ? 1.5 : 0, heading: -1.72, scale: px / side, crop: CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side), shadow: 0, toy: toy) { if !bored { $0.headRoll = 0.07 }; $0.eyeOpen = 1 }
+    }
+    private static var things: [String: CGImage] = [:]
+    /// One of the things people play with or eat, for the settings and the menu.
+    static func thing(_ what: Plaything, _ s: Style, px: CGFloat) -> CGImage? {
+        let key = "\(what) \(Int(px)) \(what == .bored ? Thumbs.key(s) : "")"
+        if let i = things[key] { return i }
+        let r = CGRect(x: 0, y: 0, width: 38, height: 38), i = what == .bored ? face(s, px: px, side: 84, toy: what) : Renderer.shared.image(Person.alone(what, s), crop: r, scale: px / 38)
+        if things.count > 40 { things.removeAll() }; things[key] = i; return i
+    }
+
     /// Just the head, for icons.
     static func head(_ s: Style, px: CGFloat) -> CGImage? {
+        if s.isHuman { return face(s, px: px, side: 70) }
         if s.animal == .picture { return Sticker.image(s) }
         let pugs: CGFloat = s.accessory == .birthday ? 101 : 93, side: CGFloat = s.animal == .bunny ? 106 : s.isPug ? pugs : 78, y: CGFloat = s.isPug ? 73 : 58 + 34
         return image(s, act: .sit, heading: -1.75, scale: px / side, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0) { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0 }
@@ -36,7 +57,8 @@ enum Still {
         if s.animal == .picture { if let i = Sticker.image(s) { c.draw(i, in: r.insetBy(dx: r.width * 0.12, dy: r.width * 0.12)) } }
         else {
             let side: CGFloat = s.animal == .bunny ? 124 : s.isPug ? 102 : 96, y: CGFloat = s.animal == .bunny ? 78 : s.isPug ? 71 : 74
-            if let i = image(s, act: .sit, heading: -1.75, scale: CGFloat(px) / side, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0, tweak: { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0; $0.tailSide = 0; $0.tailUp = 0 }) { c.draw(i, in: r) }
+            let i = s.isHuman ? face(s, px: CGFloat(px), side: 88) : image(s, act: .sit, heading: -1.75, scale: CGFloat(px) / side, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0, tweak: { $0.headPitch = 0.3; $0.headRoll = 0.1; $0.eyeOpen = 1; $0.earBack = 0; $0.tailSide = 0; $0.tailUp = 0 })
+            if let i { c.draw(i, in: r) }
         }
         return c.makeImage()
     }
@@ -52,7 +74,8 @@ enum Still {
         if s.animal == .picture { if let i = Sticker.image(s) { c.draw(i, in: r.insetBy(dx: 110, dy: 110)) } }
         else {
             let side: CGFloat = s.animal == .bunny ? 132 : s.isPug ? 104 : 95, y: CGFloat = s.isPug ? 76 : 58 + 22
-            if let i = image(s, act: .sit, heading: -1.85, scale: 824 * S / side * 1, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0, tweak: { $0.headRoll = 0.1; $0.headPitch = 0.3; $0.tailSide = 0; $0.tailUp = 0; $0.eyeOpen = 1; $0.earBack = 0 }) { c.draw(i, in: r) }
+            let i = s.isHuman ? face(s, px: 824 * S, side: 86) : image(s, act: .sit, heading: -1.85, scale: 824 * S / side * 1, crop: CGRect(x: 120 - side / 2, y: y, width: side, height: side), shadow: 0, tweak: { $0.headRoll = 0.1; $0.headPitch = 0.3; $0.tailSide = 0; $0.tailUp = 0; $0.eyeOpen = 1; $0.earBack = 0 })
+            if let i { c.draw(i, in: r) }
         }
         return c.makeImage()
     }
