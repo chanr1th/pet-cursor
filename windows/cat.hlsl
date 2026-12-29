@@ -345,8 +345,8 @@ float4 inked(float2 at) {
         float2 ba = q.b.xy - q.a.xy, pa = p - q.a.xy, gy = float2(1, 2.1);
         float e = cone(p, q.a.xy, q.b.xy, q.a.w, q.b.w), ds = cone(p * gy, q.sh.xy * gy, q.sh.zw * gy, q.a.w * .85, q.b.w * .85);
         d = smin(d, e, q.up.w); sd = smin(sd, cone(p + float2(0, 3.2), q.a.xy, q.b.xy, q.a.w, q.b.w), q.up.w);
-        if (e < near - 1e-3) {                                                                              // where two bones meet, the first one counts
-            float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0), r = lerp(q.a.w, q.b.w, t); float2 off = pa - ba * t;
+        if (e < near - 1e-3 && !(part == 10 && q.info.y > 1)) {                                             // where two bones meet, the first one counts. The folds of a hat don't: light falls on it as on one cone, which goes on below its lower end
+            float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), part == 10 && q.info.z > 1 ? -2.0 : 0.0, 1.0), r = lerp(q.a.w, q.b.w, t); float2 off = pa - ba * t;
             near = e; kind = part; T = lerp(q.info.y, q.info.z, t); away = off; size = r;
             dorsal = dot(float3(off, sqrt(max(r * r - dot(off, off), 0.0))) / r, q.up.xyz);
         }
@@ -399,7 +399,7 @@ float4 inked(float2 at) {
             else if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17 || part == 25) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12 && part < 23) c = coat(kind, T, dorsal, 1, 1, h.x, spot.x, spot.y);
             bool soft = bull && (part == 10 || part == 11) && q.info.w > 20;                                 // a bulldog's Santa hat is as soft as everybody else's: it has light on it, and no line around it
-            if (soft) { w = 0; c *= part == 10 ? lerp(.86, 1.0, smoothstep(.5, -2.6, d)) : lerp(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)); }
+            if (soft) { w = 0; c *= part == 10 ? lerp(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)) : lerp(.9, 1.0, clamp(away.y / size + .8, 0.0, 1.0)); }
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
             float dark = part >= 3 && part <= 7 ? w / W : 1;
             if (bull && part == 2) { skull = d; c *= tone(high); }

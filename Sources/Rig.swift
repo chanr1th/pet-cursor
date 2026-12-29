@@ -561,11 +561,11 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let below = bull && viewDir(U).z < 0, from: Float = bull ? atan2(-10 * viewDir(F).z, 12.5 * viewDir(L).z) - .pi / 2 : 0
         func rim(_ a: Float, _ k: Float, _ up: Float) -> V3 { H(1 + 10 * k * -sin(from + a), 12.5 * k * cos(from + a), brim + up) }
         var prev = rim(0, 1, 0)
-        for i in 1...(below ? 5 : 10) { let q = rim(Float(i) / 10 * 2 * .pi, 1, 0); layer = bull && i > 5 ? 21 : 23; add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
+        for i in 1...(below ? 5 : 10) { let q = rim(Float(i) / 10 * 2 * .pi, 1, 0); layer = bull && i > 5 ? 21 : 23; add(prev, bull ? 4 : 3.6, q, bull ? 3.3 : 3.6, .white, k: 0); prev = q }      // soft lumps
         layer = 22
-        if bull { for i in 0..<(below ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.76, 2.2), 3.4, peak, 5.5, .acc, k: 1.5) } }
-        let base: Float = bull ? 8.6 : pug ? 10 : 11.5, high: Float = bull ? brim + 9.5 : pug ? 24.5 : 17       // on a pug the brim can't hide what is under it
-        add(H(0, 0, high), base, peak, 5.5, .acc, k: bull ? 1.5 : 0)
+        if bull { for i in 0..<(below ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.76, 2.2), 3.4, peak, 5.5, .acc, k: 1.5, t0: 2) } }
+        let base: Float = bull ? 8 : pug ? 10 : 11.5, middle = bull ? H(-1.9, 1.9, brim + 11.5) : H(0, 0, pug ? 24.5 : 17)       // on a pug the brim can't hide what is under it
+        add(middle, base, peak, 5.5, .acc, k: bull ? 1.5 : 0, t1: bull ? 2 : 1)
         add(peak, 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1)
         layer = 24; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0)
     }
