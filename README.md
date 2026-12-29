@@ -59,7 +59,7 @@ Any pet can also put on sunglasses and sip a glass of juice, or tie on a big bow
 
 ![The built-in characters](docs/characters.png)
 
-There's also a pug and a bulldog, who missed the photo. Leave them alone for a moment and they drool long, sticky threads, then slurp it all back up. The bulldog's heavy jowls wobble along with every step.
+There's also a pug, and a bulldog called Luiz, who missed the photo. Leave them alone for a moment and they drool long, sticky threads, then slurp it all back up. Luiz's heavy jowls wobble along with every step.
 
 And among the bears there's a panda, who sits down with a stalk of bamboo and munches it from the top until only a stub is left.
 

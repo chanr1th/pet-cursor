@@ -131,7 +131,7 @@ float hairs(float s) { float x = frac(s); return min(x / .72, (1 - x) / .28) * (
 // How far the fur sticks out at p. d: how far p is from the edge of the bone. The hairs lie downwards on both sides.
 float fringe(Prim q, float2 p, float d) {
     int part = int(q.info.x); float2 ba = q.b.xy - q.a.xy, o = p - q.a.xy; float t = clamp(dot(o, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0); o -= ba * t;
-    float s = (atan2(abs(o.x), o.y) * lerp(q.a.w, q.b.w, t) + t * length(ba)) / 4.2 + part * 5, size = part < 3 || part == 9 ? 1.15 : part == 7 ? .25 : part == 8 ? .5 : .65;
+    float s = (atan2(abs(o.x), o.y) * lerp(q.a.w, q.b.w, t) + t * length(ba)) / 3.0 + part * 5, size = part < 3 || part == 9 ? 1.15 : part == 7 ? .25 : part == 8 ? .5 : .65;
     return size * (.75 * hairs(s) + .25 * hairs(s * .37 + 9)) * smoothstep(-5.0, -2.5, d) * smoothstep(4.0, 2.0, d);
 }
 // Soft hairs all over the coat. o: a place on a bone, from its middle; r: how thick the bone is there. They point away from the middle, and down, and are thicker at the root.
@@ -140,7 +140,7 @@ float combed(float2 o, float r, float aa) {
     [unroll] for (int k = 0; k < 9; k++) {
         float2 c = home + float2(k % 3 - 1, k / 3 - 1); float a = hash(c + 3.1), b = hash(c + 17.7);
         float2 m = (c + float2(.2 + .6 * a, .2 + .6 * b)) * float2(5.6, 7.0), way = normalize(m / r + float2(.02, -.75)) * (1.6 + 1.2 * b);
-        ink = max(ink, cover(cone(o, m - way, m + way, .62, .08), aa * 1.3) * (.35 + .65 * a));
+        ink = max(ink, cover(cone(o, m - way, m + way, .28, .05), aa) * (.35 + .65 * a));
     }
     return ink;
 }
@@ -398,6 +398,8 @@ float4 inked(float2 at) {
             } else if (part == 20) c = trim(u.acc.rgb); else if (part == 21) c = ribbon(hq, aa / u.headC.w);
             else if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17 || part == 25) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12 && part < 23) c = coat(kind, T, dorsal, 1, 1, h.x, spot.x, spot.y);
+            bool soft = bull && (part == 10 || part == 11) && q.info.w > 21;                                 // a bulldog's Santa hat is as soft as everybody else's: it has light on it, and no line around it
+            if (soft) { w = 0; c *= lerp(part == 10 ? .86 : .82, 1.0, clamp(away.y / size + .7, 0.0, 1.0)); }
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
             float dark = part >= 3 && part <= 7 ? w / W : 1;
             if (bull && part == 2) { skull = d; c *= tone(high); }
@@ -444,8 +446,8 @@ float4 inked(float2 at) {
             }
             col = lerp(col, col * dim, cover(sd - w, 1.0) * on * dark);                      // its shadow on what is behind it
             col = lerp(lerp(col, float3(1, .99, .95), bite), edge, cover(d - w, aa) * smoothstep(.3, .9, w * s) * on);
-            col = lerp(col, c, cover(d, aa) * on);
-            if (part != 17 && part != 25) D = min(D, d); if (part <= 1) behind = false;
+            col = lerp(col, c, cover(soft ? d - aa : d, aa) * on);
+            if (part != 17 && part != 25) D = min(D, soft ? d + W : d); if (part <= 1) behind = false;
         }
         d = 1e3; sd = 1e3; near = 1e3;
     }

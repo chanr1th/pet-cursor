@@ -77,7 +77,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "panda", name: "Panda", animal: .bear, pattern: .points, fur: "FBF8F1", fur2: "26262C", eye: "FFFFFF", pupil: "17130F", pupilSize: 0.82, eyeSize: 0.72, outline: "CFC9BC", inner: "3B3B44", nose: true, chub: 1.34, head: 1.12, ears: 0.95, word: "ROAR!", panda: true),
         Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
         Style(id: "pug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
-        Style(id: "bulldog", name: "Bulldog", animal: .dog, pattern: .patches, fur: "F0E7E1", fur2: "A84C22", eye: "FFFFFF", pupil: "4A2817", pupilSize: 0.7, eyeSize: 0.95, inner: "A84C22", nose: true, chub: 1.4, head: 1.16, ears: 0.68, tail: 0.6, word: "WOOF!", flat: true, bull: true),
+        Style(id: "bulldog", name: "Luiz", animal: .dog, pattern: .patches, fur: "F0E7E1", fur2: "A84C22", eye: "FFFFFF", pupil: "4A2817", pupilSize: 0.7, eyeSize: 0.95, inner: "A84C22", nose: true, chub: 1.4, head: 1.16, ears: 0.68, tail: 0.6, word: "WOOF!", flat: true, bull: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.

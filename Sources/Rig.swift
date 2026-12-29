@@ -556,12 +556,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         var prev = o + fw * r * deep
         for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * deep + V3(0, 1, 0) * sin(g)) * r; over(q, o, 5.3); add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
     case .santa:
-        let tilt = sin(time * 2) * 2, brim: Float = pug ? 17.5 : 14.5
-        var prev = worn(1, 12.5, brim); layer = 23
-        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = worn(1 + 10 * -sin(a), 12.5 * cos(a), brim); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
-        layer = 22; add(worn(0, 0, pug ? 24.5 : 17), pug ? 10 : 11.5, worn(-5, 4, 33), 5.5, .acc, k: 0)
-        add(worn(-5, 4, 33), 5.5, worn(-12, 14 + tilt, 34), 2.6, .acc, k: 1)
-        layer = 24; add(worn(-13, 18 + tilt, 30), 4.8, worn(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
+        let tilt = sin(time * 2) * 2, brim: Float = bull ? 14.8 : pug ? 17.5 : 14.5, under: Float = bull ? 22 : pug ? 24.5 : 17, top: Float = bull ? 36.5 : 33      // on a pug the brim can't hide what is under it
+        var prev = H(1, 12.5, brim); layer = 23
+        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 + 10 * -sin(a), 12.5 * cos(a), brim); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
+        layer = 22; add(H(0, 0, under), bull ? 10.8 : pug ? 10 : 11.5, H(-5, 4, top), 5.5, .acc, k: 0)
+        add(H(-5, 4, top), 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1)
+        layer = 24; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0)
     }
 
     let snouty = s.animal == .fox || s.animal == .dog

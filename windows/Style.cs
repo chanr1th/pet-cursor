@@ -49,7 +49,7 @@ sealed class Style
         new Style { id = "panda", name = "Panda", animal = Animal.bear, pattern = Pattern.points, fur = "FBF8F1", fur2 = "26262C", eye = "FFFFFF", pupil = "17130F", pupilSize = 0.82f, eyeSize = 0.72f, outline = "CFC9BC", inner = "3B3B44", nose = true, chub = 1.34f, head = 1.12f, ears = 0.95f, word = "ROAR!", panda = true },
         new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
         new Style { id = "pug", name = "Pug", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "FFFFFF", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true },
-        new Style { id = "bulldog", name = "Bulldog", animal = Animal.dog, pattern = Pattern.patches, fur = "F0E7E1", fur2 = "A84C22", eye = "FFFFFF", pupil = "4A2817", pupilSize = 0.7f, eyeSize = 0.95f, inner = "A84C22", nose = true, chub = 1.4f, head = 1.16f, ears = 0.68f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
+        new Style { id = "bulldog", name = "Luiz", animal = Animal.dog, pattern = Pattern.patches, fur = "F0E7E1", fur2 = "A84C22", eye = "FFFFFF", pupil = "4A2817", pupilSize = 0.7f, eyeSize = 0.95f, inner = "A84C22", nose = true, chub = 1.4f, head = 1.16f, ears = 0.68f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
     };

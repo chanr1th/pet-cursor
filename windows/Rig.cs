@@ -126,11 +126,11 @@ sealed class Rig
         else if (s.accessory == Accessory.birthday && !tied) PartyHat(time);
         else if (s.accessory == Accessory.santa && !tied)
         {
-            float tilt = sin(time * 2) * 2, brim = pug ? 17.5f : 14.5f; var prev = Worn(1, 12.5f, brim); layer = 23;
-            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = Worn(1 + 10 * -sin(a), 12.5f * cos(a), brim); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
-            layer = 22; Add(Worn(0, 0, pug ? 24.5f : 17), pug ? 10 : 11.5f, Worn(-5, 4, 33), 5.5f, Part.acc, 0);
-            Add(Worn(-5, 4, 33), 5.5f, Worn(-12, 14 + tilt, 34), 2.6f, Part.acc, 1);
-            layer = 24; Add(Worn(-13, 18 + tilt, 30), 4.8f, Worn(-13, 18 + tilt, 30.1f), 4.8f, Part.white, 0);
+            float tilt = sin(time * 2) * 2, brim = bull ? 14.8f : pug ? 17.5f : 14.5f, top = bull ? 36.5f : 33; var prev = H(1, 12.5f, brim); layer = 23;
+            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 + 10 * -sin(a), 12.5f * cos(a), brim); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
+            layer = 22; Add(H(0, 0, bull ? 22 : pug ? 24.5f : 17), bull ? 10.8f : pug ? 10 : 11.5f, H(-5, 4, top), 5.5f, Part.acc, 0);      // on a pug the brim can't hide what is under it
+            Add(H(-5, 4, top), 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1);
+            layer = 24; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0);
         }
 
         bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(20, 0, -10) : H(18.4f, 0, -8));
