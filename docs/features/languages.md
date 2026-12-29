@@ -28,6 +28,7 @@ The app speaks the language of the computer, and people can add one that is miss
 
 ## Limits
 
+- On the Mac the tooltips, and on both systems the message boxes, are drawn by the system in its own Khmer font.
 - Nokora and Hanuman are not part of the app, Windows or macOS. Both are free, for example from [Google Fonts](https://fonts.google.com/specimen/Nokora).
 - Right-to-left languages show up, but the window isn't mirrored for them.
 - Readers of Traditional Chinese get English, not Simplified Chinese.

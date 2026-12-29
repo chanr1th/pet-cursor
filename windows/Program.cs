@@ -22,6 +22,7 @@ static class Program
     {
         string After(string flag) { int i = Array.IndexOf(args, flag); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         if (After("--guard") is string pid) return Guard(int.Parse(pid));
+        Native.DisableProcessWindowsGhosting();      // when the computer is so busy that the pet gets stuck, Windows would put a copy in its place: with a black box behind it
         bool testing = args.Any(a => a.EndsWith("test") || a == "--sheet" || a == "--icon");
         try
         {

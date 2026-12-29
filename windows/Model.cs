@@ -27,7 +27,7 @@ static class Store
     public static void Write(string name, object o)
     {
         string p = Path.Combine(Folder, name), t = p + ".new";
-        File.WriteAllText(t, new JavaScriptSerializer().Serialize(o));
+        File.WriteAllText(t, new JavaScriptSerializer().Serialize(o), new System.Text.UTF8Encoding(false));      // this one takes half an emoji too, the usual one throws
         if (File.Exists(p)) File.Replace(t, p, null); else File.Move(t, p);
     }
 }

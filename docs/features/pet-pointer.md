@@ -42,6 +42,7 @@ The settings are in the **Cursor** tab:
 
 ## Limits
 
+- When the computer is too busy, the pet can stand still for a moment. Windows would then put a copy with a black box in its place, so the app turns that off for its windows.
 - On Windows the pet hides in full-screen games and on the permission, lock and sign-in screens.
 - Windows doesn't pass on clicks in programs that run as administrator, so the pet doesn't react to them there.
 - On Windows, "an app is opening" means that the pointer shows the waiting sign. On the Mac, it means that an app is starting.

@@ -57,7 +57,17 @@ static class Toy
             case "pupilSize": Oval(B(s.eye), Line(shade, 1.5), 26, 26, 20, 20); Oval(dark, null, 26, 26, 3 + 13 * f, 16); Oval(Brushes.White, null, 31, 19, 3.5, 3.5); break;
             case "body": foreach (double x in new[] { 20 - 6 * f, 32 + 6 * f }) Oval(two, rim, x, 39, 4.5, 4.5); g.DrawRoundedRectangle(fur, rim, new Rect(16 - 10 * f, 13, 20 + 20 * f, 26), 13, 13); break;
             case "head": Face(g, 26, 29, 0.62 + 0.5 * f, s); break;
-            case "ears": { double t = 30 - 25 * f; foreach (double x in new[] { 14.0, 38 }) { var e = Poly(x - 9, 42, x, t, x + 9, 42); g.DrawGeometry(null, Line(shade, 6), e); g.DrawGeometry(fur, Line(fur, 4), e); g.DrawGeometry(B(s.inner), null, Poly(x - 4, 40, x, t + 10, x + 4, 40)); } break; }
+            case "ears":
+            {
+                string kind = Kind(s); var hue = B(EarColour(s)); double r = 4.5 + 5 * f, t = 30 - 25 * f; Geometry ear, hole = null;
+                if (kind == "bear" || kind == "panda") { ear = Egg(14, 40 - r, r, r); if (kind == "bear") hole = Egg(14, 40 - r, r * 0.55, r * 0.55); }
+                else if (kind == "bunny") { double l = 9 + 11 * f; ear = Egg(15, 45 - l, 5.5, l, -5); hole = Egg(15, 45 - l, 2.6, l * 0.72, -5); }
+                else if (kind == "dog") { double l = 10 + 9 * f; ear = Egg(13, 8 + l, 6.5, l, 12); }
+                else if (kind == "pug" || kind == "bulldog") ear = Poly(23, 14, 5, 15, 9, 24 + 18 * f);      // they fold down
+                else { ear = Poly(5, 42, 14, t, 23, 42); hole = Poly(10, 40, 14, t + 10, 18, 40); }
+                foreach (var e in new[] { ear, Flip(ear, 26) }) { g.DrawGeometry(null, Line(shade, 6), e); g.DrawGeometry(hue, Line(hue, 4), e); }
+                if (hole != null) foreach (var e in new[] { hole, Flip(hole, 26) }) g.DrawGeometry(B(s.inner), null, e); break;
+            }
             case "tail": { var p = Curve(10, 42, 14 + 22 * f, 46, 22 + 22 * f, 40 - 10 * f, 18 + 18 * f, 34 - 26 * f); g.DrawGeometry(null, Line(shade, 9.5), p); g.DrawGeometry(null, Line(fur, 8), p); break; }
             case "fluff": { var p = Curve(13, 40, 32, 43, 39, 30, 32, 15); g.DrawGeometry(null, Line(shade, 6.5 + 17 * f), p); g.DrawGeometry(null, Line(fur, 5 + 17 * f), p); g.DrawLine(Line(two, 3 + 14 * f), new Point(33, 18), new Point(32, 14)); break; }
             case "edge": { double r = 13 + 4 * f; Oval(null, Line(B("000000", 0.22), 2.5 + 8 * f), 26, 26, r, r); Oval(null, Line(B(s.outline), 1 + 8 * f), 26, 26, r, r); Oval(fur, null, 26, 26, 12, 12); break; }
@@ -69,12 +79,55 @@ static class Toy
         }
         g.Pop();
     }
+    static Geometry Egg(double x, double y, double rx, double ry, double turn = 0) { var e = new EllipseGeometry(new Point(x, y), rx, ry, new RotateTransform(turn, x, y)); e.Freeze(); return e; }
+    static Geometry Flip(Geometry g, double middle = 0) { var o = new GeometryGroup { Transform = new MatrixTransform(-1, 0, 0, 1, 2 * middle, 0) }; o.Children.Add(g); o.Freeze(); return o; }
+    /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
+    public static string Kind(Skin s) => s.Pug ? s.bull ? "bulldog" : "pug" : s.Panda ? "panda" : s.animal.ToString();
+    static string EarColour(Skin s) => s.Pug || s.Panda || s.animal == Animal.dog && s.pattern == Pattern.patches ? s.fur2 : s.fur;
+    static readonly Dictionary<string, Geometry> Left = new Dictionary<string, Geometry>
+    {
+        ["cat"] = Poly(-17, -2, -14, -23, -3, -13), ["fox"] = Poly(-17, -2, -14, -23, -3, -13), ["bunny"] = Egg(-6, -12, 3.6, 10, -8), ["bear"] = Egg(-12.5, -11, 5, 5), ["panda"] = Egg(-12.5, -11, 5, 5), ["pug"] = Poly(-7, -14, -17.5, -11.5, -15.5, -2), ["bulldog"] = Poly(-9, -14, -18, -12.5, -17, -5),
+        ["dog"] = Shape(new Point(-8, -13), true, c => { c.BezierTo(new Point(-13, -16.5), new Point(-19.5, -11), new Point(-19.5, -2), true, true); c.BezierTo(new Point(-19.5, 4.5), new Point(-17.5, 8), new Point(-15, 7.5), true, true); c.BezierTo(new Point(-12, 6.5), new Point(-12.5, -4), new Point(-8, -13), true, true); }),
+    };
+    static readonly Geometry FoxHead = Shape(new Point(-18, -3), true, c => { c.BezierTo(new Point(-17, -18), new Point(17, -18), new Point(18, -3), true, true); c.BezierTo(new Point(18, 7), new Point(7, 11), new Point(0, 16), true, true); c.BezierTo(new Point(-7, 11), new Point(-18, 7), new Point(-18, -3), true, true); });
+    static string pictured; static ImageSource picture;
+
+    /// The pet's head from the front, for the switches, the languages and the slider. Every kind has its own; an emoji is its own head.
     public static void Face(DrawingContext g, double x, double y, double z, Skin s)
     {
-        g.PushTransform(new TranslateTransform(x, y)); g.PushTransform(new ScaleTransform(z, z));
-        var e = Poly(-17, -2, -14, -23, -3, -13, 3, -13, 14, -23, 17, -2); Brush fur = B(s.fur), shade = B("000000", 0.22); var o = new Point(0, 0);
-        g.DrawGeometry(null, Line(shade, 5), e); g.DrawEllipse(null, Line(shade, 2.4), o, 18, 15); g.DrawGeometry(fur, Line(fur, 3), e); g.DrawEllipse(fur, null, o, 18, 15);
-        foreach (double m in new[] { -7.5, 7.5 }) { g.DrawEllipse(B(s.eye), null, new Point(m, 0), 4.5, 4.5); g.DrawEllipse(B(s.pupil), null, new Point(m, 0), 2.8, 2.8); }
+        g.PushTransform(new TranslateTransform(x, y)); g.PushTransform(new ScaleTransform(z, z)); string kind = Kind(s);
+        if (kind == "picture")
+        {
+            string k = s.emoji + "|" + s.imageFile + "|" + s.outline + "|" + s.outlineWidth; if (k != pictured) { picture = Studio.Source(Still.Head(s, 128)); pictured = k; }
+            g.DrawImage(picture, new Rect(-22, -26, 44, 44)); g.Pop(); g.Pop(); return;
+        }
+        Brush fur = B(s.fur), two = B(s.fur2), inner = B(s.inner), black = B("1B1412"), shade = B("000000", 0.22), hue = B(EarColour(s)); bool hang = s.animal == Animal.dog;
+        Geometry ear = Left[kind], head = kind == "fox" ? FoxHead : kind == "bunny" ? Egg(0, 4, 14.5, 11.5) : Egg(0, 0, 18, 15);
+        void Both(Geometry one, Brush b, Pen p = null) { g.DrawGeometry(b, p, one); g.DrawGeometry(b, p, Flip(one)); }
+        void Eyes(double ex, double ey, double r) { Both(Egg(-ex, ey, r, r), B(s.eye)); Both(Egg(-ex, ey, r * 0.62, r * 0.62), B(s.pupil)); }
+        void Nose(double ny, double r, Brush b, bool mouth = true) { if (mouth) { var p = Line(black, 1); g.DrawLine(p, new Point(0, ny), new Point(0, ny + r + 1.6)); Both(Bow(0, ny + r + 1.6, -1.2, ny + r + 3.4, -3.4, ny + r + 2.4), null, p); } g.DrawEllipse(b, null, new Point(0, ny), r, r * 0.72); }
+        Both(ear, null, Line(shade, 5)); g.DrawGeometry(null, Line(shade, 2.4), head);
+        if (!hang) { Both(ear, hue, Line(hue, 3)); if (kind == "fox") Both(Poly(-13.6, -10, -13.2, -19, -7.5, -13), inner); if (kind == "bear") Both(Egg(-12.5, -11, 3, 3), inner); if (kind == "bunny") Both(Egg(-6, -12, 1.9, 7.5, -8), inner); }
+        g.DrawGeometry(fur, null, head); g.PushClip(head);
+        if (kind == "fox") { Both(Egg(-10.5, 10, 10.5, 7, 24), two); g.DrawGeometry(two, null, Egg(0, 13, 6, 5)); }
+        if (kind == "panda") Both(Egg(-7.8, -0.5, 5.4, 6.8, 28), two);
+        if (kind == "bear") g.DrawGeometry(two, null, Egg(0, 7.5, 7.8, 5.8));
+        if (kind == "pug") { g.DrawGeometry(two, null, Egg(0, 8, 10.5, 9)); g.DrawGeometry(null, Line(two, 1.4), Bow(-4.5, -7.5, 0, -10.5, 4.5, -7.5)); }
+        if (kind == "bulldog") Both(Egg(-14, -6, 10.5, 12), two);
+        if (kind == "dog") { if (s.pattern == Pattern.patches) g.DrawGeometry(two, null, Egg(8.5, -3, 8.5, 9)); g.DrawGeometry(fur, null, Egg(0, 8, 8, 6.5)); }
+        g.Pop();
+        switch (kind)
+        {
+            case "fox": Eyes(7.5, -1.5, 4); Nose(12.6, 2.9, black, false); break;
+            case "bunny": Eyes(6.4, 3, 3.6); Nose(7.6, 1.9, inner); break;
+            case "bear": Eyes(7.5, -2.5, 3.9); Nose(5, 3.1, black); break;
+            case "panda": Eyes(7.4, -1, 3.3); Nose(6, 3, black); break;
+            case "dog": Eyes(7.2, -2.5, 4.2); Nose(4.6, 3.7, black); break;
+            case "pug": Eyes(8.6, -1.5, 5); Nose(4.4, 3.5, black, false); break;
+            case "bulldog": Eyes(8, -3, 4.3); Both(Egg(-4.9, 8.8, 5.8, 5), fur, Line(shade, 1)); Nose(4, 4, black, false); break;
+            default: Eyes(7.5, 0, 4.5); break;
+        }
+        if (hang) { Both(ear, null, Line(shade, 4.4)); Both(ear, hue, Line(hue, 3)); }
         g.Pop(); g.Pop();
     }
     public static void Ball(DrawingContext g, double x, double y, double r, string hex, double turn)
@@ -167,7 +220,7 @@ sealed class PlaySlider : Slider
     }
 }
 
-/// A switch: the ball rolls along its strand, or the cat's head slides across.
+/// A switch: the ball rolls along its strand, or the pet's head slides across.
 sealed class PlaySwitch : CheckBox
 {
     static readonly DependencyProperty AtProperty = DependencyProperty.Register("At", typeof(double), typeof(PlaySwitch), new PropertyMetadata(0.0, (o, e) => ((PlaySwitch)o).knob?.InvalidateVisual()));

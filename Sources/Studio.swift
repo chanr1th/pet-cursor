@@ -180,7 +180,7 @@ struct Studio: View {
         HStack(spacing: 2) {
             ForEach(Look.allCases) { k in
                 Button { withAnimation(.easeOut(duration: 0.15)) { model.look = k } } label: {
-                    Group { if k == .yarn { Ball(side: 22) } else { BitView(part: .ears, f: 0.8, style: model.current, side: 24) } }.frame(width: 36, height: 28).background(knob(model.look == k)).contentShape(Capsule())
+                    Group { if k == .yarn { Ball(side: 22) } else { FaceView(style: model.current, side: 24) } }.frame(width: 36, height: 28).background(knob(model.look == k)).contentShape(Capsule())
                 }.buttonStyle(.plain).help(L("look.title") + ": " + L("look.\(k.rawValue)")).accessibilityLabel(L("look.title") + ": " + L("look.\(k.rawValue)")).accessibilityAddTraits(model.look == k ? .isSelected : [])
             }
         }.padding(2).background(Capsule().fill(.black.opacity(0.08)))
@@ -277,7 +277,7 @@ struct StyleEditor: View {
                     if s.isBuiltin { Text(L("edit.copyNote")).font(.app(size: 11)).foregroundStyle(.black.opacity(0.6)) }
                 }
                 if pic {
-                    HStack(alignment: .bottom) { field(L("edit.emoji"), Binding(get: { s.emoji }, set: { v in model.edit { $0.emoji = v.last.map(String.init) ?? ""; $0.imageFile = nil } }), "🐸").frame(width: 90); Button(L("edit.emojiList")) { NSApp.orderFrontCharacterPalette(nil) }.buttonStyle(Pill(look: model.look)) }
+                    HStack(alignment: .bottom) { field(L("edit.emoji"), Binding(get: { s.emoji }, set: { v in model.edit { $0.emoji = v.last.map(String.init) ?? ""; $0.imageFile = nil } }), "⛄").frame(width: 90); Button(L("edit.emojiList")) { NSApp.orderFrontCharacterPalette(nil) }.buttonStyle(Pill(look: model.look)) }
                     Button(L("edit.ownPicture")) { model.choosePicture() }.buttonStyle(Pill(look: model.look, fill: .black.opacity(0.08)))
                 } else {
                     tiles(L("edit.pattern"), Pattern.allCases, s.pattern, \.label, { $0.pattern = $1 }) { $0.pattern = $1 }

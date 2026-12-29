@@ -29,7 +29,8 @@ Make a pet of your own, and see it move while you change it.
 - Changing a built-in style makes a copy first, so the originals always stay.
 - **Surprise me** makes a random pet of the same kind. **Copy this style** and **Delete** are for your own.
 - The buttons under the preview play every move, and you can drag the pet to turn it.
-- The window has two designs, red yarn and golden cat parts. The app's icons follow the pet and the design.
+- The window has two designs, red yarn and golden pet parts. The app's icons follow the pet and the design.
+- In the golden design the switches show the head of your pet: a dog's for a dog, a bear's for a bear. An emoji or a picture is its own head.
 - Your styles are saved in `styles.json`. Its names are the same on both systems, so a style can be taken along.
 
 ## Limits

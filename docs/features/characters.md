@@ -24,7 +24,7 @@ There is a pet for everybody: ready-made characters, sorted by kind, that are al
 | Bear | Bear, Panda |
 | Fox | Fox |
 | Bunny | Bunny |
-| Picture / emoji | Emoji (a frog) |
+| Picture / emoji | Emoji (a snowman) |
 
 That makes 15. The Mac app adds six [superheroes](superheroes.md).
 
@@ -35,7 +35,7 @@ That makes 15. The Mac app adds six [superheroes](superheroes.md).
 
 ## Limits
 
-- The picture above is older than the pug, Luiz and the panda, so they are missing from it.
+- The picture above is older than the pug, Luiz and the panda, so they are missing from it. Its emoji is still the frog that came first.
 - A pet can have at most 100 shapes. The logic tests check this for every pet, move and accessory.
 
 ## TODO

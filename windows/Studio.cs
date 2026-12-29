@@ -75,7 +75,7 @@ sealed class Studio : Window
         var pair = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
         foreach (var k in new[] { "yarn", "parts" })
         {
-            var b = Bare(new Border { Width = 36, Height = 28, CornerRadius = new CornerRadius(14), Child = k == "yarn" ? new Pic(22, 22, (g, z) => Toy.Ball(g, 11, 11, 10, "C23A54", 0)) : new Pic(24, 24, (g, z) => Toy.Bit(g, "ears", 24, 0.8, model.Current)) }, () => { model.Dress(k); form = ""; Refresh(); });
+            var b = Bare(new Border { Width = 36, Height = 28, CornerRadius = new CornerRadius(14), Child = k == "yarn" ? new Pic(22, 22, (g, z) => Toy.Ball(g, 11, 11, 10, "C23A54", 0)) : new Pic(24, 24, (g, z) => Toy.Face(g, 12, 13.9, 0.55, model.Current)) }, () => { model.Dress(k); form = ""; Refresh(); });
             b.Tag = k; looks.Add(b); pair.Children.Add(b); words.Add(() => b.ToolTip = L("look.title") + ": " + L("look." + k));
         }
         Border Pocket(Panel p, double left, double right) => new Border { CornerRadius = new CornerRadius(16), Background = Toy.B("000000", 0.08), Child = p, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(left, 0, right, 0) };
@@ -147,7 +147,8 @@ sealed class Studio : Window
     // ---- languages
     void Speak()
     {
-        FontFamily = new FontFamily(Lang.Font); try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
+        FontFamily = new FontFamily(Lang.Font); var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
+        try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
         foreach (var w in words) w();
         hello = ""; AutomationProperties.SetName(globe, L("language.title") + ": " + Lang.Now.name); listed = form = ""; Refresh();
     }
@@ -222,7 +223,7 @@ sealed class Studio : Window
     }
 
     static readonly Dictionary<string, BitmapSource> thumbs = new Dictionary<string, BitmapSource>();
-    static BitmapSource Source(System.Drawing.Bitmap b)
+    public static BitmapSource Source(System.Drawing.Bitmap b)
     {
         using (b)
         {
@@ -303,7 +304,7 @@ sealed class Studio : Window
     void Words(string t, Func<Style, string> get, Action<Style, string> put, int max = 40)
     {
         var b = new TextBox { MaxLength = max, Height = 32, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(7, 0, 7, 0), BorderBrush = Toy.B("000000", 0.2) }; b.Resources.Add(typeof(Border), new System.Windows.Style(typeof(Border)) { Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(10)) } });
-        b.TextChanged += (o, e) => { if (!filling) model.Edit(s => put(s, b.Text)); }; updates.Add(s => { if (b.Text != get(s)) b.Text = get(s); }); Row(t, b);
+        b.TextChanged += (o, e) => { if (!filling && Whole(b.Text)) model.Edit(s => put(s, b.Text)); }; updates.Add(s => { if (b.Text != get(s)) { b.Text = get(s); b.CaretIndex = b.Text.Length; } }); Row(t, b);
     }
     /// Choices as pictures of the character itself.
     void Pick(string t, string[] names, Func<Style, int> get, Action<Style, int> put)
@@ -361,7 +362,7 @@ sealed class Studio : Window
             var note = Note(L("edit.copyNote")); updates.Add(x => note.Visibility = x.IsBuiltin ? Visibility.Visible : Visibility.Collapsed);
             if (s.animal == Animal.picture)
             {
-                Words(L("edit.emoji"), x => x.emoji, (x, v) => { x.emoji = Last(v); x.imageFile = null; });
+                Words(L("edit.emoji"), x => x.emoji, (x, v) => { x.emoji = Newest(x.emoji ?? "", v); x.imageFile = null; });
                 Note(L("edit.emojiNote"));
                 var b = Pill("edit.ownPicture", ChoosePicture, false); b.HorizontalAlignment = HorizontalAlignment.Left; b.Background = Toy.B("000000", 0.08); side.Children.Add(b); return;
             }
@@ -393,7 +394,17 @@ sealed class Studio : Window
             Words(L("edit.says"), x => x.Says, (x, v) => { if (v != x.Says) x.word = v; }, 10); Tint(L("edit.hearts"), x => x.accent, (x, v) => x.accent = v);
         }
     }
-    static string Last(string v) { var e = System.Globalization.StringInfo.GetTextElementEnumerator(v); string l = ""; while (e.MoveNext()) { var t = e.GetTextElement(); l = l.EndsWith("\u200D") || t == "\uFE0F" || t == "\u200D" || t.StartsWith("\u200D") ? l + t : t; } return l; }
+    /// An emoji can come in as two halves. Between them the text isn't one yet.
+    public static bool Whole(string s) { for (int i = 0; i < s.Length; i++) if (char.IsSurrogate(s[i])) { if (i + 1 == s.Length || !char.IsSurrogatePair(s, i)) return false; i++; } return true; }
+    /// The emoji that was just typed, before or after the one that was there.
+    public static string Newest(string was, string v) => Last(v.Length > was.Length && v.EndsWith(was, StringComparison.Ordinal) ? v.Substring(0, v.Length - was.Length) : v);
+    /// The last emoji of a text. One emoji can be many characters: families, flags, skin tones.
+    static string Last(string v)
+    {
+        var e = System.Globalization.StringInfo.GetTextElementEnumerator(v); string l = ""; int At(string s) => s.Length == 2 && char.IsSurrogatePair(s, 0) ? char.ConvertToUtf32(s, 0) : 0; bool Flag(string s) => At(s) >= 0x1F1E6 && At(s) <= 0x1F1FF;
+        while (e.MoveNext()) { var t = e.GetTextElement(); l = l != "" && (l[l.Length - 1] == '\u200D' || t[0] == '\u200D' || t[0] == '\uFE0F' || At(t) >= 0x1F3FB && At(t) <= 0x1F3FF || Flag(l) && Flag(t)) ? l + t : t; }
+        return l;
+    }
     void ChoosePicture()
     {
         var d = new Microsoft.Win32.OpenFileDialog { Title = L("picture.pick"), Filter = L("picture.files").Replace("|", "") + "|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.tif;*.tiff" };
@@ -467,6 +478,11 @@ sealed class Studio : Window
     public string Chosen => chosen.Text;
     /// What the bubble at the top says.
     public string Greeting => hello;
+    /// Opens the tooltip of every button that has one, and gives back their fonts.
+    public string[] TipFonts(Action<ToolTip> shown) => Inside((FrameworkElement)Content).OfType<Button>().Where(b => b.IsVisible && b.ToolTip is string).ToArray().Select(b =>
+    {
+        var t = new ToolTip { Content = b.ToolTip, PlacementTarget = b, IsOpen = true }; shown(t); string font = t.FontFamily.Source; t.IsOpen = false; return font;
+    }).ToArray();
     /// The kinds of pet in the row, and those in the list that drops down.
     public string Kinds => string.Join(" ", kinds.Where(b => !Rest.Contains((Animal)b.Tag)).Select(b => b.Tag)) + " | " + string.Join(" ", ((StackPanel)rest.Child).Children.OfType<Button>().Select(b => b.Tag));
     public FrameworkElement More => rest;

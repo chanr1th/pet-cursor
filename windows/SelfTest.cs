@@ -98,6 +98,18 @@ static class SelfTest
         }
         string tongue = Lang.Now.id, meow = Tongue2("km").texts["word.meow"].Trim('!'); bool same = true; string fonts = ""; foreach (var id in new[] { "en", "km", "zh-Hans" }) { Lang.Use(id); string a = Typeface(meow, System.Windows.FontWeights.Normal), b = Typeface(meow, System.Windows.FontWeights.SemiBold), c = Typeface("Pet", System.Windows.FontWeights.Normal); fonts += $"{id}: {a}, {b}, {c}  "; same &= a == Lang.KhmerFont && b == a && c == "Segoe UI"; } Lang.Use(tongue);
         Check("Khmer is drawn in Nokora, or else in Hanuman, and other letters as before", same && string.Join(" ", Lang.Khmer).StartsWith("Nokora Hanuman ") && Effects.BubbleFor(meow).Name == Lang.KhmerFont && Effects.BubbleFor("MEOW!").Name != Lang.KhmerFont, fonts + "bubble: " + Effects.BubbleFor(meow).Name);
+        string Small(Style s, bool ears)      // the small drawing of a head or of ears, as text
+        {
+            var v = new System.Windows.Media.DrawingVisual(); using (var c = v.RenderOpen()) if (ears) Toy.Bit(c, "ears", 52, 0.6, s); else Toy.Face(c, 26, 30, 1, s);
+            var r = new System.Windows.Media.Imaging.RenderTargetBitmap(52, 52, 96, 96, System.Windows.Media.PixelFormats.Pbgra32); r.Render(v); var b = new byte[52 * 52 * 4]; r.CopyPixels(b, 208, 0); return Convert.ToBase64String(b);
+        }
+        var heads = new[] { new Style(), new Style { animal = Animal.fox }, new Style { animal = Animal.bunny }, new Style { animal = Animal.bear }, new Style { animal = Animal.bear, panda = true }, new Style { animal = Animal.dog }, new Style { animal = Animal.dog, flat = true }, new Style { animal = Animal.dog, flat = true, bull = true }, new Style { animal = Animal.picture } };
+        int faces = heads.Select(x => Small(x, false)).Distinct().Count(), earKinds = heads.Select(x => Small(x, true)).Distinct().Count(); Check("the switch has the head of the pet, not always a cat's", faces == heads.Length && earKinds >= 5, faces + " heads, " + earKinds + " pairs of ears");
+        var snow = Style.Builtins.First(x => x.id == "frog"); Check("the emoji pet is a snowman at first", snow.emoji == "\u26C4" && new Style().emoji == snow.emoji && snow.Greets(Lang.English) == "BRRR!", snow.emoji + " " + snow.word);
+        string kh = "\U0001F1F0\U0001F1ED", thumb = "\U0001F44D\U0001F3FD", coder = "\U0001F469\u200D\U0001F4BB", heart = "\u2764\uFE0F";
+        Check("the emoji field keeps only the newest emoji", new[] { kh, thumb, coder, heart, "\U0001F438", "c" }.All(x => Studio.Newest("\u26C4", "\u26C4" + x) == x && Studio.Newest("\u26C4", x + "\u26C4") == x && Studio.Newest("", x) == x && Studio.Newest(x, x + "\u26C4") == "\u26C4") && Studio.Newest("\u26C4", "") == "");
+        string half; try { Store.Write("half.json", "a\uD83D"); half = ""; } catch (Exception e) { half = e.Message; }
+        Check("half an emoji waits for the other half, and never stops the saving", half == "" && Studio.Whole("") && Studio.Whole("a" + kh + coder) && !Studio.Whole("\uD83D") && !Studio.Whole("a\uD83Db") && !Studio.Whole("\uDC38"), half);
         System.Drawing.Color Shown(string look, int x)      // as a real pointer on a white window
         {
             var c = SystemPointer.Make(look, 1); int n = Math.Max(32, Native.GetSystemMetrics(13));
@@ -292,17 +304,30 @@ static class SelfTest
         }) { IsBackground = true }.Start();
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rectangle r);
+    /// A pet that got stuck, as on a computer that is much too busy.
+    static IntPtr Stuck(Point at)
+    {
+        var h = IntPtr.Zero; var ready = new ManualResetEvent(false);
+        var t = new Thread(() => { var w = new Layer(false); var pet = new Animator(); w.Show(true); w.Raise(); h = w.Handle; ready.Set();
+            for (int i = 0; i < 60; i++) { System.Windows.Forms.Application.DoEvents(); pet.step(1 / 60f); var c = w.Canvas(177, 162); Still.Live(c, pet, Style.Builtins[0], 0.73f); w.Present(at.X, at.Y, 1); Thread.Sleep(16); }      // Windows only cares for windows that were alive
+            Thread.Sleep(Timeout.Infinite);      // waiting for an event would keep the window going
+        }) { IsBackground = true }; t.SetApartmentState(ApartmentState.STA); t.Start(); ready.WaitOne(); return h;
+    }
     public static bool StudioTest(string dir)
     {
         Directory.CreateDirectory(dir); Watch(Path.Combine(dir, "studio.txt"), 240);
-        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; var model = new Model(); model.set.sounds = false; model.Select("tuxedo");
+        var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown }; var model = new Model(); model.set.sounds = false; model.Select("tuxedo"); var corner = new Point(12, 12); var frozen = Stuck(corner); var since = System.Diagnostics.Stopwatch.StartNew();
         var s = new Studio(model); s.Show(); Exception bad = null; app.DispatcherUnhandledException += (o, e) => { bad = e.Exception; e.Handled = true; };
         void Wait(double secs) { var f = new DispatcherFrame(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(secs) }; t.Tick += (o, e) => { t.Stop(); f.Continue = false; }; t.Start(); Dispatcher.PushFrame(f); }
         Wait(1.5); s.Snap(Path.Combine(dir, "studio-style.png")); Shot(Path.Combine(dir, "studio-screen.png")); int steps = 0; bool sorted = true;
         foreach (var now in s.ClickEverything()) { step = now; Wait(0.06); steps++; if (now == "cursor tab") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-cursor.png")); } if (now.StartsWith("kind ")) { sorted &= now == "kind " + model.Current.animal && s.Shown == model.Shelf(model.Current.animal).Count(); s.Snap(Path.Combine(dir, now.Replace(' ', '-') + ".png")); } if (now == "style Emoji") { Wait(0.4); s.Snap(Path.Combine(dir, "studio-emoji.png")); } if (bad != null) { Check(now, false, bad); break; } }
         Check("every button works", bad == null, steps + " presses"); Check("a tab shows its own kind of pet only", sorted);
-        step = "greeting"; string Hello(string id) { model.Select(id); Wait(0.05); return s.Greeting; } string said = Hello("midnight") + Hello("puppy") + Hello("bear") + Hello("fox") + Hello("frog"); Check("the bubble at the top speaks for the pet", said == "MEOW!WOOF!ROAR!YIP!RIBBIT!", said); model.Select("puppy"); Wait(0.3); s.Snap(Path.Combine(dir, "studio-woof.png"));
+        step = "greeting"; string Hello(string id) { model.Select(id); Wait(0.05); return s.Greeting; } string said = Hello("midnight") + Hello("puppy") + Hello("bear") + Hello("fox") + Hello("frog"); Check("the bubble at the top speaks for the pet", said == "MEOW!WOOF!ROAR!YIP!BRRR!", said); model.Select("puppy"); Wait(0.3); s.Snap(Path.Combine(dir, "studio-woof.png"));
         step = "laser tiles"; s.OpenTab(5); foreach (bool on in new[] { true, false }) { model.Laser = on; Wait(0.1); s.ScrollTo(300); Wait(0.2); s.Snap(Path.Combine(dir, on ? "studio-laser.png" : "studio-dot.png")); } s.OpenTab(0);
+        step = "heads"; s.Dress("parts"); foreach (var id in new[] { "midnight", "puppy", "bulldog", "panda", "frog" }) { model.Select(id); Wait(0.3); s.Snap(Path.Combine(dir, "head-" + id + ".png")); } s.Dress("yarn");
         step = "tray menu"; model.set.sounds = true; model.Laser = true; model.Select("bear");
         using (var m = Tray.Menu())
         {
@@ -342,6 +367,15 @@ static class SelfTest
         step = "own styles"; model.Select("fox"); model.Edit(x => x.fur = "3366FF"); model.Add(Style.Surprise(Animal.fox)); Wait(0.6); s.Snap(Path.Combine(dir, "studio-own.png"));
         foreach (bool red in new[] { true, false }) { Model.Red = red; Still.AppIcon(Style.Builtins[1], 256).Save(Path.Combine(dir, red ? "icon-yarn.png" : "icon-parts.png")); }
         step = "every setting"; int pressed = 0; foreach (var look in new[] { "parts", "yarn" }) { s.Dress(look); for (int i = 0; i < 6; i++) { pressed += s.ClickForm(i); Wait(0.05); } } Check("every setting moves", pressed > 100 && bad == null, pressed + " " + bad); Check("the design is remembered", model.set.look == "yarn"); s.Snap(Path.Combine(dir, "studio-after.png")); Check("own styles appear", model.custom.Count == 2 && bad == null, bad);
+        step = "tooltips"; string spoken = model.set.language, seen = ""; bool tipped = true; s.OpenTab(0);
+        foreach (var id in new[] { "km", "en" })
+        {
+            model.Speak(id); Wait(0.3); int n = 0; var tips = s.TipFonts(t => { Wait(0.05); if (n++ < 9) Studio.Snap(t, Path.Combine(dir, "tooltip-" + id + "-" + n + ".png")); });
+            tipped &= tips.Length > 7 && tips.All(x => x == Lang.Font); seen += id + " " + tips.Length + ": " + string.Join(" / ", tips.Distinct()) + "  ";
+        }
+        Check("tooltips have the font of the window", tipped, seen); model.Speak(spoken);
+        step = "stuck"; while (since.Elapsed.TotalSeconds < 11 || !IsHungAppWindow(frozen) && since.Elapsed.TotalSeconds < 20) Wait(0.2); for (int i = 0; i < 12; i++) { IsHungAppWindow(frozen); Wait(0.25); } int copies = 0; for (var g = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Ghost", null); g != IntPtr.Zero; g = FindWindowEx(IntPtr.Zero, g, "Ghost", null)) if (GetWindowRect(g, out var r) && r.X == corner.X && r.Y == corner.Y) copies++;
+        Check("a stuck pet gets no black box", IsHungAppWindow(frozen) && copies == 0, copies);
         step = "closing"; s.Close(); Wait(0.2); Check("closes", bad == null, bad); File.WriteAllText(Path.Combine(dir, "studio.txt"), log.ToString()); return ok;
     }
 }

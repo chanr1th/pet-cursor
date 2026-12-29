@@ -25,7 +25,7 @@ sealed class Style
     public Accessory accessory = Accessory.none;
     public string accessoryColor = "D8392F";
     public float chub = 1, head = 1, ears = 1, tail = 1, fluff = 1;
-    public string word = "MEOW!", emoji = "\U0001F438", imageFile = null;
+    public string word = "MEOW!", emoji = "\u26C4", imageFile = null;
     public bool flat = false;       // a pug's face, for dogs
     public bool bull = false;       // and with it, a bulldog's broad jaw
     public bool panda = false;      // dark legs, shoulders, ears and eye patches, for bears with dark points
@@ -51,7 +51,7 @@ sealed class Style
         new Style { id = "pug", name = "Pug", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "FFFFFF", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true },
         new Style { id = "bulldog", name = "Luiz", animal = Animal.dog, pattern = Pattern.patches, fur = "F0E7E1", fur2 = "A84C22", eye = "FFFFFF", pupil = "4A2817", pupilSize = 0.7f, eyeSize = 0.95f, inner = "A84C22", nose = true, chub = 1.4f, head = 1.16f, ears = 0.68f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
-        new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
+        new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "BRRR!" },      // a snowman. It was a frog once, and keeps the id for the people who chose it
     };
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     public string Title { get { var b = Builtins.FirstOrDefault(x => x.id == id); return b != null && b.name == name ? Lang.L("style." + id) : name; } }

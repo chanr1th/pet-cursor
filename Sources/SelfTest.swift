@@ -151,6 +151,10 @@ enum SelfTest {
             check("every move and style has a text", missing.isEmpty, missing.joined(separator: " "))
             Lang.use("en"); check("English stays as it was", Style.builtins.allSatisfy { $0.title == $0.name && $0.says == $0.word } && Animal.cat.label == "Cat" && L("menu.off") == "Turn Off" && L("cursor.login") == "Open when I log in")
             func finds(_ w: [String]) -> String? { Lang.match(w)?.id }
+            let heads = [("cat", Style.builtins.first { $0.id == "midnight" }), ("dog", Style.builtins.first { $0.id == "puppy" }), ("pug", Style.builtins.first { $0.id == "pug" }), ("bulldog", Style.builtins.first { $0.id == "bulldog" }), ("bear", Style.builtins.first { $0.id == "bear" }), ("panda", Style.builtins.first { $0.id == "panda" }), ("fox", Style.builtins.first { $0.id == "fox" }), ("bunny", Style.builtins.first { $0.id == "bunny" })]
+            check("the switch has the head of the pet, not always a cat's", heads.allSatisfy { k, s in s.map { Bit.kind($0) } == k })
+            let snow = Style.builtins.first { $0.id == "frog" }
+            check("the emoji pet is a snowman at first", snow?.emoji == "⛄" && Style().emoji == "⛄" && snow?.word == "BRRR!")
             let shout = Effects.bubbleFont(20, "\u{1798}"), next = (shout.fontDescriptor.object(forKey: .cascadeList) as? [NSFontDescriptor] ?? []).compactMap { $0.object(forKey: .family) as? String }
             check("Khmer is drawn in Nokora, or else in Hanuman, where they are installed", Lang.khmerFonts == ["Nokora", "Hanuman"] && next.starts(with: Lang.khmer), "\(next)")
             check("follows the computer", finds(["fr-CA"]) == "fr" && finds(["zh-CN"]) == "zh-Hans" && finds(["zh-Hans-SG"]) == "zh-Hans" && finds(["km_KH"]) == "km" && finds(["ko"]) == "ko" && finds(["xx", "ko-KR"]) == "ko" && finds(["es-MX"]) == nil && finds(["en-GB", "fr"]) == "en")

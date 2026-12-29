@@ -51,9 +51,7 @@ enum Bit {
             for x in [20 - 6 * f, 32 + 6 * f] { c.fill(oval(x, 39, 4.5, 4.5), with: .color(two)); c.stroke(oval(x, 39, 4.5, 4.5), with: rim, lineWidth: 1) }
             c.fill(p, with: .color(fur)); c.stroke(p, with: rim, lineWidth: 1)
         case .head: Bit.face(c, 26, 29, 0.62 + 0.5 * f, s)
-        case .ears:
-            let t = 30 - 25 * f
-            for x in [14.0, 38.0] as [CGFloat] { let e = poly([(x - 9, 42), (x, t), (x + 9, 42)]); line(e, .black.opacity(0.2), 6); line(e, fur, 4); c.fill(e, with: .color(fur)); c.fill(poly([(x - 4, 40), (x, t + 10), (x + 4, 40)]), with: .color(.hex(s.inner))) }
+        case .ears: Bit.ears(c, f, s)
         case .tail: let p = curve(CGPoint(x: 10, y: 42), CGPoint(x: 14 + 22 * f, y: 46), CGPoint(x: 22 + 22 * f, y: 40 - 10 * f), CGPoint(x: 18 + 18 * f, y: 34 - 26 * f)); line(p, .black.opacity(0.2), 9.5); line(p, fur, 8)
         case .fluff:
             let p = curve(CGPoint(x: 13, y: 40), CGPoint(x: 32, y: 43), CGPoint(x: 39, y: 30), CGPoint(x: 32, y: 15))
@@ -72,12 +70,88 @@ enum Bit {
             for p in [b, d] { line(p, .black.opacity(0.2), 6); line(p, k, 4); c.fill(p, with: .color(k)) }; c.fill(oval(26, 26, 6, 6), with: .color(k)); c.stroke(oval(26, 26, 6, 6), with: .color(.black.opacity(0.35)), lineWidth: 1.5)
         }
     }
+    private static func egg(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ turn: CGFloat = 0) -> Path {
+        Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2)).applying(CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180))
+    }
+    private static func shape(_ p: [(CGFloat, CGFloat)]) -> Path { Path { q in q.addLines(p.map { CGPoint(x: $0.0, y: $0.1) }); q.closeSubpath() } }
+    private static func flip(_ p: Path, _ middle: CGFloat = 0) -> Path { p.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * middle, ty: 0)) }
+    /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
+    static func kind(_ s: Style) -> String { s.isPug ? (s.bull == true ? "bulldog" : "pug") : s.isPanda ? "panda" : s.animal.rawValue }
+    private static func earColour(_ s: Style) -> Color { .hex(s.isPug || s.isPanda || s.animal == .dog && s.pattern == .patches ? s.fur2 : s.fur) }
+    private static func leftEar(_ kind: String) -> Path {
+        switch kind {
+        case "bunny": return egg(-6, -12, 3.6, 10, -8)
+        case "bear", "panda": return egg(-12.5, -11, 5, 5)
+        case "pug": return shape([(-7, -14), (-17.5, -11.5), (-15.5, -2)])
+        case "bulldog": return shape([(-9, -14), (-18, -12.5), (-17, -5)])
+        case "dog": return Path { p in
+            p.move(to: CGPoint(x: -8, y: -13)); p.addCurve(to: CGPoint(x: -19.5, y: -2), control1: CGPoint(x: -13, y: -16.5), control2: CGPoint(x: -19.5, y: -11))
+            p.addCurve(to: CGPoint(x: -15, y: 7.5), control1: CGPoint(x: -19.5, y: 4.5), control2: CGPoint(x: -17.5, y: 8)); p.addCurve(to: CGPoint(x: -8, y: -13), control1: CGPoint(x: -12, y: 6.5), control2: CGPoint(x: -12.5, y: -4)); p.closeSubpath()
+        }
+        default: return shape([(-17, -2), (-14, -23), (-3, -13)])
+        }
+    }
+    private static let foxHead = Path { p in
+        p.move(to: CGPoint(x: -18, y: -3)); p.addCurve(to: CGPoint(x: 18, y: -3), control1: CGPoint(x: -17, y: -18), control2: CGPoint(x: 17, y: -18))
+        p.addCurve(to: CGPoint(x: 0, y: 16), control1: CGPoint(x: 18, y: 7), control2: CGPoint(x: 7, y: 11)); p.addCurve(to: CGPoint(x: -18, y: -3), control1: CGPoint(x: -7, y: 11), control2: CGPoint(x: -18, y: 7)); p.closeSubpath()
+    }
+    /// The ears for the slider and the tab, on the square of 52.
+    private static func ears(_ c: GraphicsContext, _ f: CGFloat, _ s: Style) {
+        let k = kind(s), hue = earColour(s), r = 4.5 + 5 * f, t = 30 - 25 * f, ear: Path; var hole: Path?
+        switch k {
+        case "bear", "panda": ear = egg(14, 40 - r, r, r); if k == "bear" { hole = egg(14, 40 - r, r * 0.55, r * 0.55) }
+        case "bunny": let l = 9 + 11 * f; ear = egg(15, 45 - l, 5.5, l, -5); hole = egg(15, 45 - l, 2.6, l * 0.72, -5)
+        case "dog": let l = 10 + 9 * f; ear = egg(13, 8 + l, 6.5, l, 12)
+        case "pug", "bulldog": ear = shape([(23, 14), (5, 15), (9, 24 + 18 * f)])      // they fold down
+        default: ear = shape([(5, 42), (14, t), (23, 42)]); hole = shape([(10, 40), (14, t + 10), (18, 40)])
+        }
+        for e in [ear, flip(ear, 26)] {
+            c.stroke(e, with: .color(.black.opacity(0.2)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)); c.stroke(e, with: .color(hue), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)); c.fill(e, with: .color(hue))
+        }
+        if let h = hole { for e in [h, flip(h, 26)] { c.fill(e, with: .color(.hex(s.inner))) } }
+    }
+    /// The pet's head from the front, for the switches, the languages and the slider. Every kind has its own; an emoji is its own head.
     static func face(_ g: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ s: Style) {
-        var h = g; h.translateBy(x: x, y: y); h.scaleBy(x: z, y: z)
-        let e = Path { $0.addLines([(-17, -2), (-14, -23), (-3, -13), (3, -13), (14, -23), (17, -2)].map { CGPoint(x: $0.0, y: $0.1) }); $0.closeSubpath() }, o = Path(ellipseIn: CGRect(x: -18, y: -15, width: 36, height: 30))
-        for (p, k, w) in [(e, Color.black.opacity(0.22), 5.0), (o, .black.opacity(0.22), 2.4), (e, .hex(s.fur), 3)] { h.stroke(p, with: .color(k), style: StrokeStyle(lineWidth: w, lineJoin: .round)) }
-        h.fill(e, with: .color(.hex(s.fur))); h.fill(o, with: .color(.hex(s.fur)))
-        for m in [-7.5, 7.5] { h.fill(Path(ellipseIn: CGRect(x: m - 4.5, y: -4.5, width: 9, height: 9)), with: .color(.hex(s.eye))); h.fill(Path(ellipseIn: CGRect(x: m - 2.8, y: -2.8, width: 5.6, height: 5.6)), with: .color(.hex(s.pupil))) }
+        var h = g; h.translateBy(x: x, y: y); h.scaleBy(x: z, y: z); let k = kind(s)
+        if s.animal == .picture { if let i = Sticker.image(s) { h.draw(Image(decorative: i, scale: 1), in: CGRect(x: -22, y: -26, width: 44, height: 44)) }; return }
+        let fur = Color.hex(s.fur), two = Color.hex(s.fur2), inner = Color.hex(s.inner), black = Color.hex("1B1412"), shade = Color.black.opacity(0.22), hue = earColour(s), hang = s.animal == .dog
+        let ear = leftEar(k), head = k == "fox" ? foxHead : k == "bunny" ? egg(0, 4, 14.5, 11.5) : egg(0, 0, 18, 15)
+        func both(_ p: Path, _ c: Color) { h.fill(p, with: .color(c)); h.fill(flip(p), with: .color(c)) }
+        func rim(_ p: Path, _ c: Color, _ w: CGFloat) { for q in [p, flip(p)] { h.stroke(q, with: .color(c), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)) } }
+        func bow(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ d: (CGFloat, CGFloat)) -> Path { Path { $0.move(to: CGPoint(x: a.0, y: a.1)); $0.addQuadCurve(to: CGPoint(x: d.0, y: d.1), control: CGPoint(x: b.0, y: b.1)) } }
+        func eyes(_ ex: CGFloat, _ ey: CGFloat, _ r: CGFloat) { both(egg(-ex, ey, r, r), .hex(s.eye)); both(egg(-ex, ey, r * 0.62, r * 0.62), .hex(s.pupil)) }
+        func nose(_ ny: CGFloat, _ r: CGFloat, _ c: Color, mouth: Bool = true) {
+            let low = ny + r + 1.6
+            if mouth { rim(bow((0, ny), (0, ny + 1), (0, low)), black, 1); rim(bow((0, low), (-1.2, low + 1.8), (-3.4, low + 0.8)), black, 1) }
+            h.fill(egg(0, ny, r, r * 0.72), with: .color(c))
+        }
+        rim(ear, shade, 5); h.stroke(head, with: .color(shade), lineWidth: 2.4)
+        if !hang {
+            both(ear, hue); rim(ear, hue, 3)
+            if k == "fox" { both(shape([(-13.6, -10), (-13.2, -19), (-7.5, -13)]), inner) }; if k == "bear" { both(egg(-12.5, -11, 3, 3), inner) }; if k == "bunny" { both(egg(-6, -12, 1.9, 7.5, -8), inner) }
+        }
+        h.fill(head, with: .color(fur)); let whole = h; h.clip(to: head)
+        switch k {
+        case "fox": both(egg(-10.5, 10, 10.5, 7, 24), two); h.fill(egg(0, 13, 6, 5), with: .color(two))
+        case "panda": both(egg(-7.8, -0.5, 5.4, 6.8, 28), two)
+        case "bear": h.fill(egg(0, 7.5, 7.8, 5.8), with: .color(two))
+        case "pug": h.fill(egg(0, 8, 10.5, 9), with: .color(two)); h.stroke(bow((-4.5, -7.5), (0, -10.5), (4.5, -7.5)), with: .color(two), lineWidth: 1.4)
+        case "bulldog": both(egg(-14, -6, 10.5, 12), two)
+        case "dog": if s.pattern == .patches { h.fill(egg(8.5, -3, 8.5, 9), with: .color(two)) }; h.fill(egg(0, 8, 8, 6.5), with: .color(fur))
+        default: break
+        }
+        h = whole
+        switch k {
+        case "fox": eyes(7.5, -1.5, 4); nose(12.6, 2.9, black, mouth: false)
+        case "bunny": eyes(6.4, 3, 3.6); nose(7.6, 1.9, inner)
+        case "bear": eyes(7.5, -2.5, 3.9); nose(5, 3.1, black)
+        case "panda": eyes(7.4, -1, 3.3); nose(6, 3, black)
+        case "dog": eyes(7.2, -2.5, 4.2); nose(4.6, 3.7, black)
+        case "pug": eyes(8.6, -1.5, 5); nose(4.4, 3.5, black, mouth: false)
+        case "bulldog": eyes(8, -3, 4.3); both(egg(-4.9, 8.8, 5.8, 5), fur); rim(egg(-4.9, 8.8, 5.8, 5), shade, 1); nose(4, 4, black, mouth: false)
+        default: eyes(7.5, 0, 4.5)
+        }
+        if hang { rim(ear, shade, 4.4); both(ear, hue); rim(ear, hue, 3) }
     }
 }
 struct BitView: View {
