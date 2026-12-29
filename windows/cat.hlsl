@@ -60,7 +60,7 @@ float3 coat(int part, float T, float dorsal, float side, float hh, float f, floa
         if (part >= 3 && part <= 8) m = 1;
         if (part == 0) m = smoothstep(.60, .63, T + .05 * dorsal + .015 * abs(frac(dorsal * 7) - .5));
         if (part == 1) m = 1 - smoothstep(.42, .50, T);
-        if (part == 2 && hh > 0 && f > 0) { float2 e = float2(abs(l) - .455, uu + .02); e = float2(e.x * .82 + e.y * .57, e.y * .82 - e.x * .57); float a = atan2(e.x, e.y); m = smoothstep(.0, .07, 1 + .025 * abs(frac(a * 3) - .5) - length(e / float2(.27, .35))); }
+        if (part == 2 && hh > 0 && f > 0) { float2 e = float2(abs(l) - .475, uu + .065); e = float2(e.x * .79 + e.y * .61, e.y * .79 - e.x * .61); float a = atan2(e.x, e.y); m = smoothstep(.0, .07, 1 + .025 * abs(frac(a * 3) - .5) - length(e / float2(.25, .395))); }
     } else if (pat == 4) {
         if (part >= 7 && part <= 9) m = 1;
         if (part == 4 || part == 6) m = smoothstep(.45, 1.0, T);
@@ -149,14 +149,14 @@ float combed(float2 o, float r, float aa) {
 float2 spot(float f, float l, float up) { return u.headF.xy * f + u.headL.xy * l + u.headU.xy * up; }
 // How far to the left and up q is on the front of the muzzle.
 float2 muzzle(float2 q) {
-    float2 a = u.headL.xy, b = u.headU.xy; q -= u.headF.xy * 1.08; float w = a.x * b.y - a.y * b.x; w = w < 0 ? min(w, -.3) : max(w, .3);
+    float2 a = u.headL.xy, b = u.headU.xy; q -= u.headF.xy * 1.24; float w = a.x * b.y - a.y * b.x; w = w < 0 ? min(w, -.3) : max(w, .3);
     return float2(q.x * b.y - q.y * b.x, a.x * q.y - a.y * q.x) / w;
 }
 // How far q is from the line of the lips: down from the nose, and to both sides around the muzzle, where the corners go up. The far side is out of sight.
 float lips(float2 q) {
-    float d = u.headF.z > -.1 ? seg(q, spot(1.15, 0, -.34), spot(1.14, 0, -.44)) : 1e3;
+    float d = u.headF.z > -.1 ? seg(q, spot(1.31, 0, -.44), spot(1.30, 0, -.55)) : 1e3;
     [unroll] for (int i = -1; i <= 1; i += 2) if (u.headF.z * .8 + u.headL.z * i * .6 > 0) {
-        float2 a = spot(1.14, 0, -.44), b = spot(1.10, i * .11, -.50), c = spot(1.02, i * .21, -.49), e = spot(.94, i * .29, -.42);
+        float2 a = spot(1.30, 0, -.55), b = spot(1.26, i * .11, -.61), c = spot(1.17, i * .21, -.60), e = spot(1.07, i * .29, -.53);
         d = min(d, min(seg(q, a, b), min(seg(q, b, c), seg(q, c, e))));
     }
     return d;
@@ -210,6 +210,7 @@ float4 shade(float2 at) {
         col = coat(part, T, dorsal, w.info.w, hh, f, l, uu);
         if (u.p3.z == 1 && part == 7) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.w > 1 ? u.fur.rgb : u.fur2.rgb;                       // bear muzzle
+        if (furry && part == 12) col *= lerp(float3(.945, .92, .88), float3(1, 1, 1), smoothstep(.1, .75, nrm.z + .9 * nrm.y));      // a panda's is white, with a soft shade under it
         if (part == 8 && u.p3.z != 4) {                                        // inside of the ear
             float d = w.info.w > 0 ? dEar : dEar2, low = u.p3.z == 3 ? 1.0 : smoothstep(.12, .5, T);
             col = lerp(col, u.inner.rgb, cover(d + 2.9, aa * 2) * smoothstep(.15, .4, vF.z) * low);
@@ -266,7 +267,7 @@ float4 shade(float2 at) {
         }
         float fa = aa / u.headC.w * 1.2;
         if (u.p2.x > .03) {                                                     // open mouth
-            float k = u.p2.x; float2 g = furry ? muzzle(hq) + float2(0, .47) : float2(l, uu + .42);
+            float k = u.p2.x; float2 g = furry ? muzzle(hq) + float2(0, .58) : float2(l, uu + .42);
             float top = furry ? .03 - .55 * min(abs(g.x), .11) : .12 * k, hang = furry ? .14 * k : 0;                       // a panda's opens under its upper lip
             if (furry) col = lerp(col, float3(.17, .12, .12), cover(max(length(g / float2(.23, .32 * k + .03)) - 1, (g.y - top) / .2) * .2, fa));      // its lower lip
             float mth = max(length(g / float2(.20, (furry ? .32 : .30) * k)) - 1, (g.y - top) / .2) * .2;
@@ -288,8 +289,8 @@ float4 shade(float2 at) {
     }
     col = lerp(col, straw(sip.x, sip.y, aa), cover(sip.x, aa));
     if ((u.p2.z > 0 || u.p3.z == 1 || u.p3.z == 4) && isHead && vF.z > -.25) { // nose, sits on the muzzle tip
-        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? 1.36 : (u.p3.z == 3 ? 1.12 : .97));
-        float2 c = u.headC.xy + (vF.xy * reach - vU.xy * (reach > 1.05 ? .24 : .26)) * u.headC.w;
+        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? 1.36 : (u.p3.z == 3 ? (furry ? 1.29 : 1.12) : .97));
+        float2 c = u.headC.xy + (vF.xy * reach - vU.xy * (furry ? .35 : reach > 1.05 ? .24 : .26)) * u.headC.w;
         float2 g = (p - c) / u.headC.w; float3 nc = reach > 1.05 ? float3(.1, .07, .07) : float3(.93, .50, .55);
         float w2 = (reach > 1.05 ? .15 : .085) * max(.55, abs(vF.z)), h2 = reach > 1.05 ? .11 : .06;
         col = lerp(col, nc, cover((length(g / float2(w2, h2)) - 1) * h2, aa / u.headC.w));
