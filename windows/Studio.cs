@@ -58,7 +58,7 @@ sealed class Studio : Window
     readonly Image stage = new Image { Stretch = Stretch.Fill }, badge = new Image { Width = 36, Height = 36, VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel side = new StackPanel { Margin = new Thickness(14) }, gallery = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(20, 0, 20, 14) };
     readonly ScrollViewer shelf = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, panel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly List<Button> looks = new List<Button>(), kinds = new List<Button>();
+    readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly Popup more = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; readonly Button other; readonly TextBlock chosen; readonly Border rest; DateTime folded; readonly List<Button> looks = new List<Button>(), kinds = new List<Button>();
     static readonly string[,] Names = { { "edit.coat", "coat" }, { "edit.face", "pupilSize" }, { "edit.shape", "ears" }, { "edit.extras", "extras" }, { "edit.sticker", "edge" }, { "tab.cursor", "size" } }; static readonly int[] Tabs = { 0, 1, 2, 3, 4, 5 };
     readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>();
     WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
@@ -83,12 +83,23 @@ sealed class Studio : Window
         head.Children.Add(new TextBlock { Text = "Pet Cursor", FontSize = 17, FontWeight = FontWeights.Bold, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         // The kinds of pet. They decide which styles and toys there are to choose from.
         var herd = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
-        foreach (var a in new[] { Animal.cat, Animal.dog, Animal.fox, Animal.bunny, Animal.bear, Animal.picture })
+        TextBlock Word() => new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        Button Kind(Animal a, double round, double side)
         {
-            var t = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var b = Bare(new Border { Height = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(11, 0, 11, 0), Child = t }, () => model.Visit(a));
-            b.Tag = a; kinds.Add(b); herd.Children.Add(b); words.Add(() => { t.Text = L(a == Animal.picture ? "group.other" : "animal." + a); AutomationProperties.SetName(b, L("edit.character") + ": " + t.Text); });
+            var t = Word(); var b = Bare(new Border { Height = 28, CornerRadius = new CornerRadius(round), Padding = new Thickness(side, 0, side, 0), Child = t }, () => { more.IsOpen = false; model.Visit(a); });
+            b.Tag = a; kinds.Add(b); words.Add(() => { t.Text = L("animal." + a); AutomationProperties.SetName(b, L("edit.character") + ": " + t.Text); }); return b;
         }
+        foreach (var a in new[] { Animal.cat, Animal.dog, Animal.bear }) herd.Children.Add(Kind(a, 14, 11));
+        // The rest of them are in a list that drops down.
+        var list = new StackPanel { MinWidth = 116 }; foreach (var a in Rest) { var b = Kind(a, 9, 11); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.MouseEnter += (o, e) => Mark(b, true); b.MouseLeave += (o, e) => Mark(b, false); list.Children.Add(b); }
+        rest = new Border { CornerRadius = new CornerRadius(13), BorderBrush = Toy.B("000000", 0.14), BorderThickness = new Thickness(1), Padding = new Thickness(5), Margin = new Thickness(0, 6, 0, 0), Child = list };
+        System.Windows.Documents.TextElement.SetFontFamily(rest, FontFamily); System.Windows.Documents.TextElement.SetForeground(rest, Toy.B("111111")); KeyboardNavigation.SetTabNavigation(rest, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetDirectionalNavigation(rest, KeyboardNavigationMode.Cycle);
+        rest.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { more.IsOpen = false; other.Focus(); e.Handled = true; } };
+        chosen = Word(); var arrow = new Path { Data = Geometry.Parse("M0,0 L4,4 8,0"), Stroke = Toy.B("111111"), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2, 0, 0) };
+        var both2 = new StackPanel { Orientation = Orientation.Horizontal }; both2.Children.Add(chosen); both2.Children.Add(arrow);
+        other = Bare(new Border { Height = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(11, 0, 10, 0), Child = both2 }, () => { if ((DateTime.UtcNow - folded).TotalSeconds >= 0.25) more.IsOpen = true; });
+        herd.Children.Add(other); words.Add(Choose);
+        more.PlacementTarget = other; more.Child = rest; more.Closed += (o, e) => folded = DateTime.UtcNow; more.Opened += (o, e) => (kinds.FirstOrDefault(b => Rest.Contains(model.Current.animal) && (Animal)b.Tag == model.Current.animal) ?? (Button)list.Children[0]).Focus();
         head.Children.Add(Pocket(herd, 16, 14));
 
         // The big preview
@@ -189,7 +200,7 @@ sealed class Studio : Window
         var d = new Microsoft.Win32.SaveFileDialog { FileName = "my-language.json", Filter = "JSON|*.json" }; if (d.ShowDialog(this) != true) return;
         Try(() => { System.IO.File.WriteAllText(d.FileName, Lang.Template()); System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + d.FileName + "\""); Tell(L("language.created")); });
     }
-    void Play(Act a) { act = a; Colours(); if (a == Act.play) { anim.who = model.Current.animal; anim.toys = Toys.Read(model.set.toy, anim.who); } anim.play(a, true); }
+    void Play(Act a) { act = a; Colours(); if (a == Act.play) { anim.suits = Toys.Of(model.Current); anim.toys = Toys.Read(model.set.toy, anim.suits); } anim.play(a, true); }
     /// The chosen design colours the whole window.
     void Colours()
     {
@@ -227,12 +238,23 @@ sealed class Studio : Window
         return thumbs[s.Key] = Source(ThumbPicture(s, 144));
     }
 
+    /// The kinds of pet that are not used as often.
+    static readonly Animal[] Rest = { Animal.fox, Animal.bunny, Animal.picture };
+    void Mark(Button b, bool under) => ((Border)b.Content).Background = (Animal)b.Tag == model.Current.animal ? Brushes.White : under ? Toy.B("000000", 0.06) : Brushes.Transparent;
+    /// The button of the list shows which of its pets you have, or else that there are others.
+    void Choose()
+    {
+        var a = model.Current.animal; bool on = Rest.Contains(a); chosen.Text = L(on ? "animal." + a : "group.other"); ((Border)other.Content).Background = on ? Brushes.White : Brushes.Transparent;
+        AutomationProperties.SetName(other, L("edit.character") + ": " + chosen.Text); AutomationProperties.SetItemStatus(other, on ? L("state.on") : "");
+    }
+
     void Refresh()
     {
         var s = model.Current; power.IsChecked = model.set.enabled; power.Words.Text = L(model.set.enabled ? "state.on" : "state.off"); power.Redraw();
         foreach (var b in looks) { bool on = (string)b.Tag == "yarn" == Toy.Yarn(model); var f = (Border)b.Content; f.Background = on ? Brushes.White : Brushes.Transparent; f.Child.InvalidateVisual(); AutomationProperties.SetName(b, L("look.title") + ": " + L("look." + b.Tag)); AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); }
-        foreach (var b in kinds) { bool on = (Animal)b.Tag == s.animal; ((Border)b.Content).Background = on ? Brushes.White : Brushes.Transparent; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); }
-        if (act == Act.play && anim.who != s.animal) Play(act);        // another pet, another toy
+        foreach (var b in kinds) { Mark(b, false); AutomationProperties.SetItemStatus(b, (Animal)b.Tag == s.animal ? L("state.on") : ""); }
+        Choose(); rest.Background = Toy.B(Toy.Card(model));
+        if (act == Act.play && anim.suits != Toys.Of(s)) Play(act);        // another pet, another toy
         delete.Visibility = s.IsBuiltin ? Visibility.Collapsed : Visibility.Visible; bone.IsEnabled = s.animal != Animal.picture;
         Colours(); string face = s.Key + model.set.look; if (shown != face) { shown = face; badge.Source = Source(Still.Badge(s, 72)); sign.Stop(); sign.Start(); }
         var list = model.Shelf(s.animal).ToList(); string now = model.set.look + s.id + string.Join("\n", list.Select(x => x.Key));
@@ -263,7 +285,7 @@ sealed class Studio : Window
         var s = model.Current;
         bool pic = s.animal == Animal.picture; int open = pic && tab > 0 && tab < 4 ? 0 : tab; card.Background = Toy.B(Toy.Card(model));
         for (int i = 0; i < tabs.Length; i++) { var b = (Border)tabs[i].Content; b.Background = Toy.B(i == open ? Toy.Accent(model) : Toy.Card(model)); b.Child.InvalidateVisual(); tabs[i].Visibility = pic && i > 0 && i < 4 ? Visibility.Collapsed : Visibility.Visible; AutomationProperties.SetName(tabs[i], L(Names[i, 0])); AutomationProperties.SetItemStatus(tabs[i], i == open ? L("state.on") : ""); }
-        string need = open == 5 ? $"cursor {model.set.look} {s.animal}" : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
+        string need = open == 5 ? $"cursor {model.set.look} {s.animal} {s.Panda}" : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
         if (need != form)
         {
             string was = Keyboard.FocusedElement is FrameworkElement k && side.IsAncestorOf(k) ? AutomationProperties.GetName(k) : ""; form = need; side.Children.Clear(); updates.Clear();
@@ -283,7 +305,7 @@ sealed class Studio : Window
         b.TextChanged += (o, e) => { if (!filling) model.Edit(s => put(s, b.Text)); }; updates.Add(s => { if (b.Text != get(s)) b.Text = get(s); }); Row(t, b);
     }
     /// Choices as pictures of the character itself.
-    void Pick(string t, string[] names, Func<Style, int> get, Action<Style, int> put, Action<Style, int> picture = null)
+    void Pick(string t, string[] names, Func<Style, int> get, Action<Style, int> put)
     {
         var grid = new UniformGrid { Columns = 4 }; var tiles = new List<Tuple<Button, Border, TextBlock, Image>>();
         for (int i = 0; i < names.Length; i++)
@@ -296,7 +318,7 @@ sealed class Studio : Window
             for (int i = 0; i < tiles.Count; i++)
             {
                 bool on = get(s) == i; var x = tiles[i]; x.Item2.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); x.Item3.Foreground = Toy.B(on ? Toy.Ink(model) : "111111"); x.Item3.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(x.Item1, on ? L("state.on") : "");
-                var c = s.Copy(); (picture ?? put)(c, i); c.id = c.name = ""; x.Item4.Source = Thumb(c);
+                var c = s.Copy(); put(c, i); c.id = c.name = ""; x.Item4.Source = Thumb(c);
             }
         });
         Row(t, grid); grid.Margin = new Thickness(0, 0, -6, 6);
@@ -336,7 +358,6 @@ sealed class Studio : Window
         {
             Words(L("edit.name"), x => x.Title, (x, v) => { if (v != x.Title) x.name = v; });
             var note = Note(L("edit.copyNote")); updates.Add(x => note.Visibility = x.IsBuiltin ? Visibility.Visible : Visibility.Collapsed);
-            Pick(L("edit.character"), Skin.AnimalLabels, x => (int)x.animal, (x, i) => { var a = (Animal)i; if (x.word == Skin.Word(x.animal)) x.word = Skin.Word(a); if (a == Animal.fox) x.fluff = 2.4f; else if (x.animal == Animal.fox) x.fluff = 1; x.animal = a; }, (x, i) => { x.animal = (Animal)i; if (x.animal == Animal.picture && string.IsNullOrEmpty(x.imageFile) && string.IsNullOrEmpty(x.emoji)) x.emoji = "\U0001F438"; });
             if (s.animal == Animal.picture)
             {
                 Words(L("edit.emoji"), x => x.emoji, (x, v) => { x.emoji = Last(v); x.imageFile = null; });
@@ -399,13 +420,13 @@ sealed class Studio : Window
 
     void ToyTiles()
     {
-        var grid = new UniformGrid { Columns = 3 }; var who = model.Current.animal;
-        foreach (var k in new[] { Plaything.none, Plaything.any }.Concat(Toys.For[who]))
+        var grid = new UniformGrid { Columns = 3 }; var suits = Toys.Of(model.Current);
+        foreach (var k in new[] { Plaything.none, Plaything.any }.Concat(suits))
         {
-            string name = L("toy." + k); var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); p.Children.Add(new Image { Source = Source(Toys.Picture(k, 92, who)), Width = 46, Height = 46 }); p.Children.Add(l);
+            string name = L("toy." + k); var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); p.Children.Add(new Image { Source = Source(Toys.Picture(k, 92, suits)), Width = 46, Height = 46 }); p.Children.Add(l);
             var f = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 4, 3, 5), Child = p }; var b = Bare(f, () => { model.set.toy = k.ToString(); model.SaveSoon(); if (k != Plaything.none) Play(Act.play); Fill(); });     // show it at once
             b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, L("toy.title") + ": " + name); grid.Children.Add(b);
-            updates.Add(s => { bool on = Toys.Read(model.set.toy, who) == k; f.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); l.Foreground = on ? Ink : Dark; l.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); });
+            updates.Add(s => { bool on = Toys.Read(model.set.toy, suits) == k; f.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); l.Foreground = on ? Ink : Dark; l.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); });
         }
         Row(L("toy.title"), grid); grid.Margin = new Thickness(0, 0, -6, 6); Note(L("toy.note"));
     }
@@ -427,6 +448,13 @@ sealed class Studio : Window
     public void Dress(string look) { foreach (var b in looks) if ((string)b.Tag == look) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
     public void OpenLanguages(bool open) { if (open) globe.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else talk.IsOpen = false; }
     public bool LanguagesOpen => talk.IsOpen;
+    public void OpenMore() => other.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    public bool MoreOpen => more.IsOpen;
+    public string Chosen => chosen.Text;
+    /// The kinds of pet in the row, and those in the list that drops down.
+    public string Kinds => string.Join(" ", kinds.Where(b => !Rest.Contains((Animal)b.Tag)).Select(b => b.Tag)) + " | " + string.Join(" ", ((StackPanel)rest.Child).Children.OfType<Button>().Select(b => b.Tag));
+    public FrameworkElement More => rest;
+    public bool Offers(string toy) => Inside(side).OfType<TextBlock>().Any(x => x.Text == L(toy));
     public int Shown => gallery.Children.Count;
     /// For the tests: presses every tile, colour and switch, and moves every slider of a tab. Returns how many.
     public int ClickForm(int i)

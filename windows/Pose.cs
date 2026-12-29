@@ -31,7 +31,8 @@ struct Pose
 {
     public V3 hip, chest, head, fl, fr, hl, hr, tailBase;
     public float headYaw, headPitch, headRoll, earBack, tailUp, tailCurl, tailSide, tailSideCurl, rollX, rollY, lift, hipR, chestR, eyeOpen, mouth, tuck, squash, tailWave;
-    public float air, pant, drool, slurp;       // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = almost on the ground), and the mouth pulling it back in
+    public float air, pant, drool, slurp;       // only a pug shows these: breathing in (+) and out (-), tongue out, how far the drool hangs down (1 = as far as it goes), and the mouth pulling it back in
+    public V3 jowlL, jowlR;     // how far a bulldog's loose cheeks have swung away from where they hang. The animator moves these itself, so they have no speed below
     public float shades, ribbon, lid, gaze, straw;     // what some games need: sunglasses and a big bow (1 = on), an eyelid hanging down (0 to 1), eyes looking to the left (1) or right (-1), and a glass of juice between the paws (its size)
 
     public static readonly Pose Rest = new Pose {
@@ -72,6 +73,7 @@ sealed class Animator
     public float t, time;
     public Pose pose = Pose.Rest;
     Pose motion;                    // how fast every joint is moving
+    V3 flapL, flapR; float spun;    // and how fast the jowls are, and how far it had spun
     public float turnRate, push;    // set by the follower: turning speed, and speeding up (+) or braking (-)
     public float heading = -2.3f;   // ground angle; 0 = right, -pi/2 = towards the viewer
     public float phase;             // walk cycle
@@ -81,7 +83,7 @@ sealed class Animator
     float blinkAt = 2, twitchAt = 3, rest;      // rest: how long it has been standing or sitting around
     bool resting => act == Act.idle || act == Act.sit;
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
-    public Animal who;                  // what a surprise has to suit
+    public Plaything[] suits = Toys.For[Animal.cat];     // what a surprise is picked from
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
 
     public bool finished => act.Duration() is float d && t >= d;
@@ -98,9 +100,9 @@ sealed class Animator
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
-        if (a == Act.play) toy = toys.Pick(who);
+        if (a == Act.play) toy = toys.Pick(suits);
     }
-    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; }
+    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; flapL = flapR = default; spun = spin; }
 
     public void step(float dt)
     {
@@ -130,8 +132,22 @@ sealed class Animator
         if (act == Act.roll) { pose.rollY = goal.rollY; motion.rollY = 0; }
         pose.straw = toy == Plaything.juice ? toyShow : 0;
         pose.squash = clamp(pose.squash, -0.22f, 0.2f); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon);
-        pose.earBack = clamp(pose.earBack, -0.15f, 1);
+        pose.earBack = clamp(pose.earBack, -0.15f, 1); jiggle(min(dt, 0.05f));
         if (act != Act.roll) { pose.tailUp = max(-0.35f, pose.tailUp); pose.tailCurl = max(-0.12f, pose.tailCurl); }
+    }
+
+    /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
+    void jiggle(float dt) {
+        if (dt <= 0) return;
+        float turn = turnRate + wrapAngle(spin - spun) / dt, high = pose.head.z - 23; spun = spin;
+        V3 v = motion.head + new V3(push * 90, (turn + motion.headYaw) * 34 + motion.headRoll * 16 - motion.rollX * high, motion.lift + motion.squash * pose.head.z + motion.headPitch * 16 - (act == Act.roll ? rollSpeed * 18 : 0));
+        float Lag(float x) => -6 * (float)Math.Tanh(x * 0.0085f); V3 goal = new V3(Lag(v.x), Lag(v.y), Lag(v.z));
+        swing(ref pose.jowlL, ref flapL, goal, 17, dt); swing(ref pose.jowlR, ref flapR, goal, 15.5f, dt);      // never quite in step
+    }
+    static void swing(ref V3 x, ref V3 u, V3 goal, float w, float dt) {
+        int steps = Math.Max(1, (int)Math.Ceiling(dt * 240)); float h = dt / steps;
+        for (int n = 0; n < steps; n++) { u = (u + (goal - x) * (w * w * h)) * (1 / (1 + 0.36f * w * h)); x += u * h; }
+        if (x.Length > 9) x *= 9 / x.Length;
     }
 
     public EyeMode eyes
@@ -238,7 +254,7 @@ sealed class Animator
         switch (act) {
         case Act.sit: case Act.loading: case Act.sleep: p.headYaw = max(-0.5f, min(0.5f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
         break; case Act.idle: p.headYaw = max(-0.25f, min(0.25f, look));
-        break; case Act.play when toy == Plaything.juice || toy == Plaything.bored: p.headYaw += max(-0.4f, min(0.4f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
+        break; case Act.play when toy == Plaything.juice || toy == Plaything.bored || toy == Plaything.bamboo: p.headYaw += max(-0.4f, min(0.4f, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide;
         break; default: break;
         }
         if (act == Act.idle || act == Act.walk || act == Act.run) {
@@ -256,7 +272,7 @@ sealed class Animator
     }
 
     static float during(float x, float from, float to) => smooth((x - from) / 0.15f) * (1 - smooth((x - to) / 0.15f));
-    /// What a pug does when nothing happens: a sticky thread of drool sinks almost to the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
+    /// What a pug does when nothing happens: a sticky thread of drool sinks towards the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
     void linger(ref Pose p) {
         float r = rest % 12.5f, sink = clamp01((r - 1.4f) / 2.9f), left = 1;
         for (int n = 0; n < 3; n++) { float q = (r - 4.6f) / 0.38f - n; left -= 0.34f * smooth(q * 1.5f); if (q > 0 && q < 1) p.slurp = sin(q * PI); }

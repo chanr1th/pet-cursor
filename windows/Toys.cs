@@ -7,13 +7,13 @@ using System.Linq;
 using static M;
 
 /// What the character plays with when it is left alone. The same as Toys.swift on the Mac.
-enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, ball, juice, bored }
+enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored }
 
 struct Spot { public V3 p; public float turn; public bool back; public float hold; public V3 face; }      // hold: how much it sticks to the nose or the mouth, which this pose has at `face`
 
 static class Toys
 {
-    public static readonly Plaything[] Real = { Plaything.yarn, Plaything.mouse, Plaything.feather, Plaything.laser, Plaything.fish, Plaything.bone, Plaything.ball, Plaything.juice, Plaything.bored };
+    public static readonly Plaything[] Real = { Plaything.yarn, Plaything.mouse, Plaything.feather, Plaything.laser, Plaything.fish, Plaything.bone, Plaything.bamboo, Plaything.ball, Plaything.juice, Plaything.bored };
     /// What suits each animal. Juice and being bored are for everybody, and a picture can be anything.
     public static readonly Dictionary<Animal, Plaything[]> For = new Dictionary<Animal, Plaything[]>
     {
@@ -24,9 +24,12 @@ static class Toys
         [Animal.bear] = new[] { Plaything.fish, Plaything.ball, Plaything.juice, Plaything.bored },
         [Animal.picture] = Real,
     };
-    /// The chosen toy, or the first one of an animal that it doesn't suit.
-    public static Plaything Read(string s, Animal a) => Enum.TryParse(s, out Plaything p) && (p == Plaything.none || p == Plaything.any || For[a].Contains(p)) ? p : For[a][0];
-    public static Plaything Pick(this Plaything p, Animal a) => p == Plaything.any ? For[a][Math.Min(For[a].Length - 1, (int)random(0, For[a].Length))] : p == Plaything.none ? For[a][0] : p;
+    static readonly Plaything[] Panda = { Plaything.bamboo, Plaything.fish, Plaything.juice, Plaything.bored };
+    /// What suits one character: a panda is a bear, but it would rather have bamboo.
+    public static Plaything[] Of(Style s) => s.Panda ? Panda : For[s.animal];
+    /// The chosen toy, or the first one that suits the pet.
+    public static Plaything Read(string s, Plaything[] suits) => Enum.TryParse(s, out Plaything p) && (p == Plaything.none || p == Plaything.any || suits.Contains(p)) ? p : suits[0];
+    public static Plaything Pick(this Plaything p, Plaything[] suits) => p == Plaything.any ? suits[Math.Min(suits.Length - 1, (int)random(0, suits.Length))] : p == Plaything.none ? suits[0] : p;
 
     /// One tap of the ball: from which side, how far along, and whether it flies up this time.
     static void Bat(float t, out float side, out float q, out bool high) { float c = t / 0.75f; int n = (int)c; side = n % 2 == 0 ? 1 : -1; q = frac(c); high = n % 5 == 4; }
@@ -36,6 +39,12 @@ static class Toys
     {
         float u = t % 8; sip = 0; level = 1; for (int n = 0; n < 3; n++) { float q = clamp01((u - 0.5f - 1.3f * n) / 1.05f); sip += sin(q * PI); level -= 0.29f * smooth(q); }
         level += 0.87f * smooth((u - 5.9f) / 1.1f); down = smooth((u - 4.5f) / 0.5f) * (1 - smooth((u - 7.2f) / 0.6f));
+    }
+    /// Three big bites of bamboo, a moment to chew with delight, and there is a new stalk. `left`: how much of it there is, `down`: it is out of the mouth.
+    public static void Munch(float t, out float bite, out float left, out float down)
+    {
+        float u = t % 7.4f; bite = 0; left = 1; for (int n = 0; n < 3; n++) { float q = clamp01((u - 0.5f - 1.35f * n) / 1.1f); bite += sin(q * PI); left -= 0.27f * smooth(q); }
+        left += 0.81f * smooth((u - 5.5f) / 0.9f); down = smooth((u - 4.7f) / 0.5f) * (1 - smooth((u - 6.6f) / 0.6f));
     }
     /// How far the sigh of a bored one has come, 0 to 1.
     static float Sigh(float t) => clamp01((t % 9 - 5.6f) / 2.2f);
@@ -82,6 +91,8 @@ static class Toys
                 else { float k = smooth((u - 6) / 0.5f); s.p = V3.Mix(floor, low, k); s.turn = 1.05f * k; }
                 s.face = held; break;
             }
+            case Plaything.bamboo:          // eaten from the top, held in both paws
+                Munch(t, out float bite, out _, out float away); s.hold = 1; s.face = new V3(24, 0, 52); s.p = s.face + new V3(0, 0, -13 * away + sin(t * 17) * 0.5f * bite); s.turn = 0.4f - 0.16f * away + sin(t * 17) * 0.02f * bite; break;
             case Plaything.ball:            // four times up from the nose, down to the floor, and back up with a paw
             {
                 float u = t % 6.6f; V3 nose = new V3(30, 0, 80), floor = new V3(44, 0, 10); s.face = nose; s.turn = t * 2.2f; s.hold = u < 3.2f ? 1 : u < 5.7f ? 1 - clamp01((u - 3.2f) / 0.7f) : clamp01((u - 5.7f) / 0.9f);
@@ -203,6 +214,13 @@ static class Toys
                 }
                 break;
             }
+            case Plaything.bamboo:
+            {
+                Munch(t, out float bite, out _, out float down); float sway = sin(t * 1.9f), chew = sin(t * 17), u = t % 7.4f, full = Between(u, 4.7f, 6.2f);
+                p.hip = new V3(-8, 0, 17); p.chest = new V3(1, sway * 0.5f, 37); p.head = new V3(6, sway * 1.2f, 61 + 1.5f * down - 1.4f * bite + 0.5f * chew * (bite + full)); p.hipR = 18.5f; p.chestR = 14.5f; p.headPitch = -0.06f - 0.1f * bite + 0.24f * down; p.headRoll = sway * (0.05f + 0.07f * down);
+                p.fl = new V3(24, 6, z - 14 + chew * 0.4f * bite); p.fr = new V3(24, -6, z - 20 + chew * 0.4f * bite); p.hl = new V3(12, 14, 5); p.hr = new V3(12, -14, 5); p.mouth = 0.3f * bite * (0.6f + 0.4f * chew) + full * (0.14f + 0.12f * chew);
+                p.tailBase = new V3(-13, 0, -10); p.tailUp = -0.1f; p.tailSide = 0.85f + sway * 0.12f; p.tailSideCurl = 0.25f; break;
+            }
             case Plaything.ball:
             {
                 float u = t % 6.6f, q = frac(u / 0.8f); bool up = u < 3.35f || u > 6;
@@ -263,6 +281,7 @@ static class Toys
             case Plaything.laser: return t % 7 > 3.5f && t % 7 < 4.2f;
             case Plaything.fish: return t % 6.4f > 2.6f && t % 6.4f < 5.3f;
             case Plaything.bone: return t % 6.6f > 0.6f && t % 6.6f < 3.2f;
+            case Plaything.bamboo: return t % 7.4f > 4.8f && t % 7.4f < 6.2f;
             case Plaything.juice: return t % 8 > 5 && t % 8 < 6.3f;
             default: return false;
         }
@@ -277,7 +296,7 @@ static class Toys
         p.X += s.hold * (to.X - face.X); p.Y += s.hold * (to.Y - face.Y); low.X += s.hold * (to.X - face.X);        // the nose and the mouth are somewhere else on every animal
         float turn = s.turn * (cos(h) <= 0 ? -1 : 1); if (a.toy == Plaything.juice) { p = P(f.cup.x, f.cup.y); turn = f.lean; }
         float far = max(0.4f, 1 - s.p.z / 90), w = a.toy == Plaything.fish || a.toy == Plaything.bone ? 26 : 19;
-        if (a.toy != Plaything.juice && a.toy != Plaything.bored && a.toy != Plaything.laser) using (var b = new SolidBrush(Color.FromArgb((int)(clamp01(0.15f * k * far) * 255), 0, 0, 0))) g.FillEllipse(b, low.X - w / 2 * far + 2, low.Y - 4, w * far, 6.5f * far);
+        if (a.toy != Plaything.juice && a.toy != Plaything.bored && a.toy != Plaything.laser && a.toy != Plaything.bamboo) using (var b = new SolidBrush(Color.FromArgb((int)(clamp01(0.15f * k * far) * 255), 0, 0, 0))) g.FillEllipse(b, low.X - w / 2 * far + 2, low.Y - 4, w * far, 6.5f * far);
         if (a.toy == Plaything.feather)     // the string goes up and fades
         {
             var top = new PointF(120 + (p.X - 120) * 0.45f, Rig.CanvasH - 4); PointF Q(float q) => new PointF(p.X + (top.X - p.X) * q * q, p.Y + (top.Y - p.Y) * q);
@@ -348,6 +367,18 @@ static class Toys
                 var o = Keep(new GraphicsPath()); foreach (var (x, y, from) in new[] { (10.4f, 3.1f, 189), (10.4f, -3.1f, 57), (-10.4f, -3.1f, 9), (-10.4f, 3.1f, -123) }) o.AddArc(x - 3.9f, y - 3.9f, 7.8f, 7.8f, from, -246); o.CloseFigure();
                 Edge(o); Fill(o, "F8E9CB"); Line(o, "A9845A", 0.9f); Line(Keep(Arc(P(-6, 0.9f), P(0, 1.8f), P(5, 1))), "FFFFFF", 1.4f, 0.8f); Line(Keep(Arc(P(9.6f, -3), P(11.6f, -4.2f), P(12.2f, -2.2f))), "D3B183", 1); Line(Keep(Arc(P(-12, 3.4f), P(-10.4f, 4.6f), P(-9.4f, 3))), "D3B183", 1); break;
             }
+            case Plaything.bamboo:          // hangs down from the mouth, which is at (0, 0). It gets shorter from the top
+            {
+                var st = g.Save(); Munch(t, out float bite, out float left, out _); if (f == null) { g.RotateTransform(-36); g.TranslateTransform(0, 14.5f); left = 0.8f; bite = 0; }
+                float foot = -9 - 26 * left; var stalk = Keep(new GraphicsPath()); stalk.AddLine(-2.7f, -0.5f, -2.7f, foot); stalk.AddLine(2.7f, foot, 2.7f, -0.5f); stalk.CloseFigure(); var leaves = new List<GraphicsPath>();
+                foreach (var (y, turn, n) in new[] { (foot + 5, 1.15f, 13f), (foot + 5, -0.75f, 10f), (foot + 14, -1.25f, 12f) }) if (y < -4)
+                { var p = Keep(new GraphicsPath()); p.AddBezier(P(0, 0), P(-3.4f, n * 0.3f), P(-2.6f, n * 0.75f), P(0, n)); p.AddBezier(P(0, n), P(2.6f, n * 0.75f), P(3.4f, n * 0.3f), P(0, 0)); p.CloseFigure(); using (var m = new Matrix()) { m.Translate(0, y); m.Rotate(turn * 57.29578f); m.Translate(0, 2); p.Transform(m); } leaves.Add(p); }
+                Edge(leaves.Concat(new[] { stalk }).ToArray()); foreach (var p in leaves) Fill(p, "4F9A3A"); Fill(stalk, "8CC152");
+                var shine = Keep(new GraphicsPath()); shine.AddLine(-1.1f, -1.6f, -1.1f, foot + 1.2f); Line(shine, "C6E590", 1.2f);
+                for (float y = foot + 5; y < -2; y += 9) { var ring = Keep(new GraphicsPath()); ring.AddLine(-2.9f, y, 2.9f, y); Line(ring, "4E8230", 1.3f); }
+                for (int i = 0; i < 4 && bite > 0.05f; i++) { float q = frac(t * 1.5f + i * 0.27f); using (var b = new SolidBrush(Color.FromArgb((int)(255 * bite * (1 - q)), Style.Rgb(i % 2 == 0 ? "8CC152" : "4F9A3A")))) g.FillEllipse(b, (i - 1.5f) * (2.5f + 5 * q) - 1.1f, 1 - 16 * q * q - 1.1f, 2.2f, 2.2f); }
+                g.Restore(st); break;
+            }
             case Plaything.ball:
             {
                 var o = Keep(Oval(0, 0, 10, 10)); Edge(o); Fill(o, "FBFAF6"); var st = g.Save(); g.SetClip(o, CombineMode.Intersect); int n = 0;
@@ -384,15 +415,15 @@ static class Toys
         }
         foreach (var p in all) p.Dispose();
     }
-    /// For the tiles in the settings. A surprise shows the first four toys of the animal.
-    public static Bitmap Picture(Plaything toy, int px, Animal a)
+    /// For the tiles in the settings. A surprise shows the first four toys that suit the pet.
+    public static Bitmap Picture(Plaything toy, int px, Plaything[] suits)
     {
         var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(b))
         {
             Effects.Setup(g, px, px / 38f);
             void Put(Plaything k, float x, float y, float z) { var st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(z, z); g.TranslateTransform(k == Plaything.mouse ? 3 : 0, k == Plaything.feather ? 9 : k == Plaything.mouse ? -3 : k == Plaything.juice ? -4.5f : k == Plaything.bored ? -2 : 0); k.Paint(g, 0.1f); g.Restore(st); }
-            if (toy == Plaything.any) for (int i = 0; i < 4; i++) Put(For[a][i], i % 2 == 0 ? 10.3f : 27.7f, i < 2 ? 28 : 9.5f, 0.52f);
+            if (toy == Plaything.any) for (int i = 0; i < 4; i++) Put(suits[i], i % 2 == 0 ? 10.3f : 27.7f, i < 2 ? 28 : 9.5f, 0.52f);
             else if (toy == Plaything.none) using (var n = Round(Color.FromArgb(90, 0, 0, 0), 1.7f)) { g.DrawEllipse(n, 9.9f, 9.9f, 18.2f, 18.2f); g.DrawLine(n, 12.6f, 12.6f, 25.4f, 25.4f); }
             else Put(toy, 19, 19, toy == Plaything.juice ? 0.93f : 1.05f);
         }
@@ -407,7 +438,7 @@ static class Toys
             g.Clear(Style.Rgb("F4F4F2"));
             for (int n = 0; n < Real.Length; n++)
             {
-                var a = new Animator { heading = n % 2 == 0 ? -2.35f : -0.8f, toys = Real[n] }; a.play(Act.play); var s = Style.Builtins[new[] { 1, 0, 6, 5, 8, 9, 7, 10, 10 }[n]];
+                var a = new Animator { heading = n % 2 == 0 ? -2.35f : -0.8f, toys = Real[n] }; a.play(Act.play); var s = Style.Builtins[new[] { 1, 0, 6, 5, 8, 10, 9, 7, 11, 11 }[n]];
                 for (int k = 0; k < cols; k++) { for (int i = 0; i < 21; i++) a.step(1 / 60f); using (var to = new Surface(cw, chh)) { Still.Live(to, a, s, cw / 240f); Native.GdiFlush(); g.DrawImage(to.bmp, k % 9 * cw, (n * 2 + k / 9) * chh); } }
             }
             o.Save(path, ImageFormat.Png);
