@@ -10,11 +10,11 @@ static class Effects
     static readonly FontFamily Bubble = new[] { "Comic Sans MS", "Segoe Print", "Segoe UI Black", "Segoe UI" }.Select(n => { try { return new FontFamily(n); } catch (ArgumentException) { return null; } }).FirstOrDefault(f => f != null) ?? FontFamily.GenericSansSerif;
 
     /// The hand-written font only knows European letters, and GDI+ doesn't look for others by itself.
-    static FontFamily BubbleFor(string s)
+    public static FontFamily BubbleFor(string s)
     {
         foreach (char c in s ?? "")
         {
-            string n = c >= 0x3040 && c < 0x3100 ? "Yu Gothic UI" : c >= 0x2E80 && c < 0xA000 || c >= 0xFF00 && c < 0xFFEF ? (Lang.Now.code.StartsWith("ja") ? "Yu Gothic UI" : "Microsoft YaHei") : c >= 0xAC00 && c < 0xD7B0 ? "Malgun Gothic" : c >= 0x0900 && c < 0x0E00 ? "Nirmala UI" : c >= 0x0E00 && c < 0x0F00 ? "Leelawadee UI" : null;
+            string n = c >= 0x3040 && c < 0x3100 ? "Yu Gothic UI" : c >= 0x2E80 && c < 0xA000 || c >= 0xFF00 && c < 0xFFEF ? (Lang.Now.code.StartsWith("ja") ? "Yu Gothic UI" : "Microsoft YaHei") : c >= 0xAC00 && c < 0xD7B0 ? "Malgun Gothic" : c >= 0x0900 && c < 0x0E00 ? "Nirmala UI" : c >= 0x0E00 && c < 0x0F00 ? "Leelawadee UI" : c >= 0x1780 && c < 0x1800 ? Lang.KhmerFont : null;
             if (n == null) continue;
             lock (fonts) { if (!fonts.TryGetValue(n, out var f)) { try { f = new FontFamily(n); } catch (ArgumentException) { f = FontFamily.GenericSansSerif; } fonts[n] = f; } return f; }
         }
@@ -38,9 +38,18 @@ static class Effects
     public static void Draw(Graphics g, Animator a, RigFrame f, Style s, bool bones = false)
     {
         float t = a.t, hx = f.head.x, hy = f.head.y, top = f.earTop.y; var accent = Style.Rgb(s.accent);
-        if (a.toyShow > 0.02f) Toys.Draw(g, a, f);
+        if (a.toyShow > 0.02f) Toys.Draw(g, a, f, s);
+        void Hearts(float now, int count)       // they rise on both sides of the head, one after the other
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float k = now - i * 0.16f; if (k <= 0 || k >= 1) continue;
+                Heart(g, hx + (i % 2 == 0 ? 1 : -1) * (17 + i * 4) + Sin(k * 8) * 2, top - 8 + 34 * k, 5.5f + i % 3 * 1.6f, Fade(accent, 1 - k * k), Fade(White, 1 - k * k));
+            }
+        }
         switch (a.act)
         {
+            case Act.treat: Hearts((t - 4.25f) / 1.05f, 3); break;
             case Act.leftPaw: case Act.rightPaw: case Act.bothPaws:
             {
                 float k = (t - 0.09f) / 0.3f; if (k <= 0 || k >= 1) break;
@@ -74,11 +83,7 @@ static class Effects
             }
             case Act.purr:
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    float k = t / 1.5f - i * 0.16f; if (k <= 0 || k >= 1) continue;
-                    Heart(g, hx + (i % 2 == 0 ? 1 : -1) * (17 + i * 4) + Sin(k * 8) * 2, top - 8 + 34 * k, 5.5f + i % 3 * 1.6f, Fade(accent, 1 - k * k), Fade(White, 1 - k * k));
-                }
+                Hearts(t / 1.5f, 4);
                 float v = Sin(t * 45);
                 foreach (int side in new[] { -1, 1 }) for (int i = 0; i < 2; i++)
                     {

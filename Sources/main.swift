@@ -59,7 +59,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func openMenu() {
         if let p = panel { p.close(); return }
         guard let b = item.button else { return }
-        let v = CatMenu(model: model, yarnOut: overlay.yarn.present, throwYarn: { [weak self] in self?.panel?.close(); self?.yarn() }, customize: { [weak self] in self?.panel?.close(); self?.openStudio() }, quit: { NSApp.terminate(nil) })
+        let v = CatMenu(model: model, yarnOut: overlay.yarn.present, treat: { [weak self] in self?.panel?.close(); self?.overlay.treat() }, throwYarn: { [weak self] in self?.panel?.close(); self?.yarn() }, customize: { [weak self] in self?.panel?.close(); self?.openStudio() }, quit: { NSApp.terminate(nil) })
         let p = MenuPanel(v, under: b) { [weak self] in self?.panel = nil; self?.item.button?.highlight(false) }
         panel = p; p.makeKeyAndOrderFront(nil); DispatchQueue.main.async { p.makeFirstResponder(nil); b.highlight(self.panel != nil) }      // no ring around the first slider until Tab is pressed
     }

@@ -85,6 +85,31 @@ enum SelfTest {
         check("the bamboo gets eaten, and there is a new one", stalk.left == 1 && stub.left < 0.25 && stub.left > 0 && fresh2.left > 0.98 && fresh2.bite < 0.01 && fresh2.down < 0.01, "\(stub.left) \(fresh2.left)")
         let full = Plaything.drink(0), little = Plaything.drink(4.6), refill = Plaything.drink(7.99)
         check("the juice goes down, and the glass is filled again", full.level == 1 && little.level < 0.2 && little.level > 0 && refill.level > 0.98 && refill.sip < 0.01 && refill.down < 0.01, "\(little.level) \(refill.level)")
+        // Treats
+        func who(_ id: String) -> Style { Style.builtins.first { $0.id == id }! }
+        func likes(_ what: Plaything, _ l: [String]) -> Bool { l.allSatisfy { Plaything.treat(who($0)) == what } }
+        check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", likes(.fish, ["midnight", "voltpaw", "fox", "bunny", "frog"]) && likes(.bone, ["puppy", "pug", "bulldog"]) && likes(.bamboo, ["bear", "panda"]))
+        f = fresh(); _ = run(60, f) { _, _ in at(500, 500) }; let slept = f.anim.act == .sleep; f.feed()
+        var heard = 0, always = true
+        for i in 0..<325 { var m = at(500, 500); m.leftClicks = i % 40 == 7 ? 1 : 0; m.scroll = i % 50 == 9 ? 4 : 0; f.step(1 / 60, m); if f.cue == .treat { heard += 1 }; always = always && f.anim.act == .treat }
+        check("wakes up for a treat, and clicks don't take it away", slept && always, f.anim.act.rawValue); check("three bites can be heard", heard == 3, "\(heard)")
+        _ = run(1, f) { _, _ in at(500, 500) }; check("and then it goes on as before", f.anim.act == .idle && f.anim.toyShow < 0.02, f.anim.act.rawValue)
+        f = fresh(); f.feed(); _ = run(1, f) { _, _ in at(500, 500) }; s = run(1.6, f) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) }; check("a hard shake does take it away", s.contains(.fall))
+        f = fresh(); _ = run(0.5, f) { t, _ in at(500, 500 + 500 * t) }; f.feed(); _ = run(1, f) { _, _ in at(500, 750) }; check("nobody eats with their back to you", sin(f.anim.heading) < 0, "\(f.anim.heading)")
+        do {
+            f = fresh(); f.feed(); var stalls = 0, busy = 0, far: CGFloat = 0
+            for i in 0..<100 {
+                let q = Double(i) / 60 * 2.2, p = f.pos
+                f.step(1 / 60.0, at(500 + CGFloat(400 * sin(q)), 900 - CGFloat(400 * cos(q))))
+                if f.anim.act == .treat { busy += 1 }
+                if i > 30 { far = max(far, f.gap); if hypot(f.pos.x - p.x, f.pos.y - p.y) < 2 { stalls += 1 } }
+            }
+            check("glides along while eating", stalls == 0 && busy == 100 && far < 260, "\(stalls) \(busy) \(far)")
+            var rest: Float = 1, body: Float = 0, less = true
+            for i in 0..<700 { let now = Plaything.eat(Float(i) / 125).left; less = less && now <= rest + 1e-5; rest = now }
+            let a = Animator(); a.play(.treat); for _ in 0..<340 { a.step(1 / 60); body = max(body, simd_length(a.pose.head), simd_length(a.pose.fl), simd_length(a.pose.hl)) }
+            let end = Plaything.eat(Plaything.meal); check("a treat gets smaller with every bite, until nothing is left", Plaything.eat(0).left == 1 && less && end.left == 0 && end.bite < 0.01 && body < 95, "\(body)")
+        }
         func cues(_ secs: Double, _ g: (Double, Int) -> MouseSample) -> [Act] { let f = fresh(); var l: [Act] = []; for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); if let c = f.cue { l.append(c) } }; return l }
         check("one sound per click", cues(1) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m } == [.leftPaw])
         check("one sound per scroll", cues(1) { _, _ in var m = at(500, 500); m.scroll = 4; return m } == [.roll])
@@ -98,6 +123,9 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["PETCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
+            let l = Model(), off = !l.lasers; l.showDot = false; l.hidePointer = false; l.lasers = true
+            check("the laser is remembered, and brings the dot back", off && l.showDot && l.hidePointer && Model().lasers); l.showDot = false; let dark = l.lasers; l.showDot = true; l.lasers = false
+            check("without a dot there is no laser", !dark && !Model().lasers)
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
             a.save(); let b = Model(); check("custom style survives a restart", b.custom == a.custom && b.current == a.current)
@@ -116,15 +144,25 @@ enum SelfTest {
             try? fm.removeItem(at: old); try? fm.removeItem(at: new)
         }
         if let en = Lang.english {     // only inside the finished app, where the language files are
-            let ids = Lang.all.filter { $0.file == nil }.map(\.id); check("ships five languages", Set(ids).isSuperset(of: ["en", "zh-Hans", "fr", "ja", "es"]), "\(ids)")
+            let ids = Lang.all.filter { $0.file == nil }.map(\.id); check("ships five languages", Set(ids).isSuperset(of: ["en", "zh-Hans", "fr", "km", "ko"]), "\(ids)")
             for l in Lang.all where l.file == nil && l.id != "en" { let gone = en.texts.keys.filter { Language.base($0) == $0 && l.texts[$0] == nil }; check("\(l.name) is complete", gone.isEmpty, gone.joined(separator: " ")) }
             var missing: [String] = []; func need(_ k: String) { if en.texts[k] == nil { missing.append(k) } }
             Act.allCases.forEach { need("move.\($0.rawValue)") }; Plaything.allCases.forEach { need("toy.\($0.rawValue)") }; Animal.allCases.forEach { need("animal.\($0.rawValue)") }; Pattern.allCases.forEach { need("pattern.\($0)") }; Accessory.allCases.forEach { need("wear.\($0.rawValue)") }; Power.allCases.forEach { need("power.\($0.rawValue)") }; Style.builtins.forEach { need("style.\($0.id)") }
             check("every move and style has a text", missing.isEmpty, missing.joined(separator: " "))
             Lang.use("en"); check("English stays as it was", Style.builtins.allSatisfy { $0.title == $0.name && $0.says == $0.word } && Animal.cat.label == "Cat" && L("menu.off") == "Turn Off" && L("cursor.login") == "Open when I log in")
             func finds(_ w: [String]) -> String? { Lang.match(w)?.id }
-            check("follows the computer", finds(["fr-CA"]) == "fr" && finds(["zh-CN"]) == "zh-Hans" && finds(["zh-Hans-SG"]) == "zh-Hans" && finds(["es_MX"]) == "es" && finds(["ja"]) == "ja" && finds(["xx", "ja-JP"]) == "ja" && finds(["en-GB", "fr"]) == "en")
+            let heads = [("cat", Style.builtins.first { $0.id == "midnight" }), ("dog", Style.builtins.first { $0.id == "puppy" }), ("pug", Style.builtins.first { $0.id == "pug" }), ("bulldog", Style.builtins.first { $0.id == "bulldog" }), ("bear", Style.builtins.first { $0.id == "bear" }), ("panda", Style.builtins.first { $0.id == "panda" }), ("fox", Style.builtins.first { $0.id == "fox" }), ("bunny", Style.builtins.first { $0.id == "bunny" })]
+            check("the switch has the head of the pet, not always a cat's", heads.allSatisfy { k, s in s.map { Bit.kind($0) } == k })
+            let snow = Style.builtins.first { $0.id == "frog" }
+            check("the emoji pet is a snowman at first", snow?.emoji == "⛄" && Style().emoji == "⛄" && snow?.word == "BRRR!")
+            let shout = Effects.bubbleFont(20, "\u{1798}"), next = (shout.fontDescriptor.object(forKey: .cascadeList) as? [NSFontDescriptor] ?? []).compactMap { $0.object(forKey: .family) as? String }
+            check("Khmer is drawn in Nokora, or else in Hanuman, where they are installed", Lang.khmerFonts == ["Nokora", "Hanuman"] && next.starts(with: Lang.khmer), "\(next)")
+            check("follows the computer", finds(["fr-CA"]) == "fr" && finds(["zh-CN"]) == "zh-Hans" && finds(["zh-Hans-SG"]) == "zh-Hans" && finds(["km_KH"]) == "km" && finds(["ko"]) == "ko" && finds(["xx", "ko-KR"]) == "ko" && finds(["es-MX"]) == nil && finds(["en-GB", "fr"]) == "en")
             check("Traditional Chinese readers don't get Simplified", finds(["zh-Hant-TW"]) == nil && finds(["zh-HK"]) == nil)
+            func spoken(_ id: String) -> Language? { Lang.all.first { $0.id == id } }
+            var typed = who("puppy"), blank = who("puppy"); typed.word = "Hi"; blank.word = " "
+            check("every pet says hello in its own way, in every language", who("puppy").greets(en) == "WOOF!" && who("midnight").greets(en) == "MEOW!" && who("bear").greets(en) == "ROAR!" && who("puppy").greets(spoken("ko")) == spoken("ko")?.texts["word.woof"]
+                && who("puppy").greets(spoken("km")) != who("midnight").greets(spoken("km")) && typed.greets(spoken("fr")) == "Hi" && blank.greets(en) == "WOOF!")
             Lang.use("fr"); var mine = Style.builtins[8]; let shown = mine.title; mine.id = "X"; mine.name = "Bear"; mine.word = "Hello"
             check("built-in styles are translated, own names and words are not", shown == "Ours" && mine.title == "Bear" && mine.says == "Hello" && Style.builtins[8].says == "GROAR !")
             check("a copy of a copy keeps its name", Model.copyName("Ours") == "Ours à moi" && Model.copyName("Ours à moi") == "Ours à moi")
@@ -142,8 +180,8 @@ enum SelfTest {
                 check("the language is remembered", { _ = Model(); return Lang.now?.id == l?.id }()); let had = Lang.all.count; _ = try? Lang.add(u); check("adding it again replaces it", Lang.all.count == had)
                 try? FileManager.default.removeItem(at: Lang.folder); m.language = ""
                 check("yarn is the first design", m.look == .yarn); m.look = .parts; check("the chosen design is remembered", Model().look == .parts); m.look = .yarn
-                var gone = 0; let bar = NSStatusBar.system.statusItem(withLength: 24); var p: MenuPanel? = bar.button.map { MenuPanel(CatMenu(model: m, yarnOut: false, throwYarn: {}, customize: {}, quit: {}), under: $0) { gone += 1 } }
-                let z = p?.frame.size ?? .zero; check("the menu has a size and can take keys", z.width == 336 && z.height > 400 && z.height < 620 && p?.canBecomeKey == true, "\(z)")
+                var gone = 0; let bar = NSStatusBar.system.statusItem(withLength: 24); var p: MenuPanel? = bar.button.map { MenuPanel(CatMenu(model: m, yarnOut: false, treat: {}, throwYarn: {}, customize: {}, quit: {}), under: $0) { gone += 1 } }
+                let z = p?.frame.size ?? .zero; check("the menu has a size and can take keys", z.width == 336 && z.height > 400 && z.height < 680 && p?.canBecomeKey == true, "\(z)")
                 p?.close(); p?.close(); check("the menu closes once", gone == 1, "\(gone)"); p = nil; NSStatusBar.system.removeStatusItem(bar)
             }
             Lang.use("en")
@@ -373,7 +411,7 @@ enum SelfTest {
                 shot(Studio(model: m, tab: tab), "\(l.id)-\(k.rawValue)-\(tab)", CGSize(width: 940, height: 730)) { m.language = l.id }       // switched while open
             } }
             m.selected = "frog"; shot(Studio(model: m, tab: 2), "\(l.id)-emoji", CGSize(width: 940, height: 730))
-            for (k, id) in [(Look.yarn, "marmalade"), (.parts, "midnight")] { m.look = k; m.selected = id; shot(LanguagePicker(model: m) {}, "\(l.id)-picker-\(k.rawValue)"); shot(CatMenu(model: m, yarnOut: false, throwYarn: {}, customize: {}, quit: {}), "\(l.id)-menu-\(k.rawValue)") }
+            for (k, id) in [(Look.yarn, "marmalade"), (.parts, "midnight")] { m.look = k; m.selected = id; shot(LanguagePicker(model: m) {}, "\(l.id)-picker-\(k.rawValue)"); shot(CatMenu(model: m, yarnOut: false, treat: {}, throwYarn: {}, customize: {}, quit: {}), "\(l.id)-menu-\(k.rawValue)") }
             for s in Style.builtins.filter({ ["midnight", "voltpaw", "novahound"].contains($0.id) }) { if let i = Still.image(s, act: .meow, t: 0.5, scale: 2) { Still.png(i, "\(dir)/\(l.id)-says-\(s.id).png") } }
         }
         (m.language, m.selected, m.look) = was

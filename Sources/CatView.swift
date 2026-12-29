@@ -62,6 +62,9 @@ final class CatView: NSView {
         case .stretch, .wake: sx = 1 + sin(min(1, t) * .pi) * 0.22; sy = 2 - sx
         case .loading: rot = sin(T * 3) * 0.15
         case .play: rot = left * 0.08 + sin(T * 8) * 0.1; y = abs(sin(T * 4)) * 7; sy = 1 + sin(T * 8) * 0.05; sx = 2 - sy
+        case .treat:
+            let now = Plaything.eat(a.t), bite = CGFloat(now.bite), joy = now.left < 0.02
+            y = joy ? abs(sin(T * 7)) * 6 : 0; sy = 1 - 0.09 * bite + (joy ? sin(T * 14) * 0.03 : 0); sx = 2 - sy; rot = left * 0.05 * bite
         default: sy = 1 + sin(T * 2.4) * 0.025; sx = 2 - sy
         }
         let D: CGFloat = 78 * u

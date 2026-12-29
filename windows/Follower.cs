@@ -41,7 +41,7 @@ sealed class Follower
         if (idle < wasIdle) nextStretch = random(12, 17);
         if (idle == 0 || m.typed) { if (calm > 0) { playFrom = random(11, 14); playFor = random(14, 20); } calm = 0; } else calm += dt;
         shrink += ((m.small ? 0.62 : 1) - shrink) * (1 - Math.Exp(-12 * dt));
-        double k = size * shrink; var act = anim.act;
+        double k = size * shrink; var act = anim.act; bool eating = act == Act.treat && !anim.finished; float ate = anim.t;
 
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if (dx != 0)
@@ -69,8 +69,9 @@ sealed class Follower
         }
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
         else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
-        bool locked = (act == Act.fall || act == Act.purr) && !anim.finished;
-        if (!locked)
+        if (eating) wanted = cos(anim.heading) <= 0 ? -2.35f : -0.8f;       // nobody eats with their back to you
+        bool locked = (act == Act.fall || act == Act.purr || eating) && !anim.finished;
+        if (!locked || eating)
         {
             float turn = wrapAngle(wanted - anim.heading);
             // Turn around through the front, so the face stays in view.
@@ -83,7 +84,7 @@ sealed class Follower
         var g = Rig.ProjectGround(cos(anim.heading) * 33, sin(anim.heading) * 33);
         double ex = m.p.x - g.x * k - pos.x, ey = m.p.y - (g.y * k - 1) - pos.y, err = hypot(ex, ey), speed = 0;
         gap = dist;
-        // Busy spinning or purring: stay put, but glide along if the pointer leaves.
+        // Busy spinning, purring or eating: stay put, but glide along if the pointer leaves.
         double pullIn = locked ? Math.Max(0, 1 - 90 / Math.Max(err, 1)) : 1;
         if (pullIn > 0)
         {
@@ -106,6 +107,7 @@ sealed class Follower
             if (s == Act.fall) { anim.heading = cos(anim.heading) <= 0 ? -2.75f : -0.4f; wanted = anim.heading; }
             Hit(s);
         }
+        else if (eating) { }        // clicks don't take its treat away, only a shake does
         else if (m.leftClicks > 0) Hit(Act.leftPaw);
         else if (m.rightClicks > 0) Hit(Act.rightPaw);
         else if (m.otherClicks > 0) Hit(Act.bothPaws);
@@ -136,6 +138,9 @@ sealed class Follower
         anim.gait = anim.act == Act.run ? (float)Math.Min(3.4, Math.Max(2, unit / 120)) : (float)Math.Min(2.6, Math.Max(1.1, unit / 55));
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
+        if (eating && anim.act == Act.treat && Toys.Crunch(ate, anim.t)) cue = Act.treat;
     }
     public void jump(P2 p) { pos = p; last = p; trail = null; }
+    /// Here is a treat. Whatever it was doing can wait.
+    public void feed() { anim.play(Act.treat, true); idle = calm = 0; nextStretch = random(12, 17); }
 }

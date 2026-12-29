@@ -9,7 +9,7 @@ using System.Threading;
 /// Short sounds for what the cat does. The files are made by promo/sound.py and live inside the .exe.
 static class Sounds
 {
-    public static readonly string[] Names = new[] { "tap", "tap2", "roll", "purr", "fall" }.Concat(Enum.GetNames(typeof(Animal)).Select(a => "voice-" + a)).ToArray();
+    public static readonly string[] Names = new[] { "tap", "tap2", "roll", "purr", "fall", "munch" }.Concat(Enum.GetNames(typeof(Animal)).Select(a => "voice-" + a)).ToArray();
     static string Name(Act a, Animal n)
     {
         switch (a)
@@ -18,6 +18,7 @@ static class Sounds
             case Act.rightPaw: return "tap2";
             case Act.roll: case Act.purr: case Act.fall: return a.ToString();
             case Act.meow: return "voice-" + n;
+            case Act.treat: return "munch";
             default: return null;
         }
     }
@@ -65,9 +66,19 @@ static class Sounds
         }
         ThreadPool.QueueUserWorkItem(_ => { try { Out(n, volume); } finally { lock (began) playing--; } });      // waking the speakers must never stall the cat
     }
+    /// Bluetooth headphones doze off when it is quiet, and miss the start of what comes next. A short bark would be over before they are awake.
+    /// So half a second that nobody can hear goes first. It isn't pure silence, because some headphones sleep through that.
+    public static short[] Rouse(short[] s, uint rate)
+    {
+        int lead = (int)rate / 2; var r = new Random(1); var o = new short[lead + s.Length + lead / 2]; for (int i = 0; i < o.Length; i++) o[i] = (short)r.Next(-6, 7);
+        s.CopyTo(o, lead); return o;
+    }
+    static DateTime ended;
     static bool Out(string n, double volume)
     {
         var w = Load(n); var f = w.f; var s = Array.ConvertAll(w.samples, x => (short)(x * volume));
+        bool quiet; lock (began) quiet = (DateTime.UtcNow - ended).TotalSeconds > 2;
+        if (quiet && n.StartsWith("voice-") && SystemVolume.Dozing()) s = Rouse(s, f.rate);      // a click that comes late would be worse than none
         if (waveOutOpen(out var h, -1, ref f, IntPtr.Zero, IntPtr.Zero, 0) != 0) return false;      // no speakers
         var pin = GCHandle.Alloc(s, GCHandleType.Pinned); int size = Marshal.SizeOf(typeof(Header)); var hdr = Marshal.AllocHGlobal(size);
         try
@@ -78,7 +89,12 @@ static class Sounds
             while ((((Header)Marshal.PtrToStructure(hdr, typeof(Header))).flags & 1) == 0 && DateTime.UtcNow < end) Thread.Sleep(15);
             return true;
         }
-        finally { waveOutReset(h); waveOutUnprepareHeader(h, hdr, size); waveOutClose(h); pin.Free(); Marshal.FreeHGlobal(hdr); }
+        finally { lock (began) ended = DateTime.UtcNow; waveOutReset(h); waveOutUnprepareHeader(h, hdr, size); waveOutClose(h); pin.Free(); Marshal.FreeHGlobal(hdr); }
+    }
+    /// For the tests: how many seconds of a sound are loud enough to notice.
+    public static double Heard(string n)
+    {
+        var w = Load(n); int k = (int)w.f.rate / 100; return Enumerable.Range(0, w.samples.Length / k).Count(i => Math.Sqrt(w.samples.Skip(i * k).Take(k).Average(x => (double)x * x)) > 1000) / 100.0;
     }
     /// For the tests: the sounds that are missing or empty.
     public static string[] Broken() => Names.Where(n => { try { var w = Load(n); return w.samples.Length < 1000 || w.f.bits != 16; } catch (IOException) { return true; } }).ToArray();

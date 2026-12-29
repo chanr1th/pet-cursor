@@ -22,6 +22,7 @@ static class Program
     {
         string After(string flag) { int i = Array.IndexOf(args, flag); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         if (After("--guard") is string pid) return Guard(int.Parse(pid));
+        Native.DisableProcessWindowsGhosting();      // when the computer is so busy that the pet gets stuck, Windows would put a copy in its place: with a black box behind it
         bool testing = args.Any(a => a.EndsWith("test") || a == "--sheet" || a == "--icon");
         try
         {
@@ -88,10 +89,10 @@ sealed class Tray : NativeWindow, IDisposable
     {
         model = m; overlay = o; app = a; CreateHandle(new CreateParams());
         Native.RegisterHotKey(Handle, 1, 0x4000 | 1 | 2 | 4, 'C');       // Ctrl + Alt + Shift + C
-        icon = new NotifyIcon { Text = "Pet Cursor", ContextMenuStrip = new ContextMenuStrip { ImageScalingSize = new Size(28, 28) } };
+        icon = new NotifyIcon { Text = "Pet Cursor", ContextMenuStrip = Menu() };
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenStudio(); };
-        icon.ContextMenuStrip.Opening += (s, e) => { Fill(icon.ContextMenuStrip.Items); e.Cancel = false; };
-        Fill(icon.ContextMenuStrip.Items); Draw(); icon.Visible = true; model.Changed += Draw;
+        icon.ContextMenuStrip.Opening += (s, e) => { Fill(icon.ContextMenuStrip, model, overlay, OpenStudio, app.Shutdown); e.Cancel = false; };
+        Fill(icon.ContextMenuStrip, model, overlay, OpenStudio, app.Shutdown); Draw(); icon.Visible = true; model.Changed += Draw;
     }
     protected override void WndProc(ref Message m) { if (m.Msg == 0x312) model.Toggle(!model.set.enabled); base.WndProc(ref m); }
 
@@ -101,17 +102,22 @@ sealed class Tray : NativeWindow, IDisposable
         var s = model.Current; if (drawn == s.Key) return; drawn = s.Key;
         using (var b = Still.Head(s, Math.Max(16, SystemInformation.SmallIconSize.Width))) { var h = b.GetHicon(); icon.Icon = Icon.FromHandle(h); if (handle != IntPtr.Zero) Native.DestroyIcon(handle); handle = h; }
     }
-    void Fill(ToolStripItemCollection l)
+    public static ContextMenuStrip Menu() => new ContextMenuStrip { ImageScalingSize = new Size(28, 28), Renderer = new Ticks() };
+    static readonly Font khmer = new Font(Lang.KhmerFont, SystemFonts.MenuFont.SizeInPoints);
+    public static void Fill(ContextMenuStrip m, Model model, Overlay overlay, Action open, Action quit)
     {
-        void Add(string t, Action a, bool on = false, string keys = null, bool ok = true) => l.Add(new ToolStripMenuItem(t, null, (s, e) => a()) { Checked = on, ShortcutKeyDisplayString = keys, Enabled = ok });
+        var l = m.Items; m.Font = Lang.Now.code.StartsWith("km") ? khmer : null;      // null is the font of all menus
+        void Add(string t, Action a, bool on = false, string keys = null, bool ok = true, Image pic = null) => l.Add(new ToolStripMenuItem(t, pic, (s, e) => a()) { Checked = on, ShortcutKeyDisplayString = keys, Enabled = ok });
         l.Clear();
         Add(Lang.L(model.set.enabled ? "menu.off" : "menu.on"), () => model.Toggle(!model.set.enabled), false, "Ctrl+Alt+Shift+C"); l.Add(new ToolStripSeparator());
         var styles = new ToolStripMenuItem(Lang.L("menu.style")); ((ToolStripDropDownMenu)styles.DropDown).ImageScalingSize = new Size(28, 28);
         foreach (var s in model.All) { string id = s.id; styles.DropDownItems.Add(new ToolStripMenuItem(s.Title.Replace("&", "&&"), Studio.ThumbPicture(s, 56), (o, e) => model.Select(id)) { Checked = id == model.Current.id }); }
         l.Add(styles);
-        Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled);
+        Add(Lang.L("menu.treat"), overlay.Treat, ok: model.set.enabled, pic: Toys.Picture(model.Current, 56));
+        Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled); l.Add(new ToolStripSeparator());
+        Add(Lang.L("menu.laser"), () => model.Laser = !model.Laser, model.Laser);
         Add(Lang.L("menu.sounds"), () => { model.set.sounds = !model.set.sounds; model.SaveSoon(); model.Sound(Act.meow); }, model.set.sounds); l.Add(new ToolStripSeparator());
-        Add(Lang.L("menu.customize"), OpenStudio); Add(Lang.L("menu.quit"), app.Shutdown);
+        Add(Lang.L("menu.customize"), open); Add(Lang.L("menu.quit"), quit);
     }
     public void OpenStudio()
     {
@@ -120,4 +126,17 @@ sealed class Tray : NativeWindow, IDisposable
         studio.Show(); studio.Activate();
     }
     public void Dispose() { Native.UnregisterHotKey(Handle, 1); icon.Visible = false; icon.Dispose(); DestroyHandle(); }
+}
+
+/// Draws the ticks of the menu. Windows Forms has a tick of 16 pixels and puts it in the corner of the place for the pictures, which are bigger here.
+sealed class Ticks : ToolStripProfessionalRenderer
+{
+    protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+    {
+        var r = e.ImageRectangle; if (e.Item.Image != null || r.Width < 1) { base.OnRenderItemCheck(e); return; }
+        var g = e.Graphics; var was = g.SmoothingMode; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float x = r.X + r.Width / 2f, y = r.Y + r.Height / 2f, k = Math.Min(r.Width, r.Height) / 28f;
+        using (var p = new Pen(e.Item.Enabled ? e.Item.ForeColor : SystemColors.GrayText, 2.2f * k) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+            g.DrawLines(p, new[] { new PointF(x - 6 * k, y + 0.5f * k), new PointF(x - 2 * k, y + 4.5f * k), new PointF(x + 6 * k, y - 4.5f * k) });
+        g.SmoothingMode = was;
+    }
 }

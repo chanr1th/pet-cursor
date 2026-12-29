@@ -40,7 +40,7 @@ final class Follower {
         if idle < wasIdle { nextStretch = .random(in: 12...17) }
         if idle == 0 || m.typed { if calm > 0 { playFrom = .random(in: 11...14); playFor = .random(in: 14...20) }; calm = 0 } else { calm += dt }
         shrink += ((m.small ? 0.62 : 1) - shrink) * CGFloat(1 - exp(-12 * dt))
-        let k = size * shrink, act = anim.act
+        let k = size * shrink, act = anim.act, eating = act == .treat && !anim.finished, ate = anim.t
 
         // Shake: several quick left-right reversals. Speed tells petting from shaking.
         if dx != 0 {
@@ -73,8 +73,9 @@ final class Follower {
             // Settle facing the viewer, so the body never hides what the pointer is on for long.
             wanted = cos(wanted) <= 0 ? -2.35 : -0.8
         }
-        let locked = (act == .fall || act == .purr) && !anim.finished
-        if !locked {
+        if eating { wanted = cos(anim.heading) <= 0 ? -2.35 : -0.8 }       // nobody eats with their back to you
+        let locked = (act == .fall || act == .purr || eating) && !anim.finished
+        if !locked || eating {
             var turn = wrapAngle(wanted - anim.heading)
             // Turn around through the front, so the face stays in view.
             if abs(turn) > 2.2, sin(wanted) < 0.4, sin(anim.heading + turn / 2) > 0.1 { turn -= turn > 0 ? 2 * .pi : -2 * .pi }
@@ -86,7 +87,7 @@ final class Follower {
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         gap = dist
         var speed: CGFloat = 0
-        // Busy spinning or purring: stay put, but glide along if the pointer leaves.
+        // Busy spinning, purring or eating: stay put, but glide along if the pointer leaves.
         let pullIn = locked ? max(0, 1 - 90 / max(err, 1)) : 1
         if pullIn > 0 {
             let f = CGFloat(1 - exp(-(m.left ? 22.0 : 11.0) * dt)) * pullIn
@@ -107,6 +108,7 @@ final class Follower {
             if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading }
             anim.play(s, restart: true); cue = s
         }
+        else if eating { }        // clicks don't take its treat away, only a shake does
         else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
         else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
         else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
@@ -136,6 +138,9 @@ final class Follower {
         anim.gait = anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55)))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
+        if eating, anim.act == .treat, Plaything.crunch(ate, anim.t) { cue = .treat }
     }
+    /// Here is a treat. Whatever it was doing can wait.
+    func feed() { anim.play(.treat, restart: true); idle = 0; calm = 0; nextStretch = .random(in: 12...17) }
     func jump(to p: CGPoint) { pos = p; last = p }
 }

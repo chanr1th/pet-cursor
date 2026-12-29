@@ -54,7 +54,7 @@ struct Style: Codable, Identifiable, Equatable {
     var tail: Float = 1
     var fluff: Float = 1
     var word = "MEOW!"
-    var emoji = "🐸"
+    var emoji = "⛄"
     var imageFile: String? = nil
     var hero: Power? = nil          // optional, so styles saved before heroes existed still open
     var flat: Bool? = nil           // a pug's face, for dogs; optional for the same reason
@@ -79,7 +79,7 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "pug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
         Style(id: "bulldog", name: "Luiz", animal: .dog, pattern: .patches, fur: "F0E7E1", fur2: "A84C22", eye: "FFFFFF", pupil: "4A2817", pupilSize: 0.7, eyeSize: 0.95, inner: "A84C22", nose: true, chub: 1.4, head: 1.16, ears: 0.68, tail: 0.6, word: "WOOF!", flat: true, bull: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
-        Style(id: "frog", name: "Emoji", animal: .picture, word: "RIBBIT!", emoji: "🐸"),
+        Style(id: "frog", name: "Emoji", animal: .picture, word: "BRRR!", emoji: "⛄"),      // a snowman. It was a frog once, and keeps the id for the people who chose it
         // Heroes: fur2 is the suit, accessoryColor the cape and boots, accent the power.
         Style(id: "voltpaw", name: "Voltpaw", animal: .cat, pattern: .hood, fur: "FFD9A0", fur2: "4B2A9B", eye: "FFFFFF", pupil: "1B1036", pupilSize: 0.72, inner: "FFC83D", nose: true, accent: "27C4F5", accessory: .cape, accessoryColor: "FFC21F", word: "ZAP!", hero: .lightning),
         Style(id: "emberfox", name: "Emberfox", animal: .fox, pattern: .suit, fur: "E2642B", fur2: "2C2A33", eye: "FFFFFF", pupil: "1A0E0A", pupilSize: 0.75, eyeSize: 0.95, inner: "3A2019", nose: true, accent: "FF7A1A", accessory: .cape, accessoryColor: "E8352B", ears: 1.05, tail: 1.05, fluff: 2.6, word: "FWOOSH!", hero: .fire),
@@ -91,6 +91,11 @@ struct Style: Codable, Identifiable, Equatable {
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     var title: String { let b = Style.builtins.first { $0.id == id }; return b?.name == name ? L("style.\(id)") : name }
     var says: String { Style.words[word].map { L("word.\($0)") } ?? word }
+    /// How it says hello in any of the languages. Without a word of its own it borrows the one of its kind.
+    func greets(_ l: Language?) -> String {
+        let own = word.trimmingCharacters(in: .whitespaces).isEmpty ? animal.word : word
+        return Style.words[own].map { l?.texts["word.\($0)"] ?? Lang.english?.texts["word.\($0)"] ?? own } ?? own
+    }
     private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
     var isBuiltin: Bool { Style.builtins.contains { $0.id == id } }
 

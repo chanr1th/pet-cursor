@@ -121,6 +121,44 @@ enum Plaything: String, CaseIterable, Identifiable {
     }
     /// How far the sigh of a bored one has come, 0 to 1.
     static func sigh(_ t: Float) -> Float { clamp01((fmod(t, 9) - 5.6) / 2.2) }
+
+    // ---- treats. One is given from the menu, whenever somebody likes to.
+    /// What each animal likes best. Everybody without a favourite gets a fish.
+    static func treat(_ s: Style) -> Plaything { s.animal == .dog ? .bone : s.animal == .bear ? .bamboo : .fish }
+    /// It falls from above, bounces twice, is picked up, and is gone after three bites. Then there is a moment of delight.
+    static let meal: Float = 5.6, bites: [Float] = [1.95, 2.8, 3.65]
+    private static let snap: Float = 0.3        // from opening the mouth until it closes, and a piece is gone
+    static func eat(_ t: Float) -> (bite: Float, left: Float) {
+        var bite: Float = 0, left: Float = 1
+        for b in bites { bite += sin(clamp01((t - b) / 0.72) * .pi); left -= smooth((t - b - snap + 0.05) / 0.1) / 3 }
+        return (bite, max(0, left))
+    }
+    /// The mouth closed between these two moments, which is what can be heard.
+    static func crunch(_ before: Float, _ now: Float) -> Bool { bites.contains { before < $0 + snap && now >= $0 + snap } }
+    /// How high it is above the floor before it is picked up.
+    private static func drop(_ t: Float) -> Float {
+        func hop(_ from: Float, _ secs: Float, _ high: Float) -> Float { let q: Float = clamp01((t - from) / secs); return 4 * high * q * (1 - q) }
+        return t < 0.5 ? 150 * (1 - 4 * t * t) : hop(0.5, 0.38, 22) + hop(0.88, 0.2, 6)
+    }
+    /// 0 = on the floor, 1 = at the mouth.
+    private static func raised(_ t: Float) -> Float { smooth((t - 1.25) / 0.45) }
+
+    /// Looks up, follows it down, picks it up with both paws, and sits there eating.
+    static func dine(_ p: inout Pose, _ t: Float) {
+        let (bite, left) = eat(t), z: Float = drop(t), sway: Float = sin(t * 1.9), chew: Float = sin(t * 17), full: Float = between(t, 4.3, 5.5)
+        p.hip = V3(-8, 0, 17); p.hipR = 18.5; p.chestR = 14.5; p.tailBase = V3(-13, 0, -10); p.tailUp = -0.1; p.tailCurl = 0.1; p.tailWave = 0
+        if t < 1.02 {
+            p.chest = V3(2, 0, 38); p.head = V3(8, 0, 62); p.headPitch = max(-0.3, min(0.55, (z - 45) * 0.007)); p.earBack = -0.12; p.gaze = 0
+            p.fl = V3(13, 6, 5); p.fr = V3(13, -6, 5); p.hl = V3(4, 11, 5); p.hr = V3(4, -11, 5); p.tailSide = 0.6 + sin(t * 13) * 0.35; p.tailSideCurl = 0.15
+            return
+        }
+        p.hl = V3(12, 14, 5); p.hr = V3(12, -14, 5); p.tailSide = 0.85 + sway * 0.15; p.tailSideCurl = 0.25
+        if t < 1.36 { p.chest = V3(9, 0, 29); p.head = V3(20, 0, 46); p.headPitch = -0.28; p.fl = V3(38, 7, 9); p.fr = V3(38, -7, 9); return }
+        let nod: Float = 0.6 * chew * (bite + full), grip: Float = left > 0.02 ? 49 - 13 * left : 33
+        p.chest = V3(1, sway * 0.5, 37); p.head = V3(6, sway * 1.4, 61 - 1.8 * bite + nod)
+        p.headPitch = -0.06 - 0.12 * bite + 0.2 * full; p.headRoll = sway * (0.05 + 0.1 * full)
+        p.fl = V3(24, 6, grip); p.fr = V3(24, -6, grip - 5 * left); p.mouth = 0.45 * bite * bite + full * (0.12 + 0.1 * chew)
+    }
     /// Where the laser dot stops on the floor. It waits for the jump at the last one.
     static let stops: [V3] = [V3(46, 17, 1), V3(50, -15, 1), V3(40, 12, 1), V3(52, -18, 1), V3(44, 0, 1)]
     /// 1 between two moments, 0 outside, with soft ends.
@@ -257,7 +295,48 @@ enum Plaything: String, CaseIterable, Identifiable {
     }
 
     // ---- drawings
-    static func draw(_ c: CGContext, _ a: Animator, _ f: RigFrame) {
+    /// The treat: on its way down, on the floor, and then at the mouth, where it gets shorter with every bite.
+    private static func serve(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ what: Plaything) {
+        let t: Float = a.toyTime, h: Float = a.heading, k = CGFloat(a.toyShow), up = CGFloat(raised(t)), high = CGFloat(drop(t)), side: CGFloat = cos(h) <= 0 ? -1 : 1
+        let now = eat(t), bite = CGFloat(now.bite), left = CGFloat(now.left)
+        guard k >= 0.02 else { return }
+        let x: CGFloat = 120 + 40 * CGFloat(cos(h)), ground: CGFloat = 58 + 40 * CGFloat(sin(h)) * 0.42, to = CGPoint(x: CGFloat(f.mouth.x), y: CGFloat(f.mouth.y))
+        let p = CGPoint(x: x + (to.x - x) * up, y: ground + (high + 6) * 0.9075 * (1 - up) + (to.y - ground) * up), wag = CGFloat(sin(t * 17))
+        if left > 0.02 {
+            let far: CGFloat = max(0.35, 1 - high / 160), w: CGFloat = 27 * far
+            c.saveGState(); c.setFillColor(NSColor(white: 0, alpha: 0.15 * k * far * (1 - up)).cgColor); c.fillEllipse(in: CGRect(x: x - w / 2 + 2, y: ground - 4, width: w, height: 6.5 * far)); c.restoreGState()
+            // Lying on the floor it is on its side. At the mouth it stands up, and its upper end is where the teeth are.
+            let fall: CGFloat = t < 0.5 ? CGFloat(0.5 - t) * 9 : 0, turn: CGFloat = (.pi / 2 * (1 - up) - 0.12 * up + fall + wag * 0.03 * bite) * side, gone: CGFloat = 30 * (1 - left)
+            c.saveGState(); c.translateBy(x: p.x, y: p.y); c.scaleBy(x: k * 1.12, y: k * 1.12); c.rotate(by: turn); c.translateBy(x: 0, y: up * (gone - 11))
+            if gone > 0 {
+                c.clip(to: CGRect(x: -30, y: -40, width: 60, height: 54 - gone))
+                let rest = CGMutablePath(); rest.addRect(CGRect(x: -30, y: -40, width: 60, height: 80))
+                for at in [-7.2, -2.4, 2.4, 7.2] as [CGFloat] { rest.addEllipse(in: CGRect(x: at - 2.7, y: 11.7 - gone, width: 5.4, height: 5.4)) }      // the marks of the teeth
+                c.addPath(rest); c.clip(using: .evenOdd)
+            }
+            upright(what, c, CGFloat(t)); c.restoreGState()
+        }
+        guard bite >= 0.05 else { return }
+        let crumbs = what == .bone ? ["F8E9CB", "D3B183"] : what == .bamboo ? ["8CC152", "4F9A3A"] : ["BFE3F4", "F08A4B"]
+        for i in 0..<6 {
+            let n = CGFloat(i), q = CGFloat(frac(t * 1.7 + Float(i) * 0.21)), r: CGFloat = 1.3, cx: CGFloat = to.x + (n - 2.5) * (2 + 5 * q), cy: CGFloat = to.y - 1 - 20 * q * q
+            c.setFillColor(NSColor(hex: crumbs[i % 2]).withAlphaComponent(k * min(1, bite) * (1 - q * q)).cgColor); c.fillEllipse(in: CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r))
+        }
+    }
+    /// A treat around (0, 0) that stands on its end, 30 units high.
+    private static func upright(_ what: Plaything, _ c: CGContext, _ t: CGFloat) { c.saveGState(); c.rotate(by: (what == .bamboo ? 36 : 90) * .pi / 180); what.paint(c, what == .fish ? t * 0.4 : 0, nil, real: true); c.restoreGState() }
+    /// The treat of a pet, for the menu.
+    static func treatPicture(_ s: Style, _ side: CGFloat) -> NSImage {
+        NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            c.saveGState(); c.scaleBy(x: r.width / 36, y: r.width / 36); c.translateBy(x: 18, y: 18); c.rotate(by: -38 * .pi / 180)
+            if treat(s) == .fish { c.translateBy(x: 0, y: 3) }      // a fish is longer behind than in front
+            upright(treat(s), c, 0); c.restoreGState(); return true
+        }
+    }
+
+    static func draw(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ who: Style) {
+        if a.fed { serve(c, a, f, treat(who)); return }
         let s = a.toy.spot(a.toyTime), h = a.heading, k = CGFloat(a.toyShow)
         func on(_ v: V3) -> CGPoint { CGPoint(x: 120 + CGFloat(v.x * cos(h) - v.y * sin(h)), y: 58 + CGFloat((v.x * sin(h) + v.y * cos(h)) * 0.42 + v.z * 0.9075)) }
         // The nose and the mouth are somewhere else on every animal.
@@ -293,8 +372,8 @@ enum Plaything: String, CaseIterable, Identifiable {
         }
         c.restoreGState()
     }
-    /// One toy around (0, 0), about 26 units wide. `f` is the animal that plays with it.
-    func paint(_ c: CGContext, _ t: CGFloat, _ f: RigFrame? = nil) {
+    /// One toy around (0, 0), about 26 units wide. `f` is the animal that plays with it. `real`: something to eat, so the fish isn't a plush one.
+    func paint(_ c: CGContext, _ t: CGFloat, _ f: RigFrame? = nil, real: Bool = false) {
         c.setLineCap(.round); c.setLineJoin(.round)
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
         func path(_ f: (CGMutablePath) -> Void) -> CGPath { let p = CGMutablePath(); f(p); return p }
@@ -333,6 +412,11 @@ enum Plaything: String, CaseIterable, Identifiable {
             let w = sin(t * 13) * 2, fin = path { $0.move(to: pt(-8, 0)); $0.addLine(to: pt(-16.5, 6.5 + w)); $0.addQuadCurve(to: pt(-16.5, -6.5 + w), control: pt(-12.5, w)); $0.closeSubpath() }
             let body = path { $0.move(to: pt(14, 0)); $0.addCurve(to: pt(-10, 0), control1: pt(8, 10.5), control2: pt(-4, 9)); $0.addCurve(to: pt(14, 0), control1: pt(-4, -9), control2: pt(8, -10.5)); $0.closeSubpath() }
             edge([fin, body]); fill(fin, "F08A4B"); fill(body, "4FA9D8")
+            if real {
+                fill(oval(8.2, 1.6, 2.1, 2.1), "FFFFFF"); fill(oval(8.7, 1.6, 1.1, 1.1), "1D1D1F"); line(bend(pt(4.6, 5), pt(2.4, 0.4), pt(4.4, -4.4)), "2F7FAE", 1.2)
+                for (x, y) in [(-0.6, 2.4), (-0.6, -2.2), (-4.4, 0.1)] as [(CGFloat, CGFloat)] { line(bend(pt(x + 1.2, y + 1.7), pt(x - 1.2, y), pt(x + 1.2, y - 1.7)), "FFFFFF", 1, 0.7) }
+                break
+            }
             for x in [-4.5, -0.5, 3.5] as [CGFloat] { line(path { $0.move(to: pt(x, 4.6)); $0.addQuadCurve(to: pt(x, -4.6), control: pt(x + 2.6, 0)) }, "FFFFFF", 1.2, 0.75) }
             line(path { $0.move(to: pt(7.6, 3)); $0.addLine(to: pt(10, 0.6)); $0.move(to: pt(10, 3)); $0.addLine(to: pt(7.6, 0.6)) }, "1D1D1F", 1.1)
         case .bone:

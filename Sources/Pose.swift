@@ -11,7 +11,7 @@ func frac(_ x: Float) -> Float { x - floor(x) }
 func wrapAngle(_ a: Float) -> Float { var x = a.truncatingRemainder(dividingBy: 2 * .pi); if x > .pi { x -= 2 * .pi }; if x < -.pi { x += 2 * .pi }; return x }
 
 enum Act: String, CaseIterable, Identifiable {
-    case idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll, play
+    case idle, walk, run, sit, loading, sleep, wake, leftPaw, rightPaw, bothPaws, drag, fall, purr, stretch, meow, roll, play, treat
     var id: String { rawValue }
     var label: String {
         L("move.\(rawValue)")
@@ -26,6 +26,7 @@ enum Act: String, CaseIterable, Identifiable {
         case .stretch: return 1.3
         case .wake: return 0.9
         case .meow: return 1.1
+        case .treat: return Plaything.meal
         default: return nil
         }
     }
@@ -101,9 +102,11 @@ final class Animator {
     private var blinkAt: Float = 2, twitchAt: Float = 3
     private var rest: Float = 0      // how long it has been standing or sitting around
     private var resting: Bool { act == .idle || act == .sit }
+    private var busy: Bool { act == .play || act == .treat }
     var toys = Plaything.yarn        // what it may play with
     var suits = Plaything.of(Animal.cat)     // what a surprise is picked from
     private(set) var toy = Plaything.yarn, toyTime: Float = 0, toyShow: Float = 0      // the toy in use; it pops in, and shrinks away when play stops
+    private(set) var fed = false     // what it shows is a treat, not a toy
 
     var finished: Bool { act.duration.map { t >= $0 } ?? false }
 
@@ -120,11 +123,11 @@ final class Animator {
         default: break
         }
         act = a; t = 0
-        if a == .play { toy = toys.pick(suits) }
+        if a == .play { toy = toys.pick(suits); fed = false } else if a == .treat { fed = true; toyShow = 0 }
         if a == .roll { rollAngle = 0 }
     }
     func snap() { pose = target(); motion = Pose.still; flapL = V3(); flapR = V3(); spun = spin }
-    func seek(_ x: Float) { t = x; toyTime = x; toyShow = act == .play ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
+    func seek(_ x: Float) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
         time += dt
@@ -133,9 +136,9 @@ final class Animator {
         // While the button is held, freeze the tap at the moment of contact.
         if held, act == .leftPaw || act == .rightPaw || act == .bothPaws, t > 0.16 { t = 0.16 } else { t += dt }
         if let d, t > d { t = d }
-        if act == .play { toyTime = t }
+        if busy { toyTime = t }
         rest = resting ? rest + dt : 0
-        toyShow += ((act == .play ? 1 : 0) - toyShow) * (1 - exp(-(act == .play ? 9 : 16) * dt))
+        toyShow += ((busy ? 1 : 0) - toyShow) * (1 - exp(-(busy ? 9 : 16) * dt))
         phase = frac(phase + gait * dt)
         if act == .roll { rollAngle += rollSpeed * dt }
         if time > blinkAt + 0.16 { blinkAt = time + .random(in: 1.8...4.5) }
@@ -145,7 +148,7 @@ final class Animator {
         case .leftPaw, .rightPaw, .bothPaws: rate = 46
         case .walk, .run, .drag, .roll: rate = 34
         case .sleep, .sit, .loading: rate = 11
-        case .play: rate = 24
+        case .play, .treat: rate = 24
         default: rate = 19
         }
         // Whole-body rotations wrap, so unwind them before blending back.
@@ -154,7 +157,7 @@ final class Animator {
         let keepRoll = act == .roll
         Pose.spring(&pose, &motion, goal, rate, min(dt, 0.05))
         if keepRoll { pose.rollY = goal.rollY; motion.rollY = 0 }
-        pose.straw = toy == .juice ? toyShow : 0
+        pose.straw = toy == .juice && !fed ? toyShow : 0
         pose.squash = max(-0.22, min(0.2, pose.squash)); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck); pose.drool = max(0, pose.drool); pose.lid = clamp01(pose.lid); pose.ribbon = max(0, pose.ribbon)
         pose.earBack = max(-0.15, min(1, pose.earBack)); jiggle(min(dt, 0.05))
         if act != .roll { pose.tailUp = max(-0.35, pose.tailUp); pose.tailCurl = max(-0.12, pose.tailCurl) }
@@ -185,6 +188,7 @@ final class Animator {
         case .sleep: return t > 0.8 ? .closed : .open
         case .purr, .meow: return .happy
         case .play: return toy.happy(t) ? .happy : .open
+        case .treat: return t > Plaything.bites[0] ? .happy : .open
         case .fall: return .dizzy
         case .wake: return t < 0.55 ? .closed : .open
         case .stretch: return t > 0.35 && t < 0.95 ? .closed : .open
@@ -219,6 +223,7 @@ final class Animator {
         case .run: run(&p)
         case .sit: sit(&p)
         case .play: toy.pose(&p, t)
+        case .treat: Plaything.dine(&p, t)
         case .loading:
             sit(&p)
             p.headRoll = sin(time * 2.6) * 0.2; p.head.y = -sin(time * 2.6) * 2.5
@@ -284,6 +289,7 @@ final class Animator {
         switch act {
         case .sit, .loading, .sleep: p.headYaw = max(-0.5, min(0.5, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         case .idle: p.headYaw = max(-0.25, min(0.25, look))
+        case .treat: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         case .play where toy == .juice || toy == .bored || toy == .bamboo: p.headYaw += max(-0.4, min(0.4, look)); p.tailSide *= viewSide; p.tailSideCurl *= viewSide
         default: break
         }

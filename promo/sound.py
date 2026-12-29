@@ -1,7 +1,8 @@
 """Makes the promo's soundtrack from scratch: sound.py <out folder> writes music.wav, effects.wav and mix.wav (36 s).
-sound.py app <out folder> writes the short sounds the app plays.
+sound.py app <out folder> writes the short sounds the app plays. The animals' voices are cut from real recordings in promo/recordings;
+docs/features/sounds.md says who made them.
 Times match the storyboard in main.swift. Needs numpy."""
-import sys, wave
+import os, sys, wave
 import numpy as np
 
 SR, LEN = 48000, 36.0
@@ -97,17 +98,32 @@ if sys.argv[1] == "app":
         for t0, s, g in parts: i = int(t0 * SR); s = s[:len(o) - i]; o[i:i + len(s)] += s * g
         return fade(o, 0.002, 0.05)
     t = T(1.9); p = band(noise(1.9), 90, 650) * (0.12 + np.maximum(0, np.sin(2 * np.pi * 25 * t)) ** 2) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.8 * t))
-    yip = lambda: voice(0.2, [(0, 620), (0.3, 1050), (1, 520)], [(0, 500, 2300, 3400), (0.5, 1000, 1700, 3300), (1, 600, 1300, 3000)])
-    squeak = lambda: voice(0.17, [(0, 1150), (0.4, 1750), (1, 1300)], [(0, 1200, 2600, 4200), (1, 1500, 3000, 4500)], 0.01)
-    woof = lambda: voice(0.2, [(0, 260), (0.2, 430), (1, 190)], [(0, 400, 900, 2400), (0.35, 800, 1300, 2600), (1, 400, 800, 2300)], 0.08)
+    def real(name, a, b, speed=1.0, lo=60, hi=12000, rise=0.006, fall=0.06):
+        """A piece of a recording. Slower is also deeper, like a tape."""
+        with wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings", name + ".wav")) as w: s = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+        s = s[int(a * SR):int(b * SR)]; s = np.fft.irfft(np.fft.rfft(s), int(len(s) / speed))
+        s = fade(band(s, lo, hi), rise, fall); return s / np.abs(s).max()
+    def full(s, k=0.72):
+        """Lifts the quiet end of a short sound, so that a bark is more than a click."""
+        n = int(SR * 0.012); e = np.convolve(np.abs(s), np.ones(n) / n, "same"); s = s / (e + 0.02 * e.max()) ** k; s = np.tanh(2.2 * s / np.abs(s).max())
+        s = fade(s, 0.004, 0.09); return s / np.abs(s).max()
+    def crunch():
+        """Teeth going through something crisp: a snap, and then smaller and smaller pieces."""
+        r = np.random.default_rng(11); o = np.zeros(int(SR * 0.24))
+        for i in range(26):
+            at = 0.004 + 0.17 * (i / 26) ** 1.5 + r.uniform(0, 0.006); n = int(SR * r.uniform(0.004, 0.013)); mid = r.uniform(900, 3800)
+            s = band(r.standard_normal(n + 400), mid * 0.6, mid * 1.7)[200:200 + n] * np.exp(-np.arange(n) / n * 4); k = int(at * SR); o[k:k + n] += s * (1 if i < 3 else 0.55) * np.exp(-at * 9)
+        return fade(o + 0.5 * band(r.standard_normal(len(o)), 150, 700) * np.exp(-T(0.24)[:len(o)] * 45), 0.001, 0.04)
     out = {
         "tap": (tap(), 0.45), "tap2": (np.interp(np.arange(0, 2400, 0.8), np.arange(2400), tap()), 0.4),
         "roll": (join(0.55, (0, slide(300, 640, 0.28, 0.05), 0.8), (0.24, slide(640, 340, 0.28, 0.05), 0.8)), 0.25),
         "purr": (fade(p, 0.25, 0.4), 0.7),
         "fall": (join(1.9, (0, slide(1300, 260, 0.45), 0.45), (0.45, kick(), 1.0), *[(0.7 + i * 0.17, bell(88 + [0, 4, 7, 4][i % 4], 0.35), 0.2) for i in range(6)]), 0.7),
-        "voice-cat": (meow(0.7, 590), 0.7), "voice-fox": (join(0.5, (0, yip(), 1), (0.24, yip(), 1)), 0.6),
-        "voice-bunny": (join(0.42, (0, squeak(), 1), (0.2, squeak(), 1)), 0.45), "voice-dog": (join(0.55, (0, woof(), 1), (0.28, woof(), 1)), 0.75),
-        "voice-bear": (voice(0.9, [(0, 95), (0.3, 135), (1, 80)], [(0, 350, 800, 2200), (0.35, 750, 1150, 2400), (1, 400, 750, 2100)], 0.25), 0.8),
+        "munch": (crunch(), 0.7),
+        "voice-cat": (real("meow", 0, 0.6, 0.86, 520, 9000, 0.02, 0.09), 0.75), "voice-fox": (join(0.55, (0, full(real("puppy", 0, 0.2, 1.1, 250), 0.5), 1), (0.26, full(real("puppy", 0, 0.2, 1.22, 250), 0.5), 0.85)), 0.75),
+        "voice-bunny": (join(0.5, (0, real("peep", 0, 0.12, 0.56, 900), 0.8), (0.23, real("peep", 0.45, 0.59, 0.6, 900), 1)), 0.45),
+        "voice-dog": (join(0.95, (0, full(real("bark", 0, 0.29, 0.86, 100)), 1), (0.45, full(real("bark", 0.49, 0.84, 0.9, 100)), 0.95)), 0.8),
+        "voice-bear": (real("roar", 0, 0.6, 0.62, 80, 6000, 0.03, 0.2), 0.45),
         "voice-picture": (join(0.35, (0, pop(480), 1), (0.12, pop(720), 1)), 0.5)}
     for n, (s, g) in out.items(): save(f"{sys.argv[2]}/{n}.wav", s / np.abs(s).max() * g)
     sys.exit()

@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension Font {
+    /// The system font, with Nokora or Hanuman for Khmer where they are installed.
+    static func app(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        if Lang.khmer.isEmpty { return .system(size: size, weight: weight, design: design) }
+        let weights: [Font.Weight: NSFont.Weight] = [.medium: .medium, .semibold: .semibold, .bold: .bold, .black: .black], w = weights[weight] ?? .regular
+        let f = NSFont.systemFont(ofSize: size, weight: w), round = design == .rounded ? f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } : nil
+        return Font(Lang.reading(round ?? f, w) as CTFont)
+    }
+}
+
 /// How the settings look and move. Yarn is what everybody starts with.
 enum Look: String, CaseIterable, Identifiable {
     case yarn, parts
@@ -41,9 +51,7 @@ enum Bit {
             for x in [20 - 6 * f, 32 + 6 * f] { c.fill(oval(x, 39, 4.5, 4.5), with: .color(two)); c.stroke(oval(x, 39, 4.5, 4.5), with: rim, lineWidth: 1) }
             c.fill(p, with: .color(fur)); c.stroke(p, with: rim, lineWidth: 1)
         case .head: Bit.face(c, 26, 29, 0.62 + 0.5 * f, s)
-        case .ears:
-            let t = 30 - 25 * f
-            for x in [14.0, 38.0] as [CGFloat] { let e = poly([(x - 9, 42), (x, t), (x + 9, 42)]); line(e, .black.opacity(0.2), 6); line(e, fur, 4); c.fill(e, with: .color(fur)); c.fill(poly([(x - 4, 40), (x, t + 10), (x + 4, 40)]), with: .color(.hex(s.inner))) }
+        case .ears: Bit.ears(c, f, s)
         case .tail: let p = curve(CGPoint(x: 10, y: 42), CGPoint(x: 14 + 22 * f, y: 46), CGPoint(x: 22 + 22 * f, y: 40 - 10 * f), CGPoint(x: 18 + 18 * f, y: 34 - 26 * f)); line(p, .black.opacity(0.2), 9.5); line(p, fur, 8)
         case .fluff:
             let p = curve(CGPoint(x: 13, y: 40), CGPoint(x: 32, y: 43), CGPoint(x: 39, y: 30), CGPoint(x: 32, y: 15))
@@ -62,12 +70,88 @@ enum Bit {
             for p in [b, d] { line(p, .black.opacity(0.2), 6); line(p, k, 4); c.fill(p, with: .color(k)) }; c.fill(oval(26, 26, 6, 6), with: .color(k)); c.stroke(oval(26, 26, 6, 6), with: .color(.black.opacity(0.35)), lineWidth: 1.5)
         }
     }
+    private static func egg(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ turn: CGFloat = 0) -> Path {
+        Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2)).applying(CGAffineTransform(translationX: x, y: y).rotated(by: turn * .pi / 180))
+    }
+    private static func shape(_ p: [(CGFloat, CGFloat)]) -> Path { Path { q in q.addLines(p.map { CGPoint(x: $0.0, y: $0.1) }); q.closeSubpath() } }
+    private static func flip(_ p: Path, _ middle: CGFloat = 0) -> Path { p.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * middle, ty: 0)) }
+    /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
+    static func kind(_ s: Style) -> String { s.isPug ? (s.bull == true ? "bulldog" : "pug") : s.isPanda ? "panda" : s.animal.rawValue }
+    private static func earColour(_ s: Style) -> Color { .hex(s.isPug || s.isPanda || s.animal == .dog && s.pattern == .patches ? s.fur2 : s.fur) }
+    private static func leftEar(_ kind: String) -> Path {
+        switch kind {
+        case "bunny": return egg(-6, -12, 3.6, 10, -8)
+        case "bear", "panda": return egg(-12.5, -11, 5, 5)
+        case "pug": return shape([(-7, -14), (-17.5, -11.5), (-15.5, -2)])
+        case "bulldog": return shape([(-9, -14), (-18, -12.5), (-17, -5)])
+        case "dog": return Path { p in
+            p.move(to: CGPoint(x: -8, y: -13)); p.addCurve(to: CGPoint(x: -19.5, y: -2), control1: CGPoint(x: -13, y: -16.5), control2: CGPoint(x: -19.5, y: -11))
+            p.addCurve(to: CGPoint(x: -15, y: 7.5), control1: CGPoint(x: -19.5, y: 4.5), control2: CGPoint(x: -17.5, y: 8)); p.addCurve(to: CGPoint(x: -8, y: -13), control1: CGPoint(x: -12, y: 6.5), control2: CGPoint(x: -12.5, y: -4)); p.closeSubpath()
+        }
+        default: return shape([(-17, -2), (-14, -23), (-3, -13)])
+        }
+    }
+    private static let foxHead = Path { p in
+        p.move(to: CGPoint(x: -18, y: -3)); p.addCurve(to: CGPoint(x: 18, y: -3), control1: CGPoint(x: -17, y: -18), control2: CGPoint(x: 17, y: -18))
+        p.addCurve(to: CGPoint(x: 0, y: 16), control1: CGPoint(x: 18, y: 7), control2: CGPoint(x: 7, y: 11)); p.addCurve(to: CGPoint(x: -18, y: -3), control1: CGPoint(x: -7, y: 11), control2: CGPoint(x: -18, y: 7)); p.closeSubpath()
+    }
+    /// The ears for the slider and the tab, on the square of 52.
+    private static func ears(_ c: GraphicsContext, _ f: CGFloat, _ s: Style) {
+        let k = kind(s), hue = earColour(s), r = 4.5 + 5 * f, t = 30 - 25 * f, ear: Path; var hole: Path?
+        switch k {
+        case "bear", "panda": ear = egg(14, 40 - r, r, r); if k == "bear" { hole = egg(14, 40 - r, r * 0.55, r * 0.55) }
+        case "bunny": let l = 9 + 11 * f; ear = egg(15, 45 - l, 5.5, l, -5); hole = egg(15, 45 - l, 2.6, l * 0.72, -5)
+        case "dog": let l = 10 + 9 * f; ear = egg(13, 8 + l, 6.5, l, 12)
+        case "pug", "bulldog": ear = shape([(23, 14), (5, 15), (9, 24 + 18 * f)])      // they fold down
+        default: ear = shape([(5, 42), (14, t), (23, 42)]); hole = shape([(10, 40), (14, t + 10), (18, 40)])
+        }
+        for e in [ear, flip(ear, 26)] {
+            c.stroke(e, with: .color(.black.opacity(0.2)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)); c.stroke(e, with: .color(hue), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)); c.fill(e, with: .color(hue))
+        }
+        if let h = hole { for e in [h, flip(h, 26)] { c.fill(e, with: .color(.hex(s.inner))) } }
+    }
+    /// The pet's head from the front, for the switches, the languages and the slider. Every kind has its own; an emoji is its own head.
     static func face(_ g: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, _ s: Style) {
-        var h = g; h.translateBy(x: x, y: y); h.scaleBy(x: z, y: z)
-        let e = Path { $0.addLines([(-17, -2), (-14, -23), (-3, -13), (3, -13), (14, -23), (17, -2)].map { CGPoint(x: $0.0, y: $0.1) }); $0.closeSubpath() }, o = Path(ellipseIn: CGRect(x: -18, y: -15, width: 36, height: 30))
-        for (p, k, w) in [(e, Color.black.opacity(0.22), 5.0), (o, .black.opacity(0.22), 2.4), (e, .hex(s.fur), 3)] { h.stroke(p, with: .color(k), style: StrokeStyle(lineWidth: w, lineJoin: .round)) }
-        h.fill(e, with: .color(.hex(s.fur))); h.fill(o, with: .color(.hex(s.fur)))
-        for m in [-7.5, 7.5] { h.fill(Path(ellipseIn: CGRect(x: m - 4.5, y: -4.5, width: 9, height: 9)), with: .color(.hex(s.eye))); h.fill(Path(ellipseIn: CGRect(x: m - 2.8, y: -2.8, width: 5.6, height: 5.6)), with: .color(.hex(s.pupil))) }
+        var h = g; h.translateBy(x: x, y: y); h.scaleBy(x: z, y: z); let k = kind(s)
+        if s.animal == .picture { if let i = Sticker.image(s) { h.draw(Image(decorative: i, scale: 1), in: CGRect(x: -22, y: -26, width: 44, height: 44)) }; return }
+        let fur = Color.hex(s.fur), two = Color.hex(s.fur2), inner = Color.hex(s.inner), black = Color.hex("1B1412"), shade = Color.black.opacity(0.22), hue = earColour(s), hang = s.animal == .dog
+        let ear = leftEar(k), head = k == "fox" ? foxHead : k == "bunny" ? egg(0, 4, 14.5, 11.5) : egg(0, 0, 18, 15)
+        func both(_ p: Path, _ c: Color) { h.fill(p, with: .color(c)); h.fill(flip(p), with: .color(c)) }
+        func rim(_ p: Path, _ c: Color, _ w: CGFloat) { for q in [p, flip(p)] { h.stroke(q, with: .color(c), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round)) } }
+        func bow(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ d: (CGFloat, CGFloat)) -> Path { Path { $0.move(to: CGPoint(x: a.0, y: a.1)); $0.addQuadCurve(to: CGPoint(x: d.0, y: d.1), control: CGPoint(x: b.0, y: b.1)) } }
+        func eyes(_ ex: CGFloat, _ ey: CGFloat, _ r: CGFloat) { both(egg(-ex, ey, r, r), .hex(s.eye)); both(egg(-ex, ey, r * 0.62, r * 0.62), .hex(s.pupil)) }
+        func nose(_ ny: CGFloat, _ r: CGFloat, _ c: Color, mouth: Bool = true) {
+            let low = ny + r + 1.6
+            if mouth { rim(bow((0, ny), (0, ny + 1), (0, low)), black, 1); rim(bow((0, low), (-1.2, low + 1.8), (-3.4, low + 0.8)), black, 1) }
+            h.fill(egg(0, ny, r, r * 0.72), with: .color(c))
+        }
+        rim(ear, shade, 5); h.stroke(head, with: .color(shade), lineWidth: 2.4)
+        if !hang {
+            both(ear, hue); rim(ear, hue, 3)
+            if k == "fox" { both(shape([(-13.6, -10), (-13.2, -19), (-7.5, -13)]), inner) }; if k == "bear" { both(egg(-12.5, -11, 3, 3), inner) }; if k == "bunny" { both(egg(-6, -12, 1.9, 7.5, -8), inner) }
+        }
+        h.fill(head, with: .color(fur)); let whole = h; h.clip(to: head)
+        switch k {
+        case "fox": both(egg(-10.5, 10, 10.5, 7, 24), two); h.fill(egg(0, 13, 6, 5), with: .color(two))
+        case "panda": both(egg(-7.8, -0.5, 5.4, 6.8, 28), two)
+        case "bear": h.fill(egg(0, 7.5, 7.8, 5.8), with: .color(two))
+        case "pug": h.fill(egg(0, 8, 10.5, 9), with: .color(two)); h.stroke(bow((-4.5, -7.5), (0, -10.5), (4.5, -7.5)), with: .color(two), lineWidth: 1.4)
+        case "bulldog": both(egg(-14, -6, 10.5, 12), two)
+        case "dog": if s.pattern == .patches { h.fill(egg(8.5, -3, 8.5, 9), with: .color(two)) }; h.fill(egg(0, 8, 8, 6.5), with: .color(fur))
+        default: break
+        }
+        h = whole
+        switch k {
+        case "fox": eyes(7.5, -1.5, 4); nose(12.6, 2.9, black, mouth: false)
+        case "bunny": eyes(6.4, 3, 3.6); nose(7.6, 1.9, inner)
+        case "bear": eyes(7.5, -2.5, 3.9); nose(5, 3.1, black)
+        case "panda": eyes(7.4, -1, 3.3); nose(6, 3, black)
+        case "dog": eyes(7.2, -2.5, 4.2); nose(4.6, 3.7, black)
+        case "pug": eyes(8.6, -1.5, 5); nose(4.4, 3.5, black, mouth: false)
+        case "bulldog": eyes(8, -3, 4.3); both(egg(-4.9, 8.8, 5.8, 5), fur); rim(egg(-4.9, 8.8, 5.8, 5), shade, 1); nose(4, 4, black, mouth: false)
+        default: eyes(7.5, 0, 4.5)
+        }
+        if hang { rim(ear, shade, 4.4); both(ear, hue); rim(ear, hue, 3) }
     }
 }
 struct BitView: View {
@@ -131,7 +215,7 @@ struct PlaySlider: View {
     private func put(_ x: CGFloat) { value = range.lowerBound + Double(max(0, min(1, x))) * (range.upperBound - range.lowerBound) }
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            Text(label).font(.app(size: 12.5, weight: .semibold))
             GeometryReader { g in
                 let R: CGFloat = look == .yarn ? 18 : 20, run = max(1, g.size.width - 2 * R)
                 ZStack(alignment: .leading) {
@@ -178,7 +262,7 @@ struct Swatches: View {
     static let all = ["050505", "FFFFFF", "8A5A3C", "F08A2C", "F3CB57", "D8382E", "F2A0B5", "8E4FD0", "3E86D0"]
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            Text(label).font(.app(size: 12.5, weight: .semibold))
             HStack(spacing: 4) {
                 ZStack {
                     Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)); Circle().fill(Color.hex(hex)).padding(5).overlay(Circle().stroke(.white, lineWidth: 1.5).padding(5))
@@ -203,13 +287,13 @@ struct Tiles: View {
     var across = 4
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(label).font(.system(size: 12.5, weight: .semibold))
+            if !label.isEmpty { Text(label).font(.app(size: 12.5, weight: .semibold)) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: across), spacing: 6) {
                 ForEach(items) { i in
                     Button(action: i.pick) {
                         VStack(spacing: 1) {
                             if let s = i.style { Image(nsImage: Thumbs.image(s, 50)).frame(width: 50, height: 50) } else if let p = i.picture { Image(nsImage: p).frame(width: 46, height: 46) } else { Image(systemName: i.symbol ?? "circle").font(.system(size: 21)).foregroundStyle(tint).shadow(color: .black.opacity(0.35), radius: 0.6).frame(height: 38) }
-                            Text(i.label).font(.system(size: 10.5, weight: i.on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).foregroundStyle(i.on ? look.ink : .black)
+                            Text(i.label).font(.app(size: 10.5, weight: i.on ? .bold : .regular)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).foregroundStyle(i.on ? look.ink : .black)
                         }.padding(4).frame(maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 10).fill(i.on ? look.accent : look.tile)).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel(i.label).accessibilityAddTraits(i.on ? .isSelected : [])
                 }
@@ -226,25 +310,25 @@ struct Bubble: Shape {
         return Path(roundedRect: b, cornerRadius: min(13, b.height / 2)).union(Path { $0.addLines([CGPoint(x: b.minX + b.width * 0.24, y: b.maxY - 3), CGPoint(x: b.minX + b.width * 0.2, y: r.maxY), CGPoint(x: b.minX + b.width * 0.42, y: b.maxY - 3)]); $0.closeSubpath() })
     }
 }
-/// Every language shows how its cats say hello.
+/// Every language shows how your pet says hello in it.
 struct LanguagePicker: View {
     @ObservedObject var model: Model
     var close: () -> Void
-    private func say(_ l: Language?) -> String { l?.texts["word.meow"] ?? Lang.english?.texts["word.meow"] ?? "MEOW!" }
+    private func say(_ l: Language?) -> String { model.current.greets(l) }
     private func card(_ id: String, _ word: String, _ name: String) -> some View {
         let on = model.language == id
         return Button { model.language = id; close() } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(word).font(.system(size: 17, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10).padding(.bottom, 6).frame(maxWidth: .infinity).frame(height: 44)
+                Text(word).font(.app(size: 17, weight: .black, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 10).padding(.bottom, 6).frame(maxWidth: .infinity).frame(height: 44)
                     .background(Bubble().fill(on ? model.look.accent : .white)).background(Bubble().stroke(.black.opacity(0.14), lineWidth: 1)).foregroundStyle(on ? model.look.ink : .black)
-                HStack(spacing: 5) { FaceView(style: model.current, side: 22); Text(name).font(.system(size: 12.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
+                HStack(spacing: 5) { FaceView(style: model.current, side: 22); Text(name).font(.app(size: 12.5, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.75) }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
-    private func act(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View { Button { close(); DispatchQueue.main.async(execute: a) } label: { Label(t, systemImage: icon).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).background(RoundedRectangle(cornerRadius: 9).fill(.black.opacity(0.06))).contentShape(Rectangle()) }.buttonStyle(.plain) }
+    private func act(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View { Button { close(); DispatchQueue.main.async(execute: a) } label: { Label(t, systemImage: icon).font(.app(size: 12, weight: .semibold)).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).background(RoundedRectangle(cornerRadius: 9).fill(.black.opacity(0.06))).contentShape(Rectangle()) }.buttonStyle(.plain) }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("language.title")).font(.system(size: 15, weight: .bold))
+            Text(L("language.title")).font(.app(size: 15, weight: .bold))
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), alignment: .leading, spacing: 12) {
                     card("", say(Lang.match(Locale.preferredLanguages) ?? Lang.english), L("language.auto"))
@@ -277,15 +361,15 @@ private struct Ears: Shape {
 }
 struct CatMenu: View {
     @ObservedObject var model: Model
-    var yarnOut: Bool, throwYarn: () -> Void, customize: () -> Void, quit: () -> Void
+    var yarnOut: Bool, treat: () -> Void, throwYarn: () -> Void, customize: () -> Void, quit: () -> Void
     static let edge: CGFloat = 18                                  // room for the shadow
     var body: some View {
         let s = model.current, look = model.look, pic = s.animal == .picture, fur = pic ? "F3CB57" : (s.pattern.rawValue >= 6 ? s.fur2 : s.fur), dark = NSColor(hex: fur).luma < 0.55
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(s.title).font(.system(size: 19, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
-                    Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.system(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s, plain: true))
+                    Text(s.title).font(.app(size: 19, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                    Toggle(isOn: $model.enabled) { Text(L(model.enabled ? "state.on" : "state.off")).font(.app(size: 13, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s, plain: true))
                         .padding(.leading, 11).padding(.trailing, 6).frame(height: 36).background(Capsule().fill(.white)).foregroundStyle(.black).accessibilityLabel("Pet Cursor").help("⌃⌥⌘C")
                 }.foregroundStyle(dark ? .white : .black)
                 Spacer(minLength: 0)
@@ -304,12 +388,13 @@ struct CatMenu: View {
                     }.onAppear { sc.scrollTo(model.selected, anchor: .center) }
                 }
                 Group {
-                    Button(action: throwYarn) {
-                        HStack(spacing: 10) { Ball(color: look == .yarn ? .hex("F3CB57") : Look.yarn.accent, side: 32); Text(L(yarnOut ? "menu.yarnAway" : "menu.yarnThrow")).font(.system(size: 13.5, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading); Spacer(minLength: 0) }
-                            .padding(.horizontal, 12).frame(height: 48).background(RoundedRectangle(cornerRadius: 15).fill(look.accent)).foregroundStyle(look.ink).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
+                    HStack(spacing: 8) {
+                        big(L("menu.treat"), treat) { Image(nsImage: Plaything.treatPicture(s, 32)) }
+                        big(L(yarnOut ? "menu.yarnAway" : "menu.yarnThrow"), throwYarn) { Ball(color: look == .yarn ? .hex("F3CB57") : Look.yarn.accent, side: 30) }
+                    }.disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
                     PlaySlider(label: L("cursor.size"), part: .size, look: look, style: s, range: 36...150, value: $model.size)
-                    Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("menu.sounds")).font(.system(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
+                    Toggle(isOn: $model.lasers) { Text(L("menu.laser")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
+                    Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("menu.sounds")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
                     HStack(spacing: 8) {
                         foot(L("menu.customize"), "paintbrush.fill", customize).keyboardShortcut(",", modifiers: .command)
                         foot(L("menu.quit"), "power", quit).keyboardShortcut("q", modifiers: .command)
@@ -320,8 +405,16 @@ struct CatMenu: View {
         .background(Ears().fill(Color.hex(fur)).shadow(color: .black.opacity(0.35), radius: 9, y: 4)).overlay(Ears().stroke(.black.opacity(0.12), lineWidth: 1))
         .padding(Self.edge).preferredColorScheme(.light)
     }
+    /// The two things you can do for your pet.
+    private func big<P: View>(_ t: String, _ a: @escaping () -> Void, @ViewBuilder _ picture: () -> P) -> some View {
+        let pic = picture()
+        return Button(action: a) {
+            HStack(spacing: 7) { pic.frame(width: 32, height: 32); Text(t).font(.app(size: 12.5, weight: .bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading); Spacer(minLength: 0) }
+                .padding(.horizontal, 9).frame(height: 48).background(RoundedRectangle(cornerRadius: 15).fill(model.look.accent)).foregroundStyle(model.look.ink).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
     private func foot(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 11)); Text(t).font(.system(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading) }.padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 36).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.07))).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: a) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 11)); Text(t).font(.app(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading) }.padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 36).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.07))).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
 extension NSColor { var luma: CGFloat { let c = usingColorSpace(.sRGB) ?? self; return 0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent } }

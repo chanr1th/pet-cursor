@@ -35,6 +35,16 @@ enum Lang {
         let theirs = files(folder).compactMap { u in try? Language(Data(contentsOf: u), id: "added/" + u.lastPathComponent, file: u, english: en.texts) }
         return [en] + (ours + theirs).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+    /// Khmer fonts that read better than the one macOS picks, the nicest first. They don't come with macOS, so only the installed ones count.
+    static let khmerFonts = ["Nokora", "Hanuman"]
+    static let khmer = khmerFonts.filter { !(NSFontManager.shared.availableMembers(ofFontFamily: $0) ?? []).isEmpty }
+    /// The same font, with those for the Khmer letters it doesn't have.
+    static func reading(_ f: NSFont, _ w: NSFont.Weight) -> NSFont {
+        if khmer.isEmpty { return f }
+        let next = khmer.map { NSFontDescriptor(fontAttributes: [.family: $0, .traits: [NSFontDescriptor.TraitKey.weight: w.rawValue]]) }
+        return NSFont(descriptor: f.fontDescriptor.addingAttributes([.cascadeList: next]), size: f.pointSize) ?? f
+    }
+
     /// "" follows the computer.
     static func use(_ id: String) { now = all.first { $0.id == id } ?? match(Locale.preferredLanguages) ?? english }
 

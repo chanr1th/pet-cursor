@@ -48,6 +48,37 @@ static class Toys
     }
     /// How far the sigh of a bored one has come, 0 to 1.
     static float Sigh(float t) => clamp01((t % 9 - 5.6f) / 2.2f);
+
+    // ---- treats. One is given from the menu, whenever somebody likes to.
+    /// What each animal likes best. Everybody without a favourite gets a fish.
+    public static Plaything Treat(Style s) => s.animal == Animal.dog ? Plaything.bone : s.animal == Animal.bear ? Plaything.bamboo : Plaything.fish;
+    /// It falls from above, bounces twice, is picked up, and is gone after three bites. Then there is a moment of delight.
+    public const float Meal = 5.6f; public static readonly float[] Bites = { 1.95f, 2.8f, 3.65f };
+    const float Snap = 0.3f;        // from opening the mouth until it closes, and a piece is gone
+    public static void Eat(float t, out float bite, out float left) { bite = 0; left = 1; foreach (float b in Bites) { bite += sin(clamp01((t - b) / 0.72f) * PI); left -= smooth((t - b - Snap + 0.05f) / 0.1f) / 3; } left = max(0, left); }
+    /// The mouth closed between these two moments, which is what can be heard.
+    public static bool Crunch(float before, float now) => Bites.Any(b => before < b + Snap && now >= b + Snap);
+    /// How high it is above the floor before it is picked up.
+    static float Drop(float t) { float Hop(float from, float secs, float high) { float q = clamp01((t - from) / secs); return 4 * high * q * (1 - q); } return t < 0.5f ? 150 * (1 - 4 * t * t) : Hop(0.5f, 0.38f, 22) + Hop(0.88f, 0.2f, 6); }
+    /// 0 = on the floor, 1 = at the mouth.
+    static float Raised(float t) => smooth((t - 1.25f) / 0.45f);
+
+    /// Looks up, follows it down, picks it up with both paws, and sits there eating.
+    public static void Dine(ref Pose p, float t)
+    {
+        Eat(t, out float bite, out float left); float z = Drop(t), sway = sin(t * 1.9f), chew = sin(t * 17), full = Between(t, 4.3f, 5.5f);
+        p.hip = new V3(-8, 0, 17); p.hipR = 18.5f; p.chestR = 14.5f; p.tailBase = new V3(-13, 0, -10); p.tailUp = -0.1f; p.tailCurl = 0.1f; p.tailWave = 0;
+        if (t < 1.02f)
+        {
+            p.chest = new V3(2, 0, 38); p.head = new V3(8, 0, 62); p.headPitch = clamp((z - 45) * 0.007f, -0.3f, 0.55f); p.earBack = -0.12f; p.gaze = 0;
+            p.fl = new V3(13, 6, 5); p.fr = new V3(13, -6, 5); p.hl = new V3(4, 11, 5); p.hr = new V3(4, -11, 5); p.tailSide = 0.6f + sin(t * 13) * 0.35f; p.tailSideCurl = 0.15f; return;
+        }
+        p.hl = new V3(12, 14, 5); p.hr = new V3(12, -14, 5); p.tailSide = 0.85f + sway * 0.15f; p.tailSideCurl = 0.25f;
+        if (t < 1.36f) { p.chest = new V3(9, 0, 29); p.head = new V3(20, 0, 46); p.headPitch = -0.28f; p.fl = new V3(38, 7, 9); p.fr = new V3(38, -7, 9); return; }
+        float nod = 0.6f * chew * (bite + full), grip = left > 0.02f ? 49 - 13 * left : 33;
+        p.chest = new V3(1, sway * 0.5f, 37); p.head = new V3(6, sway * 1.4f, 61 - 1.8f * bite + nod); p.headPitch = -0.06f - 0.12f * bite + 0.2f * full; p.headRoll = sway * (0.05f + 0.1f * full);
+        p.fl = new V3(24, 6, grip); p.fr = new V3(24, -6, grip - 5 * left); p.mouth = 0.45f * bite * bite + full * (0.12f + 0.1f * chew);
+    }
     /// Where the laser dot stops on the floor. It waits for the jump at the last one.
     static readonly V3[] Stops = { new V3(46, 17, 1), new V3(50, -15, 1), new V3(40, 12, 1), new V3(52, -18, 1), new V3(44, 0, 1) };
 
@@ -288,8 +319,30 @@ static class Toys
     }
 
     // ---- drawings. Canvas units, y up.
-    public static void Draw(Graphics g, Animator a, RigFrame f)
+    /// The treat: on its way down, on the floor, and then at the mouth, where it gets shorter with every bite.
+    static void Serve(Graphics g, Animator a, RigFrame f, Plaything what)
     {
+        float t = a.toyTime, h = a.heading, k = a.toyShow, up = Raised(t), high = Drop(t), side = cos(h) <= 0 ? -1 : 1; Eat(t, out float bite, out float left); if (k < 0.02f) return;
+        float x = 120 + 40 * cos(h), ground = 58 + 40 * sin(h) * 0.42f; PointF to = P(f.mouth.x, f.mouth.y), p = P(x + (to.X - x) * up, ground + (high + 6) * 0.9075f * (1 - up) + (to.Y - ground) * up);
+        if (left > 0.02f)
+        {
+            float far = max(0.35f, 1 - high / 160), w = 27 * far; using (var b = new SolidBrush(Color.FromArgb((int)(38 * k * far * (1 - up)), 0, 0, 0))) g.FillEllipse(b, x - w / 2 + 2, ground - 4, w, 6.5f * far);
+            // Lying on the floor it is on its side. At the mouth it stands up, and its upper end is where the teeth are.
+            float turn = (PI / 2 * (1 - up) - 0.12f * up + (t < 0.5f ? (0.5f - t) * 9 : 0) + sin(t * 17) * 0.03f * bite) * side, gone = 30 * (1 - left);
+            var st = g.Save(); g.TranslateTransform(p.X, p.Y); g.ScaleTransform(k * 1.12f, k * 1.12f); g.RotateTransform(turn * 57.29578f); g.TranslateTransform(0, up * (gone - 11));
+            if (gone > 0) using (var r = new Region(new RectangleF(-30, -40, 60, 40 + 14 - gone))) { foreach (float at in new[] { -7.2f, -2.4f, 2.4f, 7.2f }) using (var tooth = Oval(at, 14.4f - gone, 2.7f, 2.7f)) r.Exclude(tooth); g.SetClip(r, CombineMode.Intersect); }
+            Upright(what, g, t); g.Restore(st);
+        }
+        if (bite < 0.05f) return;
+        var crumbs = what == Plaything.bone ? new[] { "F8E9CB", "D3B183" } : what == Plaything.bamboo ? new[] { "8CC152", "4F9A3A" } : new[] { "BFE3F4", "F08A4B" };
+        for (int i = 0; i < 6; i++) { float q = frac(t * 1.7f + i * 0.21f), r = 1.3f; using (var b = new SolidBrush(Color.FromArgb((int)(255 * k * min(1, bite) * (1 - q * q)), Style.Rgb(crumbs[i % 2])))) g.FillEllipse(b, to.X + (i - 2.5f) * (2 + 5 * q) - r, to.Y - 1 - 20 * q * q - r, 2 * r, 2 * r); }
+    }
+    /// A treat around (0, 0) that stands on its end, 30 units high.
+    static void Upright(Plaything what, Graphics g, float t) { var st = g.Save(); g.RotateTransform(what == Plaything.bamboo ? 36 : 90); what.Paint(g, what == Plaything.fish ? t * 0.4f : 0, null, true); g.Restore(st); }
+
+    public static void Draw(Graphics g, Animator a, RigFrame f, Style who)
+    {
+        if (a.fed) { Serve(g, a, f, Treat(who)); return; }
         var s = a.toy.At(a.toyTime); float h = a.heading, k = a.toyShow;
         PointF On(V3 v) => new PointF(120 + v.x * cos(h) - v.y * sin(h), 58 + (v.x * sin(h) + v.y * cos(h)) * 0.42f + v.z * 0.9075f);
         PointF p = On(s.p), low = On(new V3(s.p.x, s.p.y, 0)), face = On(s.face), to = a.toy == Plaything.ball ? P(f.nose.x, f.nose.y + 11) : a.toy == Plaything.laser ? P(f.nose.x, f.nose.y) : P(f.mouth.x, f.mouth.y);
@@ -322,8 +375,8 @@ static class Toys
     static GraphicsPath Arc(PointF a, PointF b, PointF c) { var p = new GraphicsPath(); Bow(p, a, b, c); return p; }
     static GraphicsPath Curve(PointF a, PointF b, PointF c, PointF d) { var p = new GraphicsPath(); p.AddBezier(a, b, c, d); return p; }
 
-    /// One toy around (0, 0), about 26 units wide. `f` is the animal that plays with it.
-    public static void Paint(this Plaything toy, Graphics g, float t, RigFrame f = null)
+    /// One toy around (0, 0), about 26 units wide. `f` is the animal that plays with it. `real`: something to eat, so the fish isn't a plush one.
+    public static void Paint(this Plaything toy, Graphics g, float t, RigFrame f = null, bool real = false)
     {
         var all = new List<GraphicsPath>(); GraphicsPath Keep(GraphicsPath p) { all.Add(p); return p; }
         void Edge(params GraphicsPath[] l) { using (var n = Round(Style.Rgb("FAFAF7"), 3.6f)) foreach (var p in l) g.DrawPath(n, p); }
@@ -359,7 +412,9 @@ static class Toys
             {
                 float w = sin(t * 13) * 2; var fin = Keep(new GraphicsPath()); fin.AddLine(-8, 0, -16.5f, 6.5f + w); Bow(fin, P(-16.5f, 6.5f + w), P(-12.5f, w), P(-16.5f, -6.5f + w)); fin.CloseFigure();
                 var body = Keep(new GraphicsPath()); body.AddBezier(P(14, 0), P(8, 10.5f), P(-4, 9), P(-10, 0)); body.AddBezier(P(-10, 0), P(-4, -9), P(8, -10.5f), P(14, 0)); body.CloseFigure();
-                Edge(fin, body); Fill(fin, "F08A4B"); Fill(body, "4FA9D8"); foreach (float x in new[] { -4.5f, -0.5f, 3.5f }) Line(Keep(Arc(P(x, 4.6f), P(x + 2.6f, 0), P(x, -4.6f))), "FFFFFF", 1.2f, 0.75f);
+                Edge(fin, body); Fill(fin, "F08A4B"); Fill(body, "4FA9D8");
+                if (real) { Fill(Keep(Oval(8.2f, 1.6f, 2.1f, 2.1f)), "FFFFFF"); Fill(Keep(Oval(8.7f, 1.6f, 1.1f, 1.1f)), "1D1D1F"); Line(Keep(Arc(P(4.6f, 5), P(2.4f, 0.4f), P(4.4f, -4.4f))), "2F7FAE", 1.2f); foreach (var (x, y) in new[] { (-0.6f, 2.4f), (-0.6f, -2.2f), (-4.4f, 0.1f) }) Line(Keep(Arc(P(x + 1.2f, y + 1.7f), P(x - 1.2f, y), P(x + 1.2f, y - 1.7f))), "FFFFFF", 1, 0.7f); break; }
+                foreach (float x in new[] { -4.5f, -0.5f, 3.5f }) Line(Keep(Arc(P(x, 4.6f), P(x + 2.6f, 0), P(x, -4.6f))), "FFFFFF", 1.2f, 0.75f);
                 var eye = Keep(new GraphicsPath()); eye.AddLine(7.6f, 3, 10, 0.6f); eye.StartFigure(); eye.AddLine(10, 3, 7.6f, 0.6f); Line(eye, "1D1D1F", 1.1f); break;
             }
             case Plaything.bone:
@@ -414,6 +469,13 @@ static class Toys
             }
         }
         foreach (var p in all) p.Dispose();
+    }
+    /// The treat of a pet, for the menu.
+    public static Bitmap Picture(Style s, int px)
+    {
+        var b = new Bitmap(px, px, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(b)) { Effects.Setup(g, px, px / 36f); g.TranslateTransform(18, 18); g.RotateTransform(-38); if (Treat(s) == Plaything.fish) g.TranslateTransform(0, 3); Upright(Treat(s), g, 0); }      // a fish is longer behind than in front
+        return b;
     }
     /// For the tiles in the settings. A surprise shows the first four toys that suit the pet.
     public static Bitmap Picture(Plaything toy, int px, Plaything[] suits)
