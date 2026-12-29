@@ -132,7 +132,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             for side in [Float(1), -1] { add(H(0, side * 9.5, -6), 12 * hs, H(4, side * 8, -7), 11 * hs, .head, k: 6, up: U) }
         }
         if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
-        if panda { add(H(8, 0, -8.5), 8 * hs, H(19.5, 0, -8.8), 5.9 * hs, .muzzle, k: 3, up: U) }         // longer than a bear's
+        if panda { add(H(8, 0, -7.4), 8 * hs, H(17.9, 0, -7.2), 5.9 * hs, .muzzle, k: 3, up: U) }         // longer than a bear's
         else if s.animal == .bear { add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, .muzzle, k: 3, up: U) }
 
         // Ears
@@ -472,7 +472,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let low: Float = lowered(pose), up: Float = 1 - low, tilt: Float = max(-0.3, min(0.3, (pose.fl.z - pose.fr.z) / 19))
         let lean: Float = sh < 0 ? tilt : -tilt, c: Float = cos(lean), n: Float = sin(lean), side: Float = ch > 0 ? -1 : 1
         let cheek: Float = 2.4 * max(-1, min(1, viewDir(L).x * (at.x - out.mouth.x)))                         // a pug holds it under the cheek next to the glass
-        let lips = s.animal == .picture ? out.mouth : flat(bull ? H(13.5, cheek, -5) : pug ? H(18.5, cheek, -8) : panda ? H(22, 0, -10.5) : H(17.4, 0, -7.4))
+        let lips = s.animal == .picture ? out.mouth : flat(bull ? H(13.5, cheek, -5) : pug ? H(18.5, cheek, -8) : panda ? H(20.5, 0, -9) : H(17.4, 0, -7.4))
         // From here on, seen from the glass. Down, the straw leans on its rim.
         let dx: Float = lips.x - at.x, dy: Float = lips.y - at.y, mx: Float = dx * c + dy * n, my: Float = dy * c - dx * n
         let tip = V2(mx + (6.5 * side - mx) * low, my + (21 - my) * low), foot = V2(-2.5 * side, -7)
@@ -572,8 +572,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     }
 
     let snouty = s.animal == .fox || s.animal == .dog
-    out.nose = flat(bull ? H(13, 0, 5.4) : pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : panda ? H(24, 0, -6) : H(20, 0, -3))
-    out.mouth = flat(bull ? H(13.5, 0, -7) : pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : panda ? H(23, 0, -11.5) : H(18.4, 0, -8))
+    out.nose = flat(bull ? H(13, 0, 5.4) : pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : panda ? H(22.5, 0, -4.4) : H(20, 0, -3))
+    out.mouth = flat(bull ? H(13.5, 0, -7) : pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : panda ? H(21.5, 0, -10) : H(18.4, 0, -8))
     if s.animal == .picture { let ahead: Float = ch > 0 ? 1 : -1; out.nose = V2(120 + 2 * ahead, 100); out.mouth = V2(120 + 12 * ahead, 80) }      // where an emoji has them
     if pose.straw > 0.02 { juice(pose.straw) }
 

@@ -137,7 +137,7 @@ sealed class Rig
             layer = 24; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0);
         }
 
-        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : s.Panda ? H(24, 0, -6) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(23, 0, -11.5f) : H(18.4f, 0, -8));
+        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : s.Panda ? H(22.5f, 0, -4.4f) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(21.5f, 0, -10) : H(18.4f, 0, -8));
         if (s.animal == Animal.picture) { float ahead = ch > 0 ? 1 : -1; o.nose = new V2(120 + 2 * ahead, 100); o.mouth = new V2(120 + 12 * ahead, 80); }       // where an emoji has them
         if (pose.straw > 0.02f) Juice(s, pose.straw);
 
@@ -178,7 +178,7 @@ sealed class Rig
         }
         bool fox = s.animal == Animal.fox;
         if (fox || s.animal == Animal.dog) Add(H(8, 0, -6), 10 * hs, H(fox ? 23 : 19, 0, -7), (fox ? 3.2f : 7) * hs, Part.muzzle, 5, U);
-        if (s.Panda) Add(H(8, 0, -8.5f), 8 * hs, H(19.5f, 0, -8.8f), 5.9f * hs, Part.muzzle, 3, U);        // longer than a bear's
+        if (s.Panda) Add(H(8, 0, -7.4f), 8 * hs, H(17.9f, 0, -7.2f), 5.9f * hs, Part.muzzle, 3, U);        // longer than a bear's
         else if (s.animal == Animal.bear) Add(H(8, 0, -6), 9 * hs, H(15, 0, -6), 7 * hs, Part.muzzle, 3, U);
 
         // Ears
@@ -280,7 +280,7 @@ sealed class Rig
         V3 hold = V3.Mix(pose.fl, pose.fr, 0.5f) + new V3(3, 0, 2); V2 at = Flat(hold); at.y = min(at.y, o.mouth.y - 18);
         float low = Lowered, lean = clamp((pose.fl.z - pose.fr.z) / 19, -0.3f, 0.3f) * (sh < 0 ? 1 : -1), c = cos(lean), n = sin(lean);
         float aside = drawn ? 2.4f * clamp(ViewDir(L).x * (at.x - o.mouth.x), -1, 1) : 0;                       // a pug holds it under the cheek next to the glass
-        V2 lips = s.animal == Animal.picture ? o.mouth : Flat(bull ? H(13.5f, aside, -5) : drawn ? H(18.5f, aside, -8) : s.Panda ? H(22, 0, -10.5f) : H(17.4f, 0, -7.4f)), m = new V2(lips.x - at.x, lips.y - at.y);
+        V2 lips = s.animal == Animal.picture ? o.mouth : Flat(bull ? H(13.5f, aside, -5) : drawn ? H(18.5f, aside, -8) : s.Panda ? H(20.5f, 0, -9) : H(17.4f, 0, -7.4f)), m = new V2(lips.x - at.x, lips.y - at.y);
         m = new V2(m.x * c + m.y * n, m.y * c - m.x * n); float side = ch > 0 ? -1 : 1;                            // from here on, seen from the glass. Down, the straw leans on its rim
         V2 tip = new V2(m.x + (6.5f * side - m.x) * low, m.y + (21 - m.y) * low), foot = new V2(-2.5f * side, -7);
         V2 Out(V2 q) => new V2(at.x + (q.x * c - q.y * n) * k, at.y + (q.x * n + q.y * c) * k);
