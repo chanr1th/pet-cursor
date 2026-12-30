@@ -76,7 +76,7 @@ More: [Superheroes](docs/features/superheroes.md)
 
 ![The language picker, where every language has its own word for what the pet says](docs/languages.png)
 
-English, ភាសាខ្មែរ, Français, 한국어 and 简体中文. The app follows your computer, and the speech bubble at the top of its window changes the language. Yours isn't there? [Translate it](Languages/README.md): it is one small text file, and you don't need to code.
+ភាសាខ្មែរ, English, Français, 한국어 and 简体中文. The app follows your computer, and the speech bubble at the top of its window changes the language. Yours isn't there? [Translate it](Languages/README.md): it is one small text file, and you don't need to code.
 
 More: [Languages](docs/features/languages.md)
 

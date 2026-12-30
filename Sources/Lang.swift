@@ -29,12 +29,13 @@ enum Lang {
     private(set) static var now: Language? = english
 
     private static func files(_ u: URL?) -> [URL] { (u.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []).filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent } }
-    /// English first, then Khmer, then the others by name.
+    /// Khmer first, then English, then the others by name.
     private static func load() -> [Language] {
         guard let en = english else { return [] }
         let ours = files(shipped).filter { $0.lastPathComponent != "en.json" }.compactMap { u in try? Language(Data(contentsOf: u), id: u.deletingPathExtension().lastPathComponent, english: en.texts) }
         let theirs = files(folder).compactMap { u in try? Language(Data(contentsOf: u), id: "added/" + u.lastPathComponent, file: u, english: en.texts) }
-        return [en] + (ours + theirs).sorted { ($0.id == "km") != ($1.id == "km") ? $0.id == "km" : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let rank = ["km": 0, "en": 1]
+        return (ours + theirs + [en]).sorted { let a = rank[$0.id] ?? 2, b = rank[$1.id] ?? 2; return a != b ? a < b : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     /// Khmer fonts that read better than the one macOS picks, the nicest first. They don't come with macOS, so only the installed ones count.
     static let khmerFonts = ["Nokora", "Hanuman"]
