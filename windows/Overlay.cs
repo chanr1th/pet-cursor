@@ -122,7 +122,7 @@ sealed class Overlay
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = script != null || !model.set.hidePointer || away ? "own" : (!model.set.showDot || typing ? "none " : model.set.laser ? "laser " : "dot ") + S;
+                string want = script != null || !model.set.hidePointer || away ? "own" : (!model.set.showDot || typing ? "none " : model.Dot + " ") + S;
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.Split(' ')[0], S); pointer = want; }
                 if (raise > 2) raise = 0;
 

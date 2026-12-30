@@ -7,7 +7,7 @@ using System.Linq;
 using static M;
 
 /// What the character plays with when it is left alone. The same as Toys.swift on the Mac.
-enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, silk, pig }
+enum Plaything { none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, silk, pig, pee }
 
 struct Spot { public V3 p; public float turn; public bool back; public float hold; public V3 face; }      // hold: how much it sticks to the nose or the mouth, which this pose has at `face`
 
@@ -23,7 +23,7 @@ static class Toys
         [Animal.bunny] = new[] { Plaything.ball, Plaything.yarn, Plaything.juice, Plaything.bored },
         [Animal.bear] = new[] { Plaything.fish, Plaything.ball, Plaything.juice, Plaything.bored },
         [Animal.picture] = Real,
-        [Animal.person] = new[] { Plaything.shuttlecock, Plaything.spear, Plaything.silk, Plaything.pig, Plaything.juice, Plaything.bored },
+        [Animal.person] = new[] { Plaything.shuttlecock, Plaything.spear, Plaything.silk, Plaything.pig, Plaything.pee, Plaything.juice, Plaything.bored },
     };
     static readonly Plaything[] Panda = { Plaything.bamboo, Plaything.fish, Plaything.juice, Plaything.bored };
     /// What suits one character: a panda is a bear, but it would rather have bamboo.

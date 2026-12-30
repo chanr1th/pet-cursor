@@ -432,7 +432,7 @@ struct CatMenu: View {
                         big(L(yarnOut ? "menu.yarnAway" : "menu.yarnThrow"), throwYarn) { Ball(color: look == .yarn ? .hex("F3CB57") : Look.yarn.accent, side: 30) }
                     }.disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
                     PlaySlider(label: L("cursor.size"), part: .size, look: look, style: s, range: 36...150, value: $model.size)
-                    Toggle(isOn: $model.lasers) { Text(L("menu.laser")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
+                    Toggle(isOn: $model.lasers) { Text(s.text("menu.laser")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
                     Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sample() })) { Text(L("menu.sounds")).font(.app(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
                     HStack(spacing: 8) {
                         foot(L("menu.customize"), "paintbrush.fill", customize).keyboardShortcut(",", modifiers: .command)

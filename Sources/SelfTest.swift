@@ -128,6 +128,7 @@ enum SelfTest {
             check("every kind of sound has its own switch, which is remembered", allOn && Noise.allCases.allSatisfy { r.hears($0) == ($0 != .purr && $0 != .click) } && r.mute.count == 2); Noise.allCases.forEach { q.hear($0, true) }
             let l = Model(), off = !l.lasers; l.showDot = false; l.hidePointer = false; l.lasers = true
             check("the laser is remembered, and brings the dot back", off && l.showDot && l.hidePointer && Model().lasers); l.showDot = false; let dark = l.lasers; l.showDot = true; l.lasers = false
+            let worn = l.selected; l.selected = "nezha"; let his = l.spear && l.current.text("dot.laser") != L("dot.laser"); l.selected = "puppy"; check("a person points with a spear where a pet has the laser", his && !l.spear && l.current.text("dot.laser") == L("dot.laser")); l.selected = worn
             check("without a dot there is no laser", !dark && !Model().lasers)
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
@@ -150,7 +151,7 @@ enum SelfTest {
             let ids = Lang.all.filter { $0.file == nil }.map(\.id); check("ships five languages", Set(ids).isSuperset(of: ["en", "zh-Hans", "fr", "km", "ko"]), "\(ids)"); check("Khmer comes first, then English", ids.prefix(2) == ["km", "en"], "\(ids)")
             for l in Lang.all where l.file == nil && l.id != "en" { let gone = en.texts.keys.filter { Language.base($0) == $0 && l.texts[$0] == nil }; check("\(l.name) is complete", gone.isEmpty, gone.joined(separator: " ")) }
             var missing: [String] = []; func need(_ k: String) { if en.texts[k] == nil { missing.append(k) } }
-            Act.allCases.forEach { need("move.\($0.rawValue)") }; Plaything.allCases.forEach { need("toy.\($0.rawValue)") }; Animal.allCases.forEach { need("animal.\($0.rawValue)") }; Pattern.allCases.forEach { need("pattern.\($0)") }; Accessory.allCases.forEach { need("wear.\($0.rawValue)") }; Noise.allCases.forEach { need("sound.\($0.rawValue)") }; Power.allCases.forEach { need("power.\($0.rawValue)") }; Style.builtins.forEach { need("style.\($0.id)") }
+            Act.allCases.forEach { need("move.\($0.rawValue)") }; Plaything.allCases.forEach { need("toy.\($0.rawValue)") }; Animal.allCases.forEach { need("animal.\($0.rawValue)") }; Pattern.allCases.forEach { need("pattern.\($0)") }; Accessory.allCases.forEach { need("wear.\($0.rawValue)") }; Noise.allCases.forEach { need("sound.\($0.rawValue)") }; Fun.allCases.filter { $0 != .none }.forEach { need("fun.\($0)") }; Power.allCases.forEach { need("power.\($0.rawValue)") }; Style.builtins.forEach { need("style.\($0.id)") }
             check("every move and style has a text", missing.isEmpty, missing.joined(separator: " "))
             Lang.use("en"); check("English stays as it was", Style.builtins.allSatisfy { $0.title == $0.name && $0.says == $0.word } && Animal.cat.label == "Cat" && L("menu.off") == "Turn Off" && L("cursor.login") == "Open when I log in")
             func finds(_ w: [String]) -> String? { Lang.match(w)?.id }
@@ -377,7 +378,7 @@ enum SelfTest {
             if fun != .none { a.fun = fun; for i in 0..<90 { a.funTime = Float(i) / 60; a.step(1 / 60) } }
             return seen(a, c, heading)
         }
-        check("people have their own games, and pets don't get them", games == [.shuttlecock, .spear, .silk, .pig, .juice, .bored] && Animal.allCases.allSatisfy { $0 == .person || Set(Plaything.of($0)).isDisjoint(with: [.shuttlecock, .spear, .silk, .pig]) } && Plaything.yarn.fit(games) == .shuttlecock)
+        check("people have their own games, and pets don't get them", games == [.shuttlecock, .spear, .silk, .pig, .pee, .juice, .bored] && Animal.allCases.allSatisfy { $0 == .person || Set(Plaything.of($0)).isDisjoint(with: [.shuttlecock, .spear, .silk, .pig]) } && Plaything.yarn.fit(games) == .shuttlecock)
         if ProcessInfo.processInfo.environment["PETCURSOR_DIR"] != nil {
             let l = Model(), had = l.selected; l.selected = "midnight"; l.pastime = .mouse; l.selected = "nezha"; let own = l.pastime == .shuttlecock; l.pastime = .bored; l.selected = "midnight"; let kept = l.pastime == .mouse
             let m = Model(); m.selected = "nezha"; check("and what you choose for them leaves the pets' toy alone", own && kept && m.pastime == .bored && m.toy == .mouse); m.toy = .yarn; m.game = .shuttlecock; m.selected = had
@@ -408,8 +409,14 @@ enum SelfTest {
         a.play(.run); for _ in 0..<300 { a.step(1 / 60); if a.fun != .none { faults += 1 } }
         check("makes one funny face after the other while nothing happens, and none on the go", Array(shown.prefix(all.count)) == all && calm > 2 && faults == 0, "\(shown)")
         let cat = Animator(); cat.heading = -2; for _ in 0..<1200 { cat.step(1 / 60) }; check("pets don't", cat.fun == .none)
+        let single = Animator(); single.person = true; single.show(.heart); var others = false, repeats = 0, earlier = Fun.none
+        for _ in 0..<1200 { single.step(1 / 60); if single.fun != .none && single.fun != .heart { others = true }; if single.fun != earlier && single.fun == .heart { repeats += 1 }; earlier = single.fun }
+        single.play(.idle, restart: true); check("an idle action that somebody wants to see repeats, until something else is chosen", !others && repeats >= 4 && single.only == .none, "\(repeats)")
         let show = Animator(); show.person = true; var asked: [Fun] = []; for _ in 1..<Fun.allCases.count { show.play(.idle, restart: true); show.step(1 / 60); asked.append(show.fun) }; check("asking for one shows the next one right away", asked == Array(Fun.allCases.dropFirst()), "\(asked)")
         // His games
+        let around = flyer(-2); around.toys = .shuttlecock; around.play(.play); var close: Float = 99
+        for _ in 0..<1110 { around.step(1 / 60); let k = Moves.kick(around.t); for i in 0..<5 { let part: V3 = k.at + k.up * (4 * Float(i)); close = min(close, simd_length(part - around.pose.head)) } }
+        check("the shuttlecock flies around his head, not through his cheeks", close > 24.5, "\(close)")
         var jump: Float = 0, miss: Float = 0, body: Float = 0, kicks = 0, was = Moves.kick(0).at
         for i in 1..<2400 { let now = Moves.kick(Float(i) / 120).at; jump = max(jump, simd_length(now - was)); was = now }
         let b = flyer(-2); b.toys = .shuttlecock; b.play(.play)
@@ -441,6 +448,24 @@ enum SelfTest {
         }
         let up: [Act] = [.walk, .run, .drag, .roll]; check("he has them only while he flies, and puts them away to stand, sit, wait, sleep and play", games.allSatisfy { isOff(.play, $0) } && Act.allCases.allSatisfy { isOff($0) == !up.contains($0) })
         let loud = still(.meow, 0.5).mood; check("he talks with a laugh from ear to ear, with small pointed teeth", loud.wide > 10 && loud.open > 0.7 && loud.teeth > 2.5, "\(loud.wide) \(loud.open) \(loud.teeth)")
+        func face(_ f: Fun, _ sec: Float) -> Mood { let a = still(.idle, 0.1); a.fun = f; for _ in 0..<90 { a.funTime = sec; a.step(1 / 60); a.fun = f }; return a.mood }
+        check("his normal face has round eyes and a crooked smile with teeth", [Act.idle, .walk, .sit].allSatisfy { let q = still($0, 0.6).mood; return q.wide > 8 && q.open > 0.1 && q.teeth == 1 && q.lidL > 0.9 && abs(q.smirk) > 0.7 })
+        let glee = still(.purr, 0.6).mood
+        check("he laughs with his eyes shut and a wide grin of pointed teeth", glee.lidL < 0.1 && glee.lidR < 0.1 && glee.teeth > 2.7 && glee.wide > 9 && glee.smile > 2.2, "\(glee.wide)")
+        let funny = face(.laugh, 1), full = face(.puff, 2.3), cool = face(.cool, 2.5), cry = face(.cry, 2)
+        check("his funny laugh is the one from ear to ear, and he holds his breath with round eyes", funny.wide > 10 && funny.teeth > 2.5 && funny.lidL > 0.85 && full.puff > 0.8 && full.lidL > 0.85 && full.wide < 4)
+        check("he cries with open eyes, and grins below the sunglasses", cry.tears > 0.8 && cry.lidL > 0.8 && cry.smile < -1.5 && cry.open > 0.6 && cool.teeth > 2.5 && cool.frownL > 0.7 && cool.lidL > 0.8)
+        var turned = true, wet = 0
+        for h in [Float(-2), -1.14, 0, 1, 3] {
+            let a = flyer(h); a.toys = .pee; a.play(.play); a.seek(2.5); if sin(h + a.spin) <= 0.5 { turned = false }
+            let dry = Person.build(a.pose, a.mood, style: nezha, heading: h + a.spin).prims.count
+            if Person.build(a.pose, a.mood, style: nezha, heading: h + a.spin, prop: a.prop).prims.count > dry + 15 { wet += 1 }
+            a.seek(10.3); if abs(a.spin) >= 0.01 { turned = false }
+        }
+        check("for a pee break he turns his back on us, and comes back", turned); check("and it goes into the pot", wet == 5, "\(wet)")
+        let shy = flyer(-2); shy.toys = .pee; shy.play(.play); var jump2: Float = 0, was2: Float = 0
+        for i in 0..<400 { if i == 180 { shy.play(.idle) }; shy.step(1 / 60); jump2 = max(jump2, abs(shy.spin - was2)); was2 = shy.spin }
+        check("and turns smoothly, also when somebody comes back too early", jump2 < 0.5 && abs(shy.spin) < 0.01, "\(jump2)")
         check("without them he is on the ground", [Act.idle, .sit, .loading, .sleep].allSatisfy { still($0, 2).pose.lift < 1.5 })
         let busy = still(.loading, 1); check("sparks go round while the computer is busy", Person.build(busy.pose, busy.mood, style: nezha, heading: -2, spinner: 0.3).prims.count == Person.build(busy.pose, busy.mood, style: nezha, heading: -2).prims.count + 8)
         check("and they are always behind him", [Act.walk, .run, .drag].allSatisfy { x in [Float(-2), -0.4, 1.57].allSatisfy { isBehind(x, $0) } })

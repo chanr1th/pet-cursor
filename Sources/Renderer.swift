@@ -568,19 +568,21 @@ static float hit(Prim q, float2 p, thread float &z, thread float3 &m, thread flo
 
 // One eye. e: a place on it, from its middle and in its half widths; x points away from the nose, and `side` is 1 for his left eye.
 static float3 eye(float3 col, float2 e, float side, float fw, thread float &clear, constant Look &k) {
-    float lid = side > 0 ? k.lids.x : k.lids.y, x2 = min(e.x * e.x, 1.0), arch = sqrt(1 - x2), far = length(e * float2(.94, 1)) - 1;
-    float shut = k.lids.w * (.62 * (1 - x2) - .22) - .08, top = mix(shut, arch, lid) + k.gaze.w * e.x * .34 * lid, low = mix(-arch, shut, max(k.lids.z, ramp(.30, .02, lid)));
-    float big = ramp(1.1, 2.6, k.view.x * k.headC.w); float3 dusk = col * float3(.74, .52, .54); col = mix(col, dusk, ramp(.34, .0, far) * mix(.40, .62, big));                                // he never gets enough sleep. On a small picture that would look like glasses
-    col = mix(col, float3(.36, .20, .18), mix(.10, .80, big) * cover(far - .20 * ramp(.15, -.75, e.y), fw * 1.5) * step(.12, lid) * step(e.y, .3));
-    col = mix(col, dusk * mix(1.04, .86, ramp(.2, -.2, e.y - top)), cover(far, fw) * step(.12, lid));                        // the lid
+    float2 o = e; e.x /= 1.08;                                                      // a flat upper lid, corners that sit high, and a round bottom
+    float lid = side > 0 ? k.lids.x : k.lids.y, x2 = min(e.x * e.x, 1.0), arch = sqrt(1 - x2), high = .18 + .52 * sqrt(1 - x2 * mix(1.0, x2, .6)), deep = .18 - .98 * arch, far = length(float2(e.x * .94, (e.y - .18) / (e.y > .18 ? .70 : .98))) - 1;
+    float shut = k.lids.w * (.62 * (1 - x2) - .22) - .08, top = mix(shut, high, lid) + k.gaze.w * e.x * .34 * lid, low = mix(deep, shut, max(k.lids.z, ramp(.30, .02, lid)));
+    float big = ramp(1.1, 2.6, k.view.x * k.headC.w); float3 dusk = col * float3(.74, .52, .54); col = mix(col, dusk, ramp(.34, .0, far) * mix(.38, .46, big));                                // he never gets enough sleep. On a small picture that would look like glasses
+    col = mix(col, col * float3(.68, .46, .52), .60 * ramp(.35, .0, lid) * clamp(k.lids.w * 5, 0.0, 1.0) * ramp(.12, -.25, far) * ramp(-.06, .06, e.y - top));      // the heavy lid of an eye that laughs
+    col = mix(col, float3(.36, .20, .18), mix(.10, .72, big) * cover(far - .12 * ramp(.15, -.75, e.y), fw * 1.5) * step(.12, lid) * step(e.y, .3));
+    col = mix(col, mix(dusk * mix(1.04, .86, ramp(.2, -.2, e.y - top)), dusk * float3(1.26, 1.63, 1.55), ramp(.02, -.06, e.y - low)), cover(far, fw) * step(.12, lid));      // the lids: the upper one is dark, the lower one is not
     float in1 = cover(max(max(e.y - top, low - e.y), abs(e.x) - 1), fw);
-    float2 g = float2(k.gaze.x * side - k.gaze.z, k.gaze.y), c = e - g * float2(.42, .36); float r = length(c) / (.56 * k.eyes.z), q = fw / (.56 * k.eyes.z);
-    float3 white = mix(float3(.70, .68, .74), float3(.99, .98, .97), ramp(.0, .55, top - e.y)), iris = mix(k.iris.rgb * .55, k.iris.rgb * 1.55 + .05, ramp(.55, -.75, c.y / (.56 * k.eyes.z)));
+    float2 g = float2(k.gaze.x * side - k.gaze.z, k.gaze.y), c = o - g * float2(.46, .26) + float2(0, .05); float r = length(c) / (.49 * k.eyes.z), q = fw / (.49 * k.eyes.z);
+    float3 white = mix(float3(.70, .68, .74), float3(.99, .98, .97), ramp(.0, .55, top - e.y)), iris = mix(k.iris.rgb * .55, k.iris.rgb * 1.55 + .05, ramp(.55, -.75, c.y / (.49 * k.eyes.z)));
     iris = mix(iris, k.iris.rgb * .28, ramp(.72, .98, r)); white = mix(white, iris, cover(r - 1, q)); white = mix(white, float3(.05, .03, .04), cover(r - .52, q));
-    float2 b = float2(e.x * side, e.y) - float2(g.x * side * .42, g.y * .36); white = mix(white, float3(1, 1, 1), max(cover(length(b - float2(-.17, .21)) - .15, fw), .55 * cover(length(b - float2(.18, -.20)) - .08, fw)));
-    if (k.eyes.w > .01) { float2 d = float2(e.x * side, e.y); float turn = fract(length(d) * 2.1 - atan2(d.y, d.x) / 6.28318 - k.view.w * 1.4); white = mix(white, mix(float3(.99, .98, .97), float3(.13, .07, .09), cover(abs(turn - .5) - .17, fw * 2.1)), k.eyes.w); }      // a spiral that turns
+    float2 b = float2(o.x * side, o.y) - float2(g.x * side * .46, g.y * .26 - .05); white = mix(white, float3(1, 1, 1), max(cover(length(b - float2(-.17, .21)) - .15, fw), .55 * cover(length(b - float2(.18, -.20)) - .08, fw)));
+    if (k.eyes.w > .01) { float2 d = float2(o.x * side, o.y + .1); float turn = fract(length(d) * 2.1 - atan2(d.y, d.x) / 6.28318 - k.view.w * 1.4); white = mix(white, mix(float3(.99, .98, .97), float3(.13, .07, .09), cover(abs(turn - .5) - .17, fw * 2.1)), k.eyes.w); }      // a spiral that turns
     col = mix(col, white, in1); clear = max(clear, in1);
-    float thick = .075 + .05 * ramp(-.6, 1.0, e.x) + .05 * ramp(.3, .0, lid), over = abs(e.y - top) / sqrt(1 + 1.2 * x2 * arch) - thick * ramp(1.18, .8, abs(e.x));
+    float thick = .075 + .05 * ramp(-.6, 1.0, e.x) + .05 * ramp(.3, .0, lid), over = abs(e.y - top) / sqrt(1 + .5 * x2 * arch) - thick * ramp(1.18, .8, abs(e.x));
     col = mix(col, float3(.10, .05, .06), cover(over, fw) * ramp(1.12, .98, abs(e.x)));
     return mix(col, float3(.35, .17, .17), cover(abs(e.y - low) - .035, fw) * ramp(.95, .75, abs(e.x)) * ramp(.2, .5, lid) * .8);
 }
@@ -604,20 +606,25 @@ static float3 face(float3 col, float l, float u, float aa, thread float &clear, 
     float w = k.mouth.x, grin = clamp(k.lips.x - 2, 0.0, 1.0), m = (l - k.mouth.w * 3) / w, m2 = min(m * m, 1.0), o = k.mouth.z, arc = sqrt(1 - m2 * mix(1.0, m2 * m2, grin)), base = -16.4 + 1.5 * grin + k.mouth.y * 1.5 * (m2 - .4) + k.lips.w * 1.5 * m, up = base + .9 * o * arc, down = base - 7.6 * o * arc;
     float in1 = max(max(u - up, down - u), (abs(m) - 1) * w), steep = sqrt(1 + sq(k.mouth.y * 3 * m / w));
     if (o > .02) {
-        float3 deep = mix(float3(.30, .05, .06), float3(.52, .12, .12), ramp(-2.0, -7.0, u - up)); deep = mix(deep, mix(float3(.90, .42, .42), float3(.80, .20, .20), grin), cover(length(float2(l - k.mouth.w * 3, (u - down) * 1.3 + .4 - 2.6 * grin) / float2(w * mix(.62, .42, grin), 3.2 * o + .4)) * 2 - 2, aa));
-        float n = (l - k.mouth.w * 3) / 2.7 + .5, v = abs(fract(n) - .5) * 2, len = k.lips.x > 1.5 ? .5 * (up - down) - .10 : min(2.3, .42 * (up - down) + .3), sharp = mix(4.0, 1.7, grin), cut = mix(.22, .5, grin), edge = 1 - cut * pow(v, sharp); len = mix(len, min(len, 1.9 * arc + .1), grin);      // one tooth beside the other. In his widest grin they are small and pointed
-        float teeth = min(1.0, k.lips.x) * cover(max(up - u - len * edge, (v - .95) * 1.35), aa); float v2 = abs(fract(n + .5) - .5) * 2;
-        teeth = max(teeth, clamp(k.lips.x - 1, 0.0, 1.0) * cover(max(u - down - len * (1 - cut * pow(v2, sharp)), (v2 - .95) * 1.35), aa));
+        float wide = grin * ramp(.55, .85, o);                                      // laughing out loud: short round pegs with gaps, and a big soft tongue
+        float3 deep = mix(float3(.30, .05, .06), mix(float3(.52, .12, .12), float3(.38, .08, .09), wide), ramp(-2.0, -7.0, u - up)); deep = mix(deep, mix(mix(float3(.90, .42, .42), float3(.80, .20, .20), grin), float3(.97, .52, .52), wide), cover(length(float2(l - k.mouth.w * 3, (u - down) * 1.3 + .4 - 2.6 * grin + .8 * wide) / float2(w * mix(.62, .42, grin), 3.2 * o + .4 + 1.0 * wide)) * 2 - 2, aa));
+        float n = (l - k.mouth.w * 3) / 2.7 + .5, v = abs(fract(n) - .5) * 2, len = k.lips.x > 1.5 ? .5 * (up - down) - .10 : min(2.3, .42 * (up - down) + .3), sharp = mix(mix(4.0, 1.7, grin), 2.8, wide), cut = mix(mix(.22, .5, grin), .62, wide), gap = mix(.95, .84, wide), edge = 1 - cut * pow(v, sharp); len = mix(len, min(len, mix(1.9, 1.35, wide) * arc + .1), grin);      // one tooth beside the other. In his widest grin they are small and pointed
+        float teeth = min(1.0, k.lips.x) * cover(max(up - u - len * edge, (v - gap) * 1.35), aa); float v2 = abs(fract(n + .5) - .5) * 2;
+        teeth = max(teeth, clamp(k.lips.x - 1, 0.0, 1.0) * cover(max(u - down - len * mix(1.0, .62, wide) * (1 - cut * pow(v2, sharp)), (v2 - gap) * 1.35), aa));
         deep = mix(deep, float3(1, .985, .95) * mix(.80, 1.0, ramp(.0, 1.2, up - u)), teeth); col = mix(col, deep, cover(in1, aa));
-        clear = max(clear, cover(in1, aa) * teeth); col = mix(col, float3(.55, .18, .16), cover(abs(in1) - .22, aa) * .9);
+        clear = max(clear, cover(in1, aa) * teeth); col = mix(col, float3(.55, .18, .16), cover(abs(in1) - .22, aa) * mix(.9, .6, wide));
     } else col = mix(col, float3(.45, .15, .14), cover(max(abs(u - base) / steep - .30 * ramp(1.02, .75, abs(m)) - .06, (abs(m) - 1) * w), aa));
     if (k.lips.y > .02) {                                                           // the tongue hangs out
         float2 g = float2(l - k.mouth.w * 3 - .6, u - down); float len = 4.4 * k.lips.y, t = seg(g, float2(0, .8), float2(.3, -len + 2.2)) - 2.5; float3 red = mix(float3(.96, .50, .50), float3(.80, .28, .32), .7 * cover(abs(g.x - .15) - .12, aa) * step(-len + 1.2, g.y));
         col = mix(col, mix(red * .72, red, ramp(.1, -.9, t)), cover(max(t, u - up + .2), aa));
     }
-    if (k.extra.y > .02) {                                                          // two streams of tears
-        float fall = -12.4 - u, wide = (1.5 + .10 * fall + .35 * sin(u * 1.2 + k.view.w * 11 + side)) * k.extra.y, band = cover(abs(x - 9.4 - .10 * fall) - wide * ramp(-.6, 1.6, fall), aa) * step(0.0, fall + .6);
-        float3 water = mix(float3(.50, .77, .97), float3(.93, .98, 1), ramp(-.2, .9, sin(u * 1.5 + k.view.w * 15 + x * 1.7))); col = mix(col, water, band * .88); clear = max(clear, band * k.extra.y);
+    if (k.extra.y > .02) {                                                          // tears: they stand in his eyes, and big drops run down his cheeks, one after the other
+        float wet = k.extra.y, rim = length(float2((x - 8.7) / 1.08, (u + 7.2 - .18 * size) / .98)) / size, d = max(abs(rim - 1) * size - 1.0 * wet, u + 9.6), glint = 9; float2 at = float2(x, u);
+        for (int j = 0; j < 2; j++) {
+            float go = fract(k.view.w * .75 + j * .5 + side * .13), fat = wet * ramp(1.0, .86, go), run = 1.5 + 9 * go * go; float2 from = float2(9.0 + 3.6 * j, -11.8 + 1.2 * j), to = from + float2(.16 * run, -run);
+            d = min(d, cone(at, from, to, .75 * fat, 1.75 * fat) + 1.2 * (1 - fat)); glint = min(glint, length((at - to - float2(-.5, .5)) * float2(1, .7)) - .5 * fat);
+        }
+        float3 water = mix(float3(.52, .90, .95), float3(.16, .62, .74), ramp(-.75, -.1, d)); water = mix(water, float3(1, 1, 1), cover(glint, aa)); float on = cover(d, aa) * ramp(.02, .3, wet); col = mix(col, water, .88 * on); clear = max(clear, on);
     }
     float2 lip = float2(l - k.mouth.w * 3, u - (down - 1.9)); return mix(col, col * float3(.88, .74, .72), .55 * ramp(1.0, .2, length(lip / float2(w * .55, .8))));      // the shade under his lower lip
 }

@@ -42,6 +42,8 @@ final class Model: ObservableObject {
         }
         last[current.animal] = current.id
     }
+    /// A person has the tip of a spear where a pet has the laser.
+    var spear: Bool { current.isHuman }
     /// Whether the laser can be seen: only in place of the dot, and only while the arrow is hidden.
     var lasers: Bool { get { laser && showDot && hidePointer } set { laser = newValue } }
     /// What the current character does when it is left alone. People have their own games, so choosing one of those leaves the pets' toy as it is.

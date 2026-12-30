@@ -17,7 +17,7 @@ struct Mood
     public float gripL, gripR, pointL, pointR, palmL, palmR, tipL, tipR, kneeL, kneeR;      // hands: 0 = open, 1 = a fist, one finger that points, how far the palm is turned away from the body, and 1 = the fingers go straight up; knees: 0 = in front, 1 = to the side
     public float wheel, flat, scarf, stalk;                                                 // the size of his wheels, whether they stand under his feet (0) or lie flat below him (1), his long red silk behind him, and a blade of grass between his lips
     public float wind, fire, heart, silk;                                                   // how far everything loose trails behind, how high the flames are, a heart between the hands, and his red ribbon around the pointer
-    public static readonly Mood Rest = new Mood { eyeL = 1, eyeR = 1, iris = 1.12f, lidL = 0.7f, lidR = 0.7f, low = 0.07f, arch = 1, wide = 5.6f, smile = 1.3f, smirk = 0.25f, blush = 0.7f, gripL = 0.45f, gripR = 0.45f, wind = 0.1f, fire = 1, wheel = 1 };
+    public static readonly Mood Rest = new Mood { eyeL = 1, eyeR = 1, iris = 0.95f, lidL = 0.92f, lidR = 0.92f, low = 0.02f, arch = 1, wide = 5.6f, smile = 1.3f, smirk = 0.25f, blush = 0.8f, gripL = 0.45f, gripR = 0.45f, wind = 0.1f, fire = 1, wheel = 1 };
 
     /// Every part of a mood follows its goal on a spring of its own, like the joints of a pose.
     public static unsafe void Spring(ref Mood a, ref Mood v, Mood goal, float rate, float dt)
@@ -96,6 +96,7 @@ sealed class Person
         else if (what == Plaything.spear) { up = new V3(0.72f, 1, 0.1f).Unit; w.Spear(mid - up * 2, up, 0.5f, 0); }
         else if (what == Plaything.silk) w.Ribbon(k => mid + new V3((1 - k) * (k < 0.5f ? 1 : 0.8f) * 17 * cos(k * 15 + 0.5f), 15 - 31 * k + 3 * sin(k * 15), 6 * sin(k * 15)), 1.35f, 1);
         else if (what == Plaything.pig) w.Pig(mid + new V3(0, -9.2f, 0), 0.5f, 0.4f, 0, 0);
+        else if (what == Plaything.pee) w.Pot(mid + new V3(0, -13.5f, 0), new V3(0.6f, 0.8f, 0), 0.92f, 0);
         else { up = new V3(0.62f, 1, 0.2f).Unit; w.Skewer(mid - up * 11.5f, up, 3, 1.2f); }
         ref Look k = ref w.o.look; k.headC = k.bodyC = new V4(mid, 1); k.headF = k.bodyF = new V4(0, 0, 1, 0); k.headL = k.bodyL = new V4(1, 0, 0, 0); k.headU = k.bodyU = new V4(0, 1, 0, 0); k.gold = Style.Vec("E3A32B"); k.edge = new V4(1, 1, 1, 1.5f); k.extra.z = -1; return w.o;
     }
@@ -222,7 +223,7 @@ sealed class Person
     {
         float puff = max(0, m.puff);
         Next(); Ball(H(0, 0, -1), F * (18 * hs), L * (19 * hs), 20.5f * hs, Stuff.face);
-        foreach (float y in new[] { 1f, -1f }) Ball(H(6, (8.5f + 2.4f * puff) * y, -12.2f), F * ((9.8f + 1.5f * puff) * hs), L * ((9.9f + 2 * puff) * hs), (9 + 1.4f * puff) * hs, Stuff.face, 12);
+        foreach (float y in new[] { 1f, -1f }) Ball(H(6, (8.5f + 3.2f * puff) * y, -12.2f - 0.6f * puff), F * ((9.8f + 1.8f * puff) * hs), L * ((9.9f + 2.4f * puff) * hs), (9 + 1.6f * puff) * hs, Stuff.face, 12);
         Ball(H(6.8f, 0, -17.6f), F * (7.4f * hs), L * (8.5f * hs), 6 * hs, Stuff.face, 12); Ball(H(17.9f, 0, -11.7f), F * (2.5f * hs), L * (2.7f * hs), 2.1f * hs, Stuff.face, 4.5f);
         foreach (float y in new[] { 1f, -1f }) { Next(); V3 n = (F * 0.94f + L * (0.34f * y)).Unit, side = (L * (0.94f * y) - F * 0.34f).Unit; Ball(H(-0.5f, 20.5f * y, -7), n * (2.2f * hs), side * (5.2f * s.ears * hs), 6.4f * s.ears * hs, Stuff.skin, 0, 1); }
 
@@ -244,14 +245,21 @@ sealed class Person
         var w = s.accessory; float on = max(clamp01(p.shades), w == Accessory.sunglasses ? 1 : 0); string dye = s.accessoryColor;
         if (on > 0.05f || w == Accessory.glasses)
         {
-            bool dark = on > 0.05f; float z = dark ? min(1, on * 1.6f) : 1, up = dark ? (1 - on) * 30 : 0; Dip(dark ? "17171C" : dye);
+            bool dark = on > 0.05f; float z = dark ? min(1, on * 1.6f) : 1, up = dark ? (1 - on) * 30 : 0, low = dark ? -9 : -5.6f; Dip(dark ? "17171C" : dye);
             foreach (float y in new[] { 1f, -1f })
             {
-                V3 n = (F + L * (0.22f * y)).Unit, side = (L - F * (0.22f * y)).Unit, at = H(19.4f, 8.8f * y, -7 + up);
-                Next(); if (dark) Ball(at, side * (7.2f * hs * z), U * (5.6f * hs * z), 1.1f * hs * z, Stuff.paint, 0, 1); else Hoop(at, n, 6.9f * hs, 0.75f * hs, Stuff.paint, 0, 1);
-                Next(); Cone(H(18.4f, 15.6f * y, -5.6f + up), 0.75f * hs * z, H(1, 20.6f * y, -4.6f + up), 0.7f * hs * z, Stuff.paint, 0, 1);
+                V3 n = (F + L * (0.22f * y)).Unit, side = (L - F * (0.22f * y)).Unit, at = H(19.4f, 8.8f * y, (dark ? -11.2f : -7) + up); V3 On(float x, float h, float d = 0) => at + (side * (x * y) + U * h + n * d) * (hs * z);       // a place on this glass: away from the nose, up, and in front
+                Next();
+                if (dark)                   // sunglasses with a thick, straight frame, low on his nose
+                {
+                    void Bar(float x0, float h0, float r0, float x1, float h1, float r1) => Cone(On(x0, h0), r0 * hs * z, On(x1, h1), r1 * hs * z, Stuff.paint, 1.5f, 1);
+                    Bar(-5.4f, 2.5f, 1.6f, 7, 3, 1.8f); Bar(-5.1f, 0.4f, 1.8f, 6.2f, 0.7f, 2); Bar(-4.4f, -1.4f, 1.8f, 5.4f, -1.2f, 2); Bar(-3.2f, -2.7f, 1.6f, 4, -2.7f, 1.7f);
+                    Dip("40262B"); Next(); Ball(On(0.5f, -0.1f, 1.5f), side * (5.9f * hs * z), U * (3.4f * hs * z), 0.7f * hs * z, Stuff.paint, 0, 1); Dip("17171C");
+                }
+                else Hoop(at, n, 6.9f * hs, 0.75f * hs, Stuff.paint, 0, 1);
+                Next(); Cone(dark ? On(7.4f, 3) : H(18.4f, 15.6f * y, -5.6f + up), 0.75f * hs * z, H(1, 20.6f * y, -4.6f + up), 0.7f * hs * z, Stuff.paint, 0, 1);
             }
-            Next(); Cone(H(20.6f, 2.2f, -5.6f + up), 0.75f * hs * z, H(20.6f, -2.2f, -5.6f + up), 0.75f * hs * z, Stuff.paint, 0, 1);
+            Next(); Cone(H(20.6f, 2.2f, low + up), 0.75f * hs * z, H(20.6f, -2.2f, low + up), 0.75f * hs * z, Stuff.paint, 0, 1);
         }
         if (w == Accessory.birthday)
         {
@@ -290,10 +298,24 @@ sealed class Person
         {
             case Plaything.shuttlecock: { Moves.Kick(q.t, out V3 at, out V3 up, out _, out _); Shuttlecock(See(Over(at)), Way(Over(up)).Unit, 1.35f * q.show); break; }
             case Plaything.juice: Drink(q); break;
+            case Plaything.pee: { Moves.Pee(q.t, out _, out float pot, out float flow, out _, out _); if (pot * q.show > 0.03f) Pot(Floor(new V3(29, 0, 0)), new V3(ch, sh, 0), 1.1f * pot * q.show, flow * q.show); break; }
             case Plaything.spear: { Moves.Spear(q.t, out V3 at, out V3 way, out float hot); Spear(See(Over(at)), Way(Over(way)).Unit, q.show, hot * q.show); break; }
             case Plaything.silk: Ribbon(k => See(Over(Moves.Silk(q.t, k * q.show))), 1.9f * q.show, 1); break;
             case Plaything.pig: { Moves.Ride(q.t, out _, out float flap, out _, out float glad); Pig(See(new V3(0, 0, 2 + 15 * (1 - q.show))), 1.15f * q.show, flap, glad, time); break; }
         }
+    }
+    /// A pot of jade with a golden rim, low in front and high at the back. `low`: the place on the ground below it. `ahead`: where its back is, on the ground. `flow`: how much runs into it.
+    void Pot(V3 low, V3 ahead, float z, float flow)
+    {
+        V3 To(float x, float y, float u) { var d = new V3(ahead.x * x - ahead.y * y, ahead.y * x + ahead.x * y, u); return new V3(d.x, d.y * camS + d.z * camC, -d.y * camC + d.z * camS) * z; } V3 At(float x, float y, float u) => low + To(x, y, u);
+        V3 tilt = To(-0.55f, 0, 0.835f).Unit; const float r = 12;
+        Dip("16804A"); Next(); foreach (var (x, y) in new[] { (-6f, 7f), (-6f, -7f), (8f, 0f) }) Cone(At(x, y, 6), 3 * z, At(x * 1.15f, y * 1.15f, 1.5f), 2.1f * z, Stuff.paint, 0, 1);
+        Dip("22A062"); Next(); Ball(At(0, 0, 10.5f), To(12.5f, 0, 0), To(0, 13, 0), 7 * z, Stuff.paint, 0, 1); Ball(At(2, 0, 15.5f), To(0.835f * 11.5f, 0, 0.55f * 11.5f), To(0, 12, 0), 5 * z, Stuff.paint, 5, 1);
+        V3 mid = At(-0.5f, 0, 21.5f); Dip("0B5A33"); Next(); Ball(mid, To(0.835f * r, 0, 0.55f * r), To(0, r, 0), 1.2f * z, Stuff.paint); Next(); Hoop(mid + tilt * (0.8f * z), tilt, r * z, 1.5f * z, Stuff.gold); Next(); Ball(At(0.835f * r + 0.5f, 0, 21.5f + 0.55f * r + 1.5f), 2.7f * z, Stuff.gold);
+        if (flow < 0.05f) return;
+        V3 from = At(-18, 0, 24.5f), to = At(1 + 2 * flow, 0, 22); Dip("D6F1F5"); Next(); V3 was = from;       // a thin bow of water, and the drops where it lands
+        for (int i = 1; i <= 6; i++) { float k = i / 6f; V3 next = V3.Mix(from, to, k) + new V3(0.3f * sin(time * 23 + k * 7), 5.5f * 4 * k * (1 - k), 0) * z; Cone(was, 0.8f * flow, next, 0.8f * flow, Stuff.paint, 0.6f, 1); was = next; }
+        for (int i = 0; i < 3; i++) { float q = frac(time * 2.6f + i / 3f), way = (i - 1) * 4.5f; Next(); Ball(to + new V3(way * q, 5 * 4 * q * (1 - q) * 0.6f, 1) * z, 0.9f * flow * (1 - q) + 0.15f, Stuff.paint, 0, 1); }
     }
     /// The Fire-tipped Spear: a silver shaft, gold at both ends, a blade like a flame, and real flames when he thrusts. `at` is its middle.
     void Spear(V3 at, V3 way, float z, float hot)

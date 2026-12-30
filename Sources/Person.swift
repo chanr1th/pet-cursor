@@ -13,10 +13,10 @@ struct Figure {
 /// What only a person has: a face that shows a mood, hands, and two burning wheels to fly on. Plain floats only, so the springs can walk over the memory.
 struct Mood {
     // Eyes: their size, how far the lids are open, the lower lid pushed up by a smile, the curve of a closed eye (1 = laughing, -1 = asleep), angry (+) or sad (-) lids, and where they look
-    var eyeL: Float = 1, eyeR: Float = 1, iris: Float = 1.12, lidL: Float = 0.7, lidR: Float = 0.7, low: Float = 0.07, arch: Float = 1, slant: Float = 0, lookX: Float = 0, lookY: Float = 0, cross: Float = 0
+    var eyeL: Float = 1, eyeR: Float = 1, iris: Float = 0.95, lidL: Float = 0.92, lidR: Float = 0.92, low: Float = 0.02, arch: Float = 1, slant: Float = 0, lookX: Float = 0, lookY: Float = 0, cross: Float = 0
     var browL: Float = 0, browR: Float = 0, frownL: Float = 0, frownR: Float = 0      // brows: how high, and angry (+) or sad (-)
     // Mouth: half its width, its curve, how far it is open, aside, one corner up, 1 = a few teeth, 2 = all of them and 3 = small pointed ones; and full cheeks
-    var wide: Float = 5.6, smile: Float = 1.3, open: Float = 0, shift: Float = 0, smirk: Float = 0.25, teeth: Float = 0, tongue: Float = 0, puff: Float = 0, blush: Float = 0.7, tears: Float = 0, dizzy: Float = 0
+    var wide: Float = 5.6, smile: Float = 1.3, open: Float = 0, shift: Float = 0, smirk: Float = 0.25, teeth: Float = 0, tongue: Float = 0, puff: Float = 0, blush: Float = 0.8, tears: Float = 0, dizzy: Float = 0
     // Hands: 0 = open, 1 = a fist, one finger that points, how far the palm is turned away from the body, and 1 = the fingers go straight up. Knees: 0 = in front, 1 = to the side
     var gripL: Float = 0.45, gripR: Float = 0.45, pointL: Float = 0, pointR: Float = 0, palmL: Float = 0, palmR: Float = 0, tipL: Float = 0, tipR: Float = 0, kneeL: Float = 0, kneeR: Float = 0
     var wheel: Float = 1, flat: Float = 0, scarf: Float = 0, stalk: Float = 0      // the size of his wheels, whether they stand under his feet (0) or lie flat below him (1), his long red silk behind him, and a blade of grass between his lips
@@ -136,6 +136,7 @@ final class Person {
                 let a: Float = k * 15, wide: Float = (1 - k) * (k < 0.5 ? 1 : 0.8) * 17
                 return mid + V3(wide * cos(a + 0.5), 15 - 31 * k + 3 * sin(a), 6 * sin(a))
             }, 1.35, 1)
+        case .pee: w.pot(mid + V3(0, -13.5, 0), V3(0.6, 0.8, 0), 0.92, 0)
         case .pig: w.pig(mid + V3(0, -9.2, 0), 0.5, 0.4, 0, 0)
         default:
             let up: V3 = V3(0.62, 1, 0.2).unit
@@ -307,7 +308,7 @@ final class Person {
     private func head() {
         let puff: Float = max(0, m.puff)
         next(); ball(H(0, 0, -1), F * (18 * hs), L * (19 * hs), 20.5 * hs, .face)
-        for y in [Float(1), -1] { ball(H(6, (8.5 + 2.4 * puff) * y, -12.2), F * ((9.8 + 1.5 * puff) * hs), L * ((9.9 + 2 * puff) * hs), (9 + 1.4 * puff) * hs, .face, soft: 12) }
+        for y in [Float(1), -1] { ball(H(6, (8.5 + 3.2 * puff) * y, -12.2 - 0.6 * puff), F * ((9.8 + 1.8 * puff) * hs), L * ((9.9 + 2.4 * puff) * hs), (9 + 1.6 * puff) * hs, .face, soft: 12) }
         ball(H(6.8, 0, -17.6), F * (7.4 * hs), L * (8.5 * hs), 6 * hs, .face, soft: 12); ball(H(17.9, 0, -11.7), F * (2.5 * hs), L * (2.7 * hs), 2.1 * hs, .face, soft: 4.5)
         for y in [Float(1), -1] {
             let n: V3 = (F * 0.94 + L * (0.34 * y)).unit, side: V3 = (L * (0.94 * y) - F * 0.34).unit, e: Float = s.ears * hs
@@ -336,14 +337,20 @@ final class Person {
     private func wear() {
         let w = s.accessory, dye = s.accessoryColor, on: Float = max(clamp01(p.shades), w == .sunglasses ? 1 : 0)
         if on > 0.05 || w == .glasses {
-            let dark = on > 0.05, z: Float = dark ? min(1, on * 1.6) : 1, up: Float = dark ? (1 - on) * 30 : 0
+            let dark = on > 0.05, z: Float = dark ? min(1, on * 1.6) : 1, up: Float = dark ? (1 - on) * 30 : 0, low: Float = dark ? -9 : -5.6
             dip(dark ? "17171C" : dye)
             for y in [Float(1), -1] {
-                let n: V3 = (F + L * (0.22 * y)).unit, side: V3 = (L - F * (0.22 * y)).unit, at: V3 = H(19.4, 8.8 * y, -7 + up)
-                next(); if dark { ball(at, side * (7.2 * hs * z), U * (5.6 * hs * z), 1.1 * hs * z, .paint, kind: 1) } else { hoop(at, n, 6.9 * hs, 0.75 * hs, .paint, kind: 1) }
-                next(); cone(H(18.4, 15.6 * y, -5.6 + up), 0.75 * hs * z, H(1, 20.6 * y, -4.6 + up), 0.7 * hs * z, .paint, kind: 1)
+                let n: V3 = (F + L * (0.22 * y)).unit, side: V3 = (L - F * (0.22 * y)).unit, at: V3 = H(19.4, 8.8 * y, (dark ? -11.2 : -7) + up)
+                func on(_ x: Float, _ h: Float, _ d: Float = 0) -> V3 { let q: V3 = side * (x * y) + U * h + n * d; return at + q * (hs * z) }       // a place on this glass: away from the nose, up, and in front
+                func bar(_ x0: Float, _ h0: Float, _ r0: Float, _ x1: Float, _ h1: Float, _ r1: Float) { cone(on(x0, h0), r0 * hs * z, on(x1, h1), r1 * hs * z, .paint, soft: 1.5, kind: 1) }
+                next()
+                if dark {                       // sunglasses with a thick, straight frame, low on his nose
+                    bar(-5.4, 2.5, 1.6, 7, 3, 1.8); bar(-5.1, 0.4, 1.8, 6.2, 0.7, 2); bar(-4.4, -1.4, 1.8, 5.4, -1.2, 2); bar(-3.2, -2.7, 1.6, 4, -2.7, 1.7)
+                    dip("40262B"); next(); ball(on(0.5, -0.1, 1.5), side * (5.9 * hs * z), U * (3.4 * hs * z), 0.7 * hs * z, .paint, kind: 1); dip("17171C")
+                } else { hoop(at, n, 6.9 * hs, 0.75 * hs, .paint, kind: 1) }
+                next(); cone(dark ? on(7.4, 3) : H(18.4, 15.6 * y, -5.6 + up), 0.75 * hs * z, H(1, 20.6 * y, -4.6 + up), 0.7 * hs * z, .paint, kind: 1)
             }
-            next(); cone(H(20.6, 2.2, -5.6 + up), 0.75 * hs * z, H(20.6, -2.2, -5.6 + up), 0.75 * hs * z, .paint, kind: 1)
+            next(); cone(H(20.6, 2.2, low + up), 0.75 * hs * z, H(20.6, -2.2, low + up), 0.75 * hs * z, .paint, kind: 1)
         }
         switch w {
         case .birthday:
@@ -392,6 +399,7 @@ final class Person {
         case .juice: drink(q)
         case .spear: let k = Moves.spear(q.t); spear(see(over(k.at)), way(over(k.way)).unit, q.show, k.hot * q.show)
         case .silk: ribbons({ k in self.see(over(Moves.silk(q.t, k * q.show))) }, 1.9 * q.show, 1)
+        case .pee: let k = Moves.pee(q.t); if k.pot * q.show > 0.03 { pot(ground(V3(29, 0, 0)), V3(ch, sh, 0), 1.1 * k.pot * q.show, k.flow * q.show) }
         case .pig: let k = Moves.ride(q.t); pig(see(V3(0, 0, 2 + 15 * (1 - q.show))), 1.15 * q.show, k.flap, k.glad, time)
         default: break
         }
@@ -423,6 +431,31 @@ final class Person {
         for i in 1...n {
             let to: V3 = line(Float(i) / Float(n)), end: Float = wide * (i == n ? 0.5 : 1.05 + 0.35 * sin(Float(i) * 1.7) * loose)
             cone(from, r, to, end, .red, soft: 1.2, kind: ribbon); from = to; r = end
+        }
+    }
+    /// A pot of jade with a golden rim, low in front and high at the back. `low`: the place on the ground below it. `ahead`: where its back is, on the ground. `flow`: how much runs into it.
+    private func pot(_ low: V3, _ ahead: V3, _ z: Float, _ flow: Float) {
+        func to(_ x: Float, _ y: Float, _ u: Float) -> V3 {
+            let dx: Float = ahead.x * x - ahead.y * y, dy: Float = ahead.y * x + ahead.x * y
+            return V3(dx, dy * camS + u * camC, -dy * camC + u * camS) * z
+        }
+        func at(_ x: Float, _ y: Float, _ u: Float) -> V3 { low + to(x, y, u) }
+        let tilt: V3 = to(-0.55, 0, 0.835).unit, r: Float = 12, long: V3 = to(0.835 * r, 0, 0.55 * r), top: Float = 21.5 + 0.55 * r + 1.5
+        dip("16804A"); next(); for (x, y) in [(Float(-6), Float(7)), (-6, -7), (8, 0)] { cone(at(x, y, 6), 3 * z, at(x * 1.15, y * 1.15, 1.5), 2.1 * z, .paint, kind: 1) }
+        dip("22A062"); next(); ball(at(0, 0, 10.5), to(12.5, 0, 0), to(0, 13, 0), 7 * z, .paint, kind: 1); ball(at(2, 0, 15.5), long * (11.5 / 12), to(0, 12, 0), 5 * z, .paint, soft: 5, kind: 1)
+        let mid: V3 = at(-0.5, 0, 21.5)
+        dip("0B5A33"); next(); ball(mid, long, to(0, r, 0), 1.2 * z, .paint); next(); hoop(mid + tilt * (0.8 * z), tilt, r * z, 1.5 * z, .gold); next(); ball(at(0.835 * r + 0.5, 0, top), 2.7 * z, .gold)
+        guard flow >= 0.05 else { return }
+        let from: V3 = at(-18, 0, 24.5), end: V3 = at(1 + 2 * flow, 0, 22)
+        var was = from
+        dip("D6F1F5"); next()                   // a thin bow of water, and the drops where it lands
+        for i in 1...6 {
+            let k: Float = Float(i) / 6, bow = V3(0.3 * sin(time * 23 + k * 7), 5.5 * 4 * k * (1 - k), 0) * z, then: V3 = mix(from, end, k) + bow
+            cone(was, 0.8 * flow, then, 0.8 * flow, .paint, soft: 0.6, kind: 1); was = then
+        }
+        for i in 0..<3 {
+            let q: Float = frac(time * 2.6 + Float(i) / 3), side: Float = Float(i - 1) * 4.5, fly = V3(side * q, 5 * 4 * q * (1 - q) * 0.6, 1) * z
+            next(); ball(end + fly, 0.9 * flow * (1 - q) + 0.15, .paint, kind: 1)
         }
     }
     /// The flying pig: fat, pink and always a little startled. Its ears are its wings. `low`: the place on the ground below it. `flap`: from -1 to 1. `glad`: it closes its eyes while somebody pats it.

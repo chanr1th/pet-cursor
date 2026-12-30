@@ -115,7 +115,7 @@ sealed class Tray : NativeWindow, IDisposable
         l.Add(styles);
         Add(Lang.L("menu.treat"), overlay.Treat, ok: model.set.enabled, pic: Toys.Treat(model.Current, 56));
         Add(Lang.L(overlay.HasYarn ? "menu.yarnAway" : "menu.yarnThrow"), overlay.ToggleYarn, ok: model.set.enabled); l.Add(new ToolStripSeparator());
-        Add(Lang.L("menu.laser"), () => model.Laser = !model.Laser, model.Laser);
+        Add(model.Current.Text("menu.laser"), () => model.Laser = !model.Laser, model.Laser);
         Add(Lang.L("menu.sounds"), () => { model.set.sounds = !model.set.sounds; model.SaveSoon(); model.Sample(); }, model.set.sounds); l.Add(new ToolStripSeparator());
         Add(Lang.L("menu.customize"), open); Add(Lang.L("menu.quit"), quit);
     }

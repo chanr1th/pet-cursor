@@ -38,7 +38,7 @@ People react to the same things [in their own way](human-characters.md).
 The settings are in the **Cursor** tab:
 
 - Size (36 to 150, normally 72) and opacity.
-- Hide the normal arrow, and show a dot where you click: a dark one, or the red light of a laser. The laser is also in the [menu](menu-and-shortcut.md), and choosing it there turns on the dot. Only the arrow is replaced: text, hand and resize pointers stay as they are.
+- Hide the normal arrow, and show a dot where you click: a dark one, or the red light of a laser. For a [human character](human-characters.md) the laser is the tip of a spear. The laser is also in the [menu](menu-and-shortcut.md), and choosing it there turns on the dot. Only the arrow is replaced: text, hand and resize pointers stay as they are.
 - Step aside while you type. The app only notices that something was typed, never which key.
 - Nap when you are away.
 

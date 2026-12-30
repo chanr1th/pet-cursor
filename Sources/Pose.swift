@@ -89,7 +89,7 @@ final class Animator {
     private(set) var time: Float = 0
     private(set) var pose = Pose()
     private var motion = Pose.still  // how fast every joint is moving
-    private var flapL = V3(), flapR = V3(), spun: Float = 0      // and how fast the jowls are, and how far it had spun
+    private var flapL = V3(), flapR = V3(), spun: Float = 0, back: Float = 0      // and how fast the jowls are, how far it had spun, and how far a person has turned his back on us
     var turnRate: Float = 0          // set by the follower: turning speed, and speeding up (+) or braking (-)
     var push: Float = 0
     var heading: Float = -2.3        // ground angle; 0 = right, -pi/2 = towards the viewer
@@ -115,6 +115,7 @@ final class Animator {
         didSet { if person != oldValue { pose = person ? Moves.stand : Pose(); motion = Pose.still; mood = Mood(); feel = Mood.still; fun = .none } }
     }
     var fun = Fun.none, funTime: Float = 0      // what a person does to pass the time
+    private(set) var only = Fun.none            // the one that he does again and again, because somebody wants to see it
     private var lastFun = Fun.none, nextFun: Float = 3
     var blink: Bool { time > blinkAt }
     var prop: Prop { Prop(what: toy, t: toyTime, show: toyShow, fed: fed) }
@@ -133,12 +134,14 @@ final class Animator {
         case (_, .stretch), (_, .wake): motion.squash += 1
         default: break
         }
-        act = a; t = 0
+        act = a; t = 0; only = .none
         if a == .play { toy = toys.pick(suits); fed = false } else if a == .treat { fed = true; toyShow = 0 }
         if a == .roll { rollAngle = 0 }
         if person && a == .idle && restart { fun = .none; nextFun = 0 }       // asked for in the settings: the next one, right away
     }
-    func snap() { pose = target(); mood = wish; motion = Pose.still; feel = Mood.still; fun = .none; flapL = V3(); flapR = V3(); spun = spin }
+    /// Does one of his idle actions again and again, until he is asked for something else.
+    func show(_ f: Fun) { play(.idle, restart: true); only = f }
+    func snap() { pose = target(); mood = wish; motion = Pose.still; feel = Mood.still; fun = .none; flapL = V3(); flapR = V3(); back = behind; spun = spin }
     func seek(_ x: Float) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
@@ -151,6 +154,7 @@ final class Animator {
         if busy { toyTime = t }
         rest = resting ? rest + dt : 0
         if person { amuse(dt) }
+        back += (behind - back) * (1 - exp(-10 * dt))
         toyShow += ((busy ? 1 : 0) - toyShow) * (1 - exp(-(busy ? 9 : 16) * dt))
         phase = frac(phase + gait * dt)
         if act == .roll { rollAngle += rollSpeed * dt }
@@ -182,10 +186,10 @@ final class Animator {
         guard resting else { fun = .none; nextFun = 3; return }
         if fun != .none {
             funTime += dt; if funTime < fun.length { return }
-            fun = .none; nextFun = rest + .random(in: 3...6)
+            fun = .none; nextFun = rest + (only != .none ? 0.9 : .random(in: 3...6))
         }
         guard rest >= nextFun else { return }
-        lastFun = Fun(rawValue: lastFun.rawValue % (Fun.allCases.count - 1) + 1)!; fun = lastFun; funTime = 0; nextFun = .greatestFiniteMagnitude
+        lastFun = only != .none ? only : Fun(rawValue: lastFun.rawValue % (Fun.allCases.count - 1) + 1)!; fun = lastFun; funTime = 0; nextFun = .greatestFiniteMagnitude
     }
 
     /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
@@ -225,8 +229,13 @@ final class Animator {
         switch act {
         case .purr: return smooth(t / 2) * 2 * .pi
         case .fall: return smooth(t / 0.8) * 4 * .pi
-        default: return 0
+        default: return back
         }
+    }
+    /// How far he turns away for something that is nobody's business: until we see him from behind and a little from the side, with his left arm free.
+    private var behind: Float {
+        guard person, act == .play, toy == .pee else { return 0 }
+        return wrapAngle(0.62 - heading) * Moves.pee(t).away
     }
 
     private var viewSide: Float { cos(heading) <= 0 ? 1 : -1 }

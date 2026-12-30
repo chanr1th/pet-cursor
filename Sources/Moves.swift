@@ -24,8 +24,9 @@ enum Moves {
 
     static func pose(_ a: Animator, _ p: inout Pose, _ m: inout Mood) {
         let t: Float = a.t, now: Float = a.time, bob: Float = sin(now * 2.1), look: Float = wrapAngle(-.pi / 2 - a.heading)
-        var turn: Float = 0.55, mirror = cos(a.heading) > 0
+        var turn: Float = 0.55, mirror = cos(a.heading) > 0 || a.act == .play && a.toy == .pee
         p.chest.z += 0.25 * bob; p.head.z += 0.5 * bob; p.fl += V3(0, 0.5 * bob, 0.4 * bob); p.fr += V3(0, -0.5 * bob, 0.4 * bob); m.wind = 0.1 + 0.06 * sin(now * 1.7)
+        if a.fun == .none && [Act.idle, .walk, .sit].contains(a.act) { smile(&m) }
         switch a.act {
         case .idle: break
         case .walk: fly(&p, &m, now, 0); turn = 0.7
@@ -50,8 +51,7 @@ enum Moves {
             m.gripL = 0.25; m.gripR = 0.25; m.palmL = 0.2; m.palmR = 0.2; m.tipL = 0.8; m.tipR = 0.8; m.blush = 1.3; m.kneeL = -0.3; m.kneeR = -0.3; p.hl.y = 5; p.hr.y = -5; p.lift += 2 * abs(sin(now * 11))
         case .meow:                             // calls out and waves, with a laugh from ear to ear, because that is what we hear
             let k: Float = smooth(t / 0.12) * (1 - smooth((t - 0.8) / 0.25))
-            m.open = (1.05 + 0.14 * sin(now * 22)) * k; m.smile = 1.3 + 0.9 * k; m.smirk = 0.25 * (1 - k); m.teeth = 3; m.wide = 5.6 + 6.6 * k; m.browL = 0.5 * k; m.browR = 0.5 * k; m.frownL = 0.35 * k; m.frownR = 0.35 * k
-            m.lidL = 0.7 + 0.3 * k; m.lidR = m.lidL; m.low = 0.07 * (1 - k); m.iris = 1.12 - 0.27 * k; p.head.z += 1.5 * k; p.headPitch = 0.05 * k; p.squash = 0.05 * k
+            grin(&m, now, k); p.head.z += 1.5 * k; p.headPitch = 0.05 * k; p.squash = 0.05 * k
             wave(&p, &m, t, k)
         case .roll:                             // a somersault, wheels and all
             p.hip = V3(-5, 0, 21); p.chest = V3(3, 0, 36); p.head = V3(9, 0, 60); p.hl = V3(7, 7, 6); p.hr = V3(7, -7, 6); p.fl = V3(16, 10, 19); p.fr = V3(16, -10, 19); p.headPitch = -0.35; p.rollY = a.rollAngle; p.lift = 22
@@ -66,6 +66,10 @@ enum Moves {
             let q: Float = look * (1 - smooth((abs(look) - 2) / 0.7)), c: Float = cos(q), n: Float = sin(q)
             func around(_ v: inout V3) { v = V3(v.x * c - v.y * n, v.x * n + v.y * c, v.z) }
             turn = 2; around(&p.hip); around(&p.chest); around(&p.head); around(&p.fl); around(&p.fr); around(&p.hl); around(&p.hr)
+        }
+        if a.act == .play && a.toy == .pee {        // it is always the left hand that he spreads out, pointing to 8 o'clock on the screen
+            let away: Float = pee(t).away, wag: Float = 1.5 * sin(t * 2.6), out = V3(-10, 25, 32 + wag)
+            turn *= 1 - away; p.fl = mix(p.fl, out, away); m.gripL += (0 - m.gripL) * away; m.palmL += (1.2 - m.palmL) * away; m.tipL += (0.35 - m.tipL) * away
         }
         p.headYaw += limit(look, -turn, turn) * (1 - smooth((abs(look) - 2) / 0.7))       // and he looks at us, except when he flies away
         if a.act == .idle || a.act == .walk || a.act == .run {
@@ -90,7 +94,7 @@ enum Moves {
         if fast < 0.5 {
             p.rollY = 0.12; p.headPitch = 0.10; p.lift = 9 + 1.5 * abs(w); p.hip = V3(-2, -3 * w, 23.5); p.chest = V3(0.5, -4 * w, 40.3); p.head = V3(2, -4.5 * w, 73.6); p.rollX = 0.05 * w
             p.hl = V3(4 - 13 * l, 6.5 + 6 * l, 3 + 4 * l); p.hr = V3(4 - 13 * r, -6.5 - 6 * r, 3 + 4 * r); p.fl = V3(3 + 11 * w, 18, 33 + 3 * l); p.fr = V3(3 - 11 * w, -18, 33 + 3 * r); m.scarf = 0.62
-            m.palmL = -0.3; m.palmR = -0.3; m.gripL = 0.15; m.gripR = 0.15; m.wind = 0.6; m.fire = 1.3; m.smile = 1.7; return
+            m.palmL = -0.3; m.palmR = -0.3; m.gripL = 0.15; m.gripR = 0.15; m.wind = 0.6; m.fire = 1.3; return
         }
         p.rollY = 0.30; p.headPitch = 0.30; p.lift = 10 + 2 * abs(w); p.hip = V3(-6, -4 * w, 19.5); p.chest = V3(1, -5.5 * w, 35); p.head = V3(6, -6 * w, 67.5); p.rollX = 0.09 * w
         p.hl = V3(7 - 24 * l, 6.5 + 9 * l, 3 + 7 * l); p.hr = V3(7 - 24 * r, -6.5 - 9 * r, 3 + 7 * r); p.fl = V3(2 + 19 * w, 16 - 5 * l, 32 + 6 * l); p.fr = V3(2 - 19 * w, -16 + 5 * r, 32 + 6 * r); m.scarf = 1
@@ -112,7 +116,7 @@ enum Moves {
     private static func fold(_ p: inout Pose, _ m: inout Mood) { p.fl = V3(9.5, -4.5, 36.5); p.fr = V3(10.5, 5, 38.5); m.gripL = 0.6; m.gripR = 0.6; m.palmL = 0; m.palmR = 0 }
     private static func yawn(_ p: inout Pose, _ m: inout Mood, _ k: Float) {
         p.fl = mix(p.fl, V3(-2, 15, 63), k); p.fr = mix(p.fr, V3(-2, -13, 65), k); p.chest.z += 1.5 * k; p.head += V3(-1.5, 0, 1.5) * k; p.headPitch += 0.16 * k; p.squash = 0.05 * k
-        m.gripL = 0.45 + 0.5 * k; m.gripR = m.gripL; m.lidL = 0.7 * (1 - k); m.lidR = m.lidL; m.arch = 0.3; m.open = 0.85 * k; m.wide = 5.6 - 2 * k; m.smile = 1.3 - 1.6 * k; m.teeth = 0; m.browL = 1.2 * k; m.browR = 1.2 * k; m.tears = 0
+        m.gripL = 0.45 + 0.5 * k; m.gripR = m.gripL; m.lidL = 0.92 * (1 - k); m.lidR = m.lidL; m.arch = 0.3; m.open = 0.85 * k; m.wide = 5.6 - 2 * k; m.smile = 1.3 - 1.6 * k; m.teeth = 0; m.browL = 1.2 * k; m.browR = 1.2 * k; m.tears = 0
     }
     /// Jumps down at the pointer with a fist in front, or with both.
     private static func punch(_ p: inout Pose, _ m: inout Mood, _ t: Float, _ left: Bool, _ right: Bool) {
@@ -137,8 +141,18 @@ enum Moves {
         p.hip = V3(-3, 0, 8.5); p.chest = V3(-3 + c, s * 1.5, 25.5); p.head = V3(-1 + 3 * c, 4 * s, 58); p.headRoll = 0.22 * s; p.hl = V3(19, 10, 3); p.hr = V3(17, -11, 3.5); p.fl = V3(3, 17, 11); p.fr = V3(3, -17, 11); p.lift = 1
         m.kneeL = 0.4; m.kneeR = 0.4; m.tongue = q; m.open = 0.3; m.flat = 1
     }
+    /// Laughs with his eyes shut: heavy lids, and a grin up to his ears with two rows of small pointed teeth.
     private static func laugh(_ m: inout Mood, _ now: Float, _ open: Float) {
-        m.lidL = 0; m.lidR = 0; m.arch = 1; m.low = 0.3; m.open = open + 0.10 * sin(now * 22); m.smile = 2.2; m.wide = 6.6; m.teeth = 1; m.browL = 0.8; m.browR = 0.8; m.blush = 1.1; m.smirk = 0
+        m.lidL = 0; m.lidR = 0; m.arch = 0.3; m.low = 0.3; m.open = 0.34 + 0.25 * open + 0.04 * sin(now * 22); m.smile = 2.7; m.wide = 10.6; m.teeth = 3; m.browL = 0.8; m.browR = 0.8; m.frownL = -0.3; m.frownR = -0.3; m.blush = 1.2; m.smirk = 0
+    }
+    /// His normal face: a wide, crooked smile that shows a few teeth, and brows that don't promise anything good.
+    private static func smile(_ m: inout Mood) {
+        m.wide = 8.6; m.smile = 1.6; m.smirk = 0.8; m.open = 0.13; m.teeth = 1; m.browL = 0.6; m.browR = 0.2; m.frownL = -0.6; m.frownR = -0.9; m.blush = 1
+    }
+    /// The mouth wide open from ear to ear, with small pointed teeth and round eyes.
+    private static func grin(_ m: inout Mood, _ now: Float, _ k: Float) {
+        m.open = (0.98 + 0.10 * sin(now * 22)) * k; m.smile = 1.3 + 0.9 * k; m.smirk = 0.25 * (1 - k); m.teeth = 3; m.blush = 0.8 + 0.5 * k; m.wide = 5.6 + 6 * k; m.browL = 0.9 * k; m.browR = 0.9 * k; m.frownL = -0.15 * k; m.frownR = -0.15 * k
+        m.lidL = 0.92 + 0.08 * k; m.lidR = m.lidL; m.low = 0.02 * (1 - k); m.iris = 0.95 - 0.1 * k
     }
     /// The hand is beside the face, where the head doesn't hide it.
     private static func wave(_ p: inout Pose, _ m: inout Mood, _ t: Float, _ k: Float) {
@@ -155,7 +169,7 @@ enum Moves {
         case .none: break
         case .laugh:                            // points at you and can't stop laughing
             let shake: Float = abs(sin(now * 11))
-            if k > 0.5 { laugh(&m, now, 0.75) }
+            grin(&m, now, k)
             hands(&p, c + V3(8.5, 3, -9), c + V3(17, -9, -1)); m.gripR = to(m.gripR, 1); m.pointR = k; m.gripL = to(m.gripL, 0.3); m.palmR = to(m.palmR, -0.6)
             p.head += V3(-1.5, 0, shake * 1.4) * k; p.chest.z += shake * 0.7 * k; p.headPitch += 0.14 * k; p.headRoll += (0.12 + 0.05 * sin(now * 3)) * k
         case .silly:                            // one eye big, one eye small, all teeth, and fingers wiggling at the ears
@@ -163,19 +177,20 @@ enum Moves {
             hands(&p, h + V3(1, 25, -13), h + V3(1, -25, -13)); m.gripL = to(m.gripL, 0.15 + 0.35 * max(0, w)); m.gripR = to(m.gripR, 0.15 + 0.35 * max(0, -w)); m.palmL = 1.5 * k; m.palmR = 1.5 * k; m.tipL = 0.8 * k; m.tipR = 0.8 * k
             m.eyeL = to(1, 1.24); m.eyeR = to(1, 0.82); m.iris = to(m.iris, 0.72); m.lidL = to(m.lidL, 1); m.lidR = m.lidL; m.cross = -0.75 * k; m.lookY = 0.3 * w * k; m.low = to(m.low, 0); m.open = 0.42 * k; m.teeth = 2
             m.wide = to(m.wide, 8); m.smile = to(m.smile, 2.4); m.smirk = 0; m.tongue = during(t, 1.7, 3); m.browL = 1.5 * k; m.browR = 0.2 * k; p.headRoll += 0.24 * sin(now * 3.2) * k
-        case .puff:                             // holds his breath until he can't any more
+        case .puff:                             // eyes wide open and cheeks full of air, until he can't any more
             let full: Float = during(t, 0.25, 2.7, 0.3), late: Float = smooth((t - 1.2) / 1.4) * full, out: Float = during(t, 2.8, 3.4, 0.15)
-            m.puff = full; m.lidL = to(m.lidL, 0.92); m.lidR = m.lidL; m.low = to(m.low, 0.05); m.cross = 0.75 * late; m.wide = to(m.wide, 2.4); m.smile = to(m.smile, -0.6); m.smirk = 0; m.blush = 0.7 + 1.5 * late
-            m.browL = k; m.browR = k; m.frownL = -0.5 * k; m.frownR = -0.5 * k; m.open = 0.55 * out
+            m.puff = full; m.lidL = to(m.lidL, 1); m.lidR = m.lidL; m.low = to(m.low, 0); m.eyeL = to(1, 1.08); m.eyeR = m.eyeL; m.iris = to(m.iris, 0.7); m.cross = 0.15 * k; m.wide = to(m.wide, 3.4); m.smile = to(m.smile, -0.7)
+            m.smirk = to(m.smirk, 0.5); m.shift = 0.35 * full; m.blush = 0.7 + 0.9 * late; m.browL = 1.1 * k; m.browR = 1.1 * k; m.frownL = -0.35 * k; m.frownR = -0.35 * k; m.open = 0.55 * out
             hands(&p, c + V3(9, 9.5, -13), c + V3(9, -9.5, -13)); m.gripL = to(m.gripL, 1); m.gripR = m.gripL; p.head += V3(0, sin(now * 45) * 0.8, 1.2) * late; p.head.z -= 2 * out
         case .heart:                            // a heart, just for you
             let beat: Float = 1 + 0.08 * sin(now * 9), push: Float = 3 * smooth((t - 0.5) / 0.3)
             hands(&p, c + V3(11 + push, 9.5, -1), c + V3(11 + push, -9.5, -1)); m.gripL = to(m.gripL, 0.22); m.gripR = m.gripL; m.palmL = 0.2 * k; m.palmR = 0.2 * k; m.heart = during(t, 0.25, 3.3, 0.2) * beat
             m.lidL = to(m.lidL, 0.85); m.lidR = t > 1.5 && t < 2.6 ? 0 : m.lidL; m.arch = 1; m.low = to(m.low, 0.2); m.smile = to(m.smile, 2.1); m.open = 0.28 * k; m.teeth = 1; m.blush = to(m.blush, 1.5); m.browL = 0.7 * k; m.browR = 0.7 * k
             p.headRoll += 0.2 * k; p.head += V3(1, 1.5, 0) * k
-        case .cool:                             // sunglasses drop onto his nose. Number one
+        case .cool:                             // sunglasses drop onto his nose, and he looks at you over the top. Number one
             p.shades = during(t, 0.35, 4.1, 0.35); hands(&p, c + V3(6, 13, -15), c + V3(15, -17, 9)); m.gripL = to(m.gripL, 0.7); m.gripR = to(m.gripR, 1); m.pointR = k; m.tipR = k; m.palmR = 1.2 * k
-            m.smile = to(m.smile, 1.2); m.smirk = to(m.smirk, 1.5); m.wide = to(m.wide, 5); m.browL = 1.6 * k * during(t, 0.8, 3.8); m.browR = -0.2 * k
+            m.smile = to(m.smile, 1.5); m.smirk = to(m.smirk, 0.6); m.wide = to(m.wide, 7); m.open = 0.42 * k; m.teeth = 3; m.lidL = to(m.lidL, 0.95); m.lidR = m.lidL; m.low = to(m.low, 0); m.iris = to(m.iris, 0.85)
+            m.browL = -0.2 * k + 0.9 * during(t, 1.4, 3.4); m.browR = -0.6 * k; m.frownL = 1.1 * k; m.frownR = 1.1 * k
             p.headRoll += 0.10 * k; p.headPitch += (0.10 + 0.05 * sin(now * 5)) * k; p.head.z += 0.6 * sin(now * 5) * k
         case .thanks:                           // palms together and a bow, the way people say hello and thank you in Cambodia
             let bow: Float = during(t, 0.8, 2.6, 0.35), high: Float = 5 - 1.5 * bow
@@ -187,10 +202,10 @@ enum Moves {
             p.headRoll += (0.14 + 0.05 * sin(t * 13)) * k; p.head.z += abs(sin(t * 6.5)) * k
         case .cry:                              // cries a river, and then peeks if anybody noticed
             let peek: Float = during(t, 2.9, 4.1, 0.2), sad: Float = k * (1 - peek)
-            m.tears = sad; m.lidL = to(m.lidL, 0) * (1 - peek); m.lidR = m.lidL; if peek > 0.3 { m.lidL = 0.8; m.lookX = 0.6 }
-            m.arch = 0.9; m.low = to(m.low, 0.1); m.open = 0.72 * sad + 0.05 * sad * sin(now * 20); m.teeth = 1; m.wide = to(m.wide, 5.6); m.smile = 1.3 - 3.3 * sad; m.smirk = 0.25 + peek
-            m.browL = 0.9 * sad + 1.3 * peek; m.browR = 0.9 * sad; m.frownL = -1.1 * sad; m.frownR = -1.1 * sad; m.blush = to(m.blush, 1.2)
-            hands(&p, h + V3(15, 16, -20), h + V3(15, -16, -20)); m.gripL = to(m.gripL, 0.95); m.gripR = m.gripL
+            m.tears = sad; m.lidL = to(m.lidL, 0.95); m.lidR = to(m.lidR, 0.95 - 0.5 * peek); m.lookX = 0.6 * peek; m.lookY = 0.15 * sad; m.iris = to(m.iris, 0.85)
+            m.low = to(m.low, 0.02); m.open = (0.95 + 0.10 * sin(now * 20)) * sad; m.teeth = 3; m.wide = 5.6 + 2.2 * sad; m.smile = 1.3 - 3.7 * sad; m.smirk = 0.25 + peek
+            m.browL = 0.9 * sad + 1.3 * peek; m.browR = 0.9 * sad; m.frownL = -1.3 * sad; m.frownR = -1.3 * sad; m.blush = to(m.blush, 1.2)
+            hands(&p, c + V3(11, 9, -6), c + V3(11, -9, -6)); m.gripL = to(m.gripL, 0.95); m.gripR = m.gripL
             let nod: Float = -1.5 + 0.8 * abs(sin(now * 8))
             p.head += V3(1.5, sin(now * 22) * 0.5 * sad, nod) * k; p.headRoll += 0.12 * sin(now * 4) * sad + 0.16 * peek
         }
@@ -202,16 +217,17 @@ enum Moves {
     /// Where the shuttlecock is, how it stands, which foot is next, and how far the kick has come: four kicks from foot to foot, a very high one, and then it lands on his head.
     static func kick(_ t: Float) -> (at: V3, up: V3, foot: Int, q: Float) {
         let u: Float = fmod(t, round), n = Int(u / beat), s: Float = u - 5 * beat, top = V3(2, 0, 104)
-        var q: Float = frac(u / beat), up = V3(0, 0, 1), foot = n % 2, at: V3 = mix(toe(n), toe(n + 1), q)
+        var q: Float = frac(u / beat), up = V3(0, 0, 1), foot = n % 2, at: V3 = mix(toe(n), toe(n + 1), q), ahead: Float = 1      // ahead: it flies around his big head, not through it
         at.z += (n % 4 == 3 ? 62 : 50) * 4 * q * (1 - q)
         if s >= 0 && s < 1.5 {                                  // the high one
-            q = s / 1.5; foot = 1; at = mix(toe(5), top, q); at.z += 74 * 4 * q * (1 - q)
+            q = s / 1.5; foot = 1; at = mix(toe(5), top, q); at.z += 74 * 4 * q * (1 - q); ahead = 1 - smooth((q - 0.3) / 0.4)
         } else if s >= 1.5 && s < 3.4 {                         // on his head
-            q = 1; at = top + V3(0, 0, 0.6 * sin(t * 9)); up = simd_normalize(V3(0.12 * sin(t * 5), 0.2 * sin(t * 4), 1))
+            q = 1; ahead = 0; at = top + V3(0, 0, 0.6 * sin(t * 9)); up = simd_normalize(V3(0.12 * sin(t * 5), 0.2 * sin(t * 4), 1))
         } else if s >= 3.4 {
             let v: Float = (s - 3.4) / (round - 5 * beat - 3.4)
-            q = v; foot = 0; at = mix(top, toe(0), smooth(v)); at.z = top.z + (25 - top.z) * v + 30 * 4 * v * (1 - v)
+            q = v; foot = 0; at = mix(top, toe(0), smooth(v)); at.z = top.z + (25 - top.z) * v + 30 * 4 * v * (1 - v); ahead = smooth((v - 0.08) / 0.32)
         }
+        at.x += 23 * ahead * smooth((at.z - 32) / 22)
         let tilt: Float = (n % 2 == 0 ? 0.35 : -0.35) * sin(q * 2 * .pi)
         if s < 1.5 { up = simd_normalize(V3(0.1, tilt, 1)) }
         return (at, up, foot, q)
@@ -230,6 +246,12 @@ enum Moves {
         let round = V3(11 + 3 * sin(a * 0.5), -20 - 17 * k + w * cos(a), 47 + w * sin(a)), ex: Float = -15 - 14 * k + (10 + 14 * k) * sin(s * 4.2), ez: Float = 48 + (5 + 8 * k) * sin(s * 8.4), lying = V3(15 + 3 * k, ex, ez)
         let turn: Float = k * 11 - t * 5, wide: Float = 2 * sin(u * 3), spiral = V3((21 + wide) * cos(turn), (24 + wide) * sin(turn), 8 + 42 * k)
         return mix(mix(round, lying, eight), spiral, own)
+    }
+    /// A pee break: how far he has turned his back on us, how big the pot is, how much runs, whether he looks over his shoulder, and the shiver at the end.
+    static func pee(_ t: Float) -> (away: Float, pot: Float, flow: Float, peek: Float, shiver: Float) {
+        let u: Float = fmod(t, 11), away: Float = smooth((u - 0.1) / 0.6) * (1 - smooth((u - 8.9) / 0.6)), pot: Float = smooth((u - 0.6) / 0.35) * (1 - smooth((u - 8.5) / 0.35))
+        let long: Float = smooth((u - 1.6) / 0.25) * (1 - smooth((u - 5.9) / 0.8)), last: Float = max(during(u, 6.8, 6.95, 0.1), during(u, 7.2, 7.35, 0.1))
+        return (away, pot, max(long, 0.6 * last), during(u, 3.5, 5.3, 0.3), during(u, 7.5, 8.2, 0.15))
     }
     /// The ride: how high the pig jumps, how its ears beat, how it leans, and how glad it is about being patted.
     static func ride(_ t: Float) -> (hop: Float, flap: Float, tilt: Float, glad: Float) {
@@ -266,11 +288,22 @@ enum Moves {
             p.hip.y = 2 * w; p.chest.y = 3 * w; p.head += V3(0, 3 * w, abs(w)); p.headRoll = 0.10 * w; p.hl += V3(-6 * l, 2, 5 * l); p.hr += V3(-6 * r, -2, 5 * r)
             m.lidL = 0.85; m.lidR = 0.85; m.smile = 2; m.wide = 6; m.open = 0.25 + 0.2 * own; m.teeth = 1; m.browL = 0.7; m.browR = 0.7; m.blush = 1.1; m.lookX = -0.6 * (1 - own); m.lookY = 0.3; m.wind = 0.25
             if own > 0.5 { laugh(&m, now, 0.35) }
+        case .pee:                              // turns his back on us, and is in front of a jade pot. He looks up, whistles, checks over his shoulder that nobody watches, shivers, and comes back very pleased with himself
+            let (away, _, flow, peek, shiver) = pee(t), easy: Float = flow * (1 - peek), shake: Float = sin(t * 48) * shiver, w: Float = sin(t * 1.9)
+            smile(&m)
+            p.fl = mix(V3(2, 14.5, 29), V3(10.5, 3.4, 27), away); p.fr = mix(V3(2, -14.5, 29), V3(10.5, -3.4, 27), away); m.gripL = 0.75; m.gripR = 0.75
+            let side: Float = 0.9 * shake + 0.6 * w * away, sway: Float = 1.2 * shake + 1.2 * w * easy
+            p.hip += V3(2.5 * away, 0.5 * shake, 0); p.chest += V3(-1.5 * away, side, 0); p.head += V3(-3 * away, sway, 0.8 * shiver)
+            p.hl.y += 2.5 * away; p.hr.y -= 2.5 * away; p.headPitch = 0.24 * easy; p.headRoll = 0.07 * w * easy; p.headYaw = 1.45 * peek
+            if away > 0.5 {
+                m.lookY = 0.6 * easy
+                if peek > 0.4 { m.lookX = 0.5; m.browL = 0.8; m.browR = 0.8 } else if shiver > 0.3 { m.lidL = 0; m.lidR = 0; m.arch = 1 } else { m.wide = 2.2; m.open = 0.22; m.teeth = 0; m.smirk = 0; m.lidL = 0.6; m.lidR = 0.6 }
+            } else { m.lidL = 0.85; m.lidR = 0.85; m.browL = 0.8; m.browR = 0.8; p.headPitch = 0.10 }
         case .pig:                              // rides on the flying pig, one arm in the air. It is a very bumpy ride, so the pig gets a pat at the end
             let (hop, _, tilt, glad) = ride(t), up: Float = 1 - glad, pat: Float = 47.5 + 2.2 * sin(t * 9), high: Float = 77 + 3 * sin(t * 8)
             p.lift = 9 + hop; p.rollX = tilt; p.hip = V3(-6, 0, 42); p.chest = V3(-4 + 4 * glad, 0, 58.8); p.head = V3(-2 + 9 * glad, 30 * tilt, 91.5 - 2 * glad); p.headRoll = -tilt * 0.6; p.hl = V3(10, 22, 17); p.hr = V3(10, -22, 17); m.kneeL = 0.6; m.kneeR = 0.6; m.flat = 1
             p.fr = mix(V3(14, -7, pat), V3(-6, -22, high), up); p.fl = mix(V3(4, 17, 45), V3(9, 7, 46), up); m.gripL = 0.8; m.gripR = 0.1; m.tipR = up; m.palmR = 1.2 * up; m.scarf = up
-            if glad > 0.5 { m.lidL = 0.8; m.lidR = 0.8; m.smile = 2; m.lookY = -0.7; p.headPitch = -0.12; m.blush = 1.3; m.browL = 0.5; m.browR = 0.5 } else {
+            if glad > 0.5 { m.lidL = 0.8; m.lidR = 0.8; m.smile = 2; m.lookY = -0.7; p.headPitch = -0.12; m.blush = 1.3; m.browL = 0.5; m.browR = 0.5; m.open = 0.42; m.wide = 10; m.teeth = 3 } else {
                 laugh(&m, now, 0.6)
                 if hop > 7 { m.lidL = 1; m.lidR = 1; m.eyeL = 1.1; m.eyeR = 1.1; m.low = 0 }
             }
@@ -313,6 +346,6 @@ enum Moves {
         p.fr = p.chest + V3(14, -6, 2.5); p.fl = p.chest + V3(9, 8, -11); m.gripR = 0.95; m.gripL = 0.4; p.headRoll = 0.05 * sin(t * 1.9) + 0.1 * full; p.head += V3(1.5 * bite, -1.2 * bite, nod)
         m.open = 0.62 * bite * bite + 0.05 * full; m.teeth = 2; m.wide = 5.2; m.smile = 1.2 + 1.2 * full; m.puff = 0.45 * clamp01((t - 2.3) * 3) * (1 - full) * (0.7 + 0.3 * chew); m.blush = 1 + 0.6 * full
         m.browL = 0.6; m.browR = 0.6; m.lidL = shut ? 0 : 0.85; m.lidR = m.lidL; m.arch = 1; m.low = 0.15
-        if full > 0 { p.fr = mix(p.fr, V3(9, -15, 58), full); p.fl = mix(p.fl, V3(9, 15, 58), full); m.gripL = 0.9; p.lift += 4 * full * abs(sin(t * 7)); m.open = 0.45 * full }
+        if full > 0 { p.fr = mix(p.fr, V3(9, -15, 58), full); p.fl = mix(p.fl, V3(9, 15, 58), full); m.gripL = 0.9; p.lift += 4 * full * abs(sin(t * 7)); if full > 0.5 { laugh(&m, t, 0.45) } else { m.open = 0.45 * full } }
     }
 }

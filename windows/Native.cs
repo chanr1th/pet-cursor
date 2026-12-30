@@ -94,14 +94,14 @@ static class Reach
     }
 }
 
-/// Swaps Windows' arrow for a dot, for the light of a laser, or for nothing. Text, hand and resize pointers carry meaning, so those stay as they are.
+/// Swaps Windows' arrow for a dot, for the light of a laser, for the tip of a spear, or for nothing. Text, hand and resize pointers carry meaning, so those stay as they are.
 static class SystemPointer
 {
     static readonly uint[] Ids = { 32512, 32650 };      // the arrow, and the arrow with a spinner
     public static readonly IntPtr Arrow = Native.LoadCursor(IntPtr.Zero, (IntPtr)32512), Starting = Native.LoadCursor(IntPtr.Zero, (IntPtr)32650), Wait = Native.LoadCursor(IntPtr.Zero, (IntPtr)32514);
     static readonly object gate = new object(); static bool changed;
 
-    /// `look`: dot, laser or none.
+    /// `look`: dot, laser, spear or none.
     public static void Replace(string look, double scale)
     {
         lock (gate)
@@ -112,11 +112,32 @@ static class SystemPointer
     }
     public static void Restore(bool force = false) { lock (gate) { if (!changed && !force) return; Native.SystemParametersInfo(0x57, 0, IntPtr.Zero, 0); changed = false; } }   // reload the user's own set
 
+    /// The Fire-tipped Spear as he holds it, with a shorter shaft: a golden blade with two barbs, a red tassel and a silver shaft. It points up and to the left like an arrow. The point itself is at (m, m).
+    static void Spear(System.Drawing.Graphics g, float m, float k)
+    {
+        System.Drawing.PointF At(float along, float aside) => new System.Drawing.PointF(m + (along + aside) * 0.7071f * k, m + (along - aside) * 0.7071f * k);
+        using (var blade = new System.Drawing.Drawing2D.GraphicsPath()) using (var barbs = new System.Drawing.Drawing2D.GraphicsPath { FillMode = System.Drawing.Drawing2D.FillMode.Winding })
+        {
+            blade.AddBezier(At(0, 0), At(2.6f, 0.5f), At(3.6f, 3.4f), At(7, 2.8f)); blade.AddBezier(At(7, 2.8f), At(8.6f, 2.5f), At(9.4f, 1.6f), At(10.5f, 1.1f)); blade.AddLine(At(10.5f, 1.1f), At(10.5f, -1.1f)); blade.AddBezier(At(10.5f, -1.1f), At(9.4f, -1.6f), At(8.6f, -2.5f), At(7, -2.8f)); blade.AddBezier(At(7, -2.8f), At(3.6f, -3.4f), At(2.6f, -0.5f), At(0, 0)); blade.CloseFigure();
+            foreach (int s in new[] { 1, -1 }) { barbs.AddBezier(At(5.6f, 5 * s), At(7.4f, 3.8f * s), At(8, 2.6f * s), At(8.4f, 0)); barbs.AddLine(At(8.4f, 0), At(11.4f, 0)); barbs.AddBezier(At(11.4f, 0), At(10.8f, 2.6f * s), At(8.6f, 4.4f * s), At(5.6f, 5 * s)); barbs.CloseFigure(); }
+            // Everything three times: a white edge, so that it can be seen on everything, a thin dark one for white windows, and then the colours
+            for (int i = 0; i < 3; i++)
+            {
+                float more = i == 0 ? 2.4f : i == 1 ? 0.8f : 0; string Dye(string dark, string hex) => i == 0 ? "FFFFFF" : i == 1 ? dark : hex;
+                void Line(string hex, float a, float a2, float b, float b2, float wide) { using (var p = new System.Drawing.Pen(Style.Rgb(hex), (wide + more) * k) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round }) g.DrawLine(p, At(a, a2), At(b, b2)); }
+                void Fill(string hex, System.Drawing.Drawing2D.GraphicsPath p) { using (var b = new System.Drawing.SolidBrush(Style.Rgb(hex))) g.FillPath(b, p); if (i < 2) using (var e = new System.Drawing.Pen(Style.Rgb(hex), more * k) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round }) g.DrawPath(e, p); }
+                Line(Dye("868DA0", "E9EBF1"), 13, 0, 23.2f, 0, 1.7f); Line(Dye("8E0F0D", "E31B18"), 13, 0.5f, 16.8f, 1.5f, 2.3f); Line(Dye("8E0F0D", "E31B18"), 13, -0.5f, 17.6f, -1.3f, 2.3f);
+                Fill(Dye("9A5F0E", "E99A1F"), barbs); Fill(Dye("9A5F0E", "F4AE2C"), blade); Line(Dye("9A5F0E", "F4AE2C"), 10.6f, 0, 12, 0, 2.4f);
+            }
+            using (var light = new System.Drawing.Pen(Style.Rgb("FFE27A"), 0.9f * k) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round }) g.DrawBezier(light, At(3, 0.3f), At(4.4f, 0.8f), At(5.6f, 1.5f), At(7.6f, 1.2f));      // it shines
+        }
+    }
     /// Around (m, m), and never wider than twice `room`.
     public static void Draw(System.Drawing.Graphics g, string look, float m, float scale, float room)
     {
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; void Disc(string hex, float r) { using (var b = new System.Drawing.SolidBrush(Style.Rgb(hex))) g.FillEllipse(b, m - r, m - r, 2 * r, 2 * r); }
         if (look == "dot") { Disc("FFFFFF", 4.5f * scale); Disc("404040", 3 * scale); }
+        if (look == "spear") Spear(g, m, Math.Min(1.6f * scale, room / 18.5f));
         if (look != "laser") return;
         float glow = Math.Min(room, 11 * scale); var red = Style.Rgb("FF3B30");
         using (var p = new System.Drawing.Drawing2D.GraphicsPath())
@@ -132,11 +153,12 @@ static class SystemPointer
         using (var s = new Surface(n, n))
         {
             s.Clear();
-            using (var g = System.Drawing.Graphics.FromImage(s.bmp)) Draw(g, look, n / 2f, (float)scale, n / 2f - 1);
+            float at = look == "spear" ? Math.Min(n / 2, (int)Math.Ceiling(3 * scale)) : n / 2f;      // a spear lies to one side of its point, so the point is in the corner
+            using (var g = System.Drawing.Graphics.FromImage(s.bmp)) Draw(g, look, at, (float)scale, look == "spear" ? n - at : at - 1);
             var pixels = new byte[n * n * 4]; Marshal.Copy(s.bits, pixels, 0, pixels.Length);
             for (int i = 0; i < pixels.Length; i += 4) { int a = pixels[i + 3]; if (a > 0 && a < 255) for (int j = i; j < i + 3; j++) pixels[j] = (byte)Math.Min(255, (pixels[j] * 255 + a / 2) / a); }      // a pointer wants its colours not yet mixed with how clear they are, or soft light turns into a grey smudge
             int row = (n + 15) / 16 * 2; var mask = new byte[row * n]; for (int i = 0; i < mask.Length; i++) mask[i] = 255;
-            var info = new Native.ICONINFO { x = n / 2, y = n / 2, mask = Native.CreateBitmap(n, n, 1, 1, mask), color = Native.CreateBitmap(n, n, 1, 32, pixels) };
+            var info = new Native.ICONINFO { x = (int)at, y = (int)at, mask = Native.CreateBitmap(n, n, 1, 1, mask), color = Native.CreateBitmap(n, n, 1, 32, pixels) };
             var c = Native.CreateIconIndirect(ref info); Native.DeleteObject(info.mask); Native.DeleteObject(info.color); return c;
         }
     }

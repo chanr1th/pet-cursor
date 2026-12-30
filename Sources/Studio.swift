@@ -16,13 +16,15 @@ struct Pill: ButtonStyle {
 final class Stage: ObservableObject {
     let anim = Animator()
     @Published var act = Act.idle
+    @Published var only = Fun.none          // one of the idle actions of a person
     @Published var bones = false
     var cue: Act?, again = false          // again: the move repeats, and is quiet from now on
     var toys = Plaything.yarn
     static weak var shown: Stage?          // for filming the window
     init() { Stage.shown = self }
     var gait: Float { act == .run ? 2.7 : 1.5 }
-    func play(_ a: Act) { act = a; cue = a; again = false; if a == .play { anim.toys = toys };  anim.play(a, restart: true) }
+    func show(_ f: Fun) { act = .idle; only = f; again = false; anim.show(f) }
+    func play(_ a: Act) { act = a; only = .none; cue = a; again = false; if a == .play { anim.toys = toys };  anim.play(a, restart: true) }
 }
 
 struct StageView: NSViewRepresentable {
@@ -41,7 +43,7 @@ struct StageView: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
         @objc func tick(_ l: CADisplayLink) {
             let dt = last == 0 ? 1 / 60.0 : min(0.05, l.timestamp - last), human = model.current.isHuman; last = l.timestamp
-            if stage.anim.person != human { stage.anim.person = human; stage.anim.heading = human ? -2 : -2.3 }      // somebody else, who looks best from another side
+            if stage.anim.person != human { stage.anim.person = human; stage.anim.heading = human ? -2 : -2.3; if stage.only != .none { let s = stage!; DispatchQueue.main.async { s.play(.idle) } } }      // somebody else, who looks best from another side
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true); stage.again = true }
             let ate = stage.anim.t
@@ -120,13 +122,17 @@ struct Studio: View {
                         ZStack {
                             Ellipse().fill(Color.black.opacity(0.055)).frame(width: human ? 180 : 300, height: human ? 75 : 126).offset(y: human ? 123.5 : 74)
                             StageView(stage: stage, model: model).frame(width: 436, height: 400).offset(y: human ? 29 : -20)
-                        }.frame(maxWidth: .infinity).frame(height: 326).clipped()
+                        }.frame(maxWidth: .infinity).frame(height: human ? 312 : 326, alignment: .bottom).clipped()
                         HStack(spacing: 6) {
                             Text(L("stage.turn")).font(.app(size: 11)).foregroundStyle(model.look.soft)
                             Button(L("stage.bones")) { stage.bones.toggle() }.buttonStyle(Pill(look: model.look, on: stage.bones)).disabled(model.current.animal == .picture)
                         }
                     }
-                    Flow { ForEach(Act.allCases) { a in Button(model.current.text("move.\(a.rawValue)")) { play(a); if a != .treat { model.sound(a) } }.buttonStyle(Pill(look: model.look, on: stage.act == a)) } }
+                    Flow { ForEach(Act.allCases) { a in Button(model.current.text("move.\(a.rawValue)")) { play(a); if a != .treat { model.sound(a) } }.buttonStyle(Pill(look: model.look, on: stage.act == a && stage.only == .none)) } }
+                    if human {      // what a person does while nothing happens, each one on its own. The numbers are those of the picture in the docs
+                        Text(L("fun.title")).font(.app(size: 12, weight: .semibold)).foregroundStyle(model.look.soft)
+                        Flow { ForEach(Fun.allCases.filter { $0 != .none }, id: \.rawValue) { f in Button("\(f.rawValue). " + L("fun.\(f)")) { stage.show(f) }.buttonStyle(Pill(look: model.look, on: stage.only == f)) } }
+                    }
                 }.frame(maxWidth: .infinity)
 
                 Settings(model: model, tab: $tab).frame(width: 330)
@@ -134,7 +140,7 @@ struct Studio: View {
 
             gallery.padding(.top, 12)
         }
-        .frame(minWidth: 940, minHeight: 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
+        .frame(minWidth: 940, minHeight: human ? 760 : 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
         .onChange(of: model.toy) { _, n in if n != .none { play(.play) } }      // show it at once
         .onChange(of: model.game) { _, n in if n != .none { play(.play) } }
         .onChange(of: Plaything.of(model.current)) { _, _ in if stage.act == .play { play(.play) } }      // another pet, another toy
@@ -334,7 +340,7 @@ struct CursorSettings: View {
     }
     /// What the dot looks like.
     private var dots: [Tiles.Item] {
-        [(false, "dot.dark"), (true, "dot.laser")].map { l, k in Tiles.Item(id: k, label: L(k), picture: SystemPointer.picture(l, 46), on: model.laser == l, pick: { model.laser = l }) }
+        [(false, "dot.dark"), (true, "dot.laser")].map { l, k in Tiles.Item(id: k, label: model.current.text(k), picture: SystemPointer.picture(l, 46, spear: model.spear), on: model.laser == l, pick: { model.laser = l }) }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

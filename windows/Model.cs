@@ -105,6 +105,8 @@ sealed class Model
     /// Lets you hear one kind of sound, or the first one that is on.
     public void Sample(Noise? n = null) { foreach (Noise x in Enum.GetValues(typeof(Noise))) if (n == null ? Hears(x) : n == x) { Sound(Sounds.Sample(x)); return; } }
     public void Sound(Act a) { if (set.sounds && Sounds.Kind(a) is Noise n && Hears(n)) Sounds.Play(a, now.animal, set.soundVolume); }
+    /// What marks the place where you click. A person has the tip of a spear where a pet has the laser.
+    public string Dot => !set.laser ? "dot" : Current.Human ? "spear" : "laser";
     /// The dot under the pet can be the light of a laser. Asking for it also shows it.
     public bool Laser { get => set.laser && set.showDot && set.hidePointer; set { set.laser = value; if (value) set.showDot = set.hidePointer = true; SaveSoon(); Changed?.Invoke(); } }
 

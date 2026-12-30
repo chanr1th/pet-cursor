@@ -74,7 +74,7 @@ sealed class Animator
     public float t, time;
     public Pose pose = Pose.Rest;
     Pose motion;                    // how fast every joint is moving
-    V3 flapL, flapR; float spun;    // and how fast the jowls are, and how far it had spun
+    V3 flapL, flapR; float spun, back;    // and how fast the jowls are, how far it had spun, and how far a person has turned his back on us
     public float turnRate, push;    // set by the follower: turning speed, and speeding up (+) or braking (-)
     public float heading = -2.3f;   // ground angle; 0 = right, -pi/2 = towards the viewer
     public float phase;             // walk cycle
@@ -91,7 +91,7 @@ sealed class Animator
     bool human; public Mood mood = Mood.Rest; Mood feel, wish;      // people have a face and hands, which change like joints do
     /// People don't move like animals. Whoever comes next begins at rest.
     public bool person { get => human; set { if (human == value) return; human = value; pose = human ? Moves.Stand : Pose.Rest; motion = default; mood = Mood.Rest; feel = default; fun = Fun.none; } }
-    public Fun fun = Fun.none; public float funTime; Fun lastFun; float nextFun = 3;      // what a person does to pass the time
+    public Fun fun = Fun.none, only = Fun.none; public float funTime; Fun lastFun; float nextFun = 3;      // what a person does to pass the time
     public bool blink => time > blinkAt;
     public Prop prop => new Prop { what = toy, t = toyTime, show = toyShow, fed = fed };
 
@@ -107,12 +107,14 @@ sealed class Animator
         else if (a == Act.meow || a == Act.purr) motion.squash += 1.8f;
         else if (a == Act.bothPaws) motion.squash += 2.4f;
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
-        act = a; t = 0;
+        act = a; t = 0; only = Fun.none;
         if (a == Act.roll) rollAngle = 0;
         if (a == Act.play) { toy = toys.Pick(suits); fed = false; } else if (a == Act.treat) { fed = true; toyShow = 0; }
         if (human && a == Act.idle && restart) { fun = Fun.none; nextFun = 0; }       // asked for in the settings: the next one, right away
     }
-    public void seek(float x) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); mood = wish; motion = default; feel = default; fun = Fun.none; flapL = flapR = default; spun = spin; }
+    /// Does one of his idle actions again and again, until he is asked for something else.
+    public void show(Fun f) { play(Act.idle, true); only = f; }
+    public void seek(float x) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); mood = wish; motion = default; feel = default; fun = Fun.none; flapL = flapR = default; back = behind; spun = spin; }
 
     public void step(float dt)
     {
@@ -122,6 +124,7 @@ sealed class Animator
         if (act.Duration() is float d && t > d) t = d;
         if (busy) toyTime = t;
         rest = resting ? rest + dt : 0; if (human) amuse(dt);
+        back += (behind - back) * (1 - (float)Math.Exp(-10 * dt));
         toyShow += ((busy ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(busy ? 9 : 16) * dt));
         phase = frac(phase + gait * dt);
         if (act == Act.roll) rollAngle += rollSpeed * dt;
@@ -149,9 +152,9 @@ sealed class Animator
     /// Something funny every few seconds, as long as nothing happens.
     void amuse(float dt) {
         if (!resting) { fun = Fun.none; nextFun = 3; return; }
-        if (fun != Fun.none) { funTime += dt; if (funTime < fun.Length()) return; fun = Fun.none; nextFun = rest + (float)random(3, 6); }
+        if (fun != Fun.none) { funTime += dt; if (funTime < fun.Length()) return; fun = Fun.none; nextFun = rest + (only != Fun.none ? 0.9f : (float)random(3, 6)); }
         if (rest < nextFun) return;
-        fun = lastFun = (Fun)((int)lastFun % (Enum.GetValues(typeof(Fun)).Length - 1) + 1); funTime = 0; nextFun = float.MaxValue;
+        fun = lastFun = only != Fun.none ? only : (Fun)((int)lastFun % (Enum.GetValues(typeof(Fun)).Length - 1) + 1); funTime = 0; nextFun = float.MaxValue;
     }
 
     /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
@@ -186,7 +189,9 @@ sealed class Animator
         }
     }
     /// Extra turn on top of the heading (spinning, turning while purring).
-    public float spin => act == Act.purr ? smooth(t / 2) * 2 * PI : act == Act.fall ? smooth(t / 0.8f) * 4 * PI : 0;
+    public float spin => act == Act.purr ? smooth(t / 2) * 2 * PI : act == Act.fall ? smooth(t / 0.8f) * 4 * PI : back;
+    /// How far he turns away for something that is nobody's business: until we see him from behind and a little from the side, with his left arm free.
+    float behind { get { if (!human || act != Act.play || toy != Plaything.pee) return 0; Moves.Pee(t, out float away, out _, out _, out _, out _); return wrapAngle(0.62f - heading) * away; } }
     float viewSide => cos(heading) <= 0 ? 1 : -1;
 
     V3 foot(float p, float amp, float lift) {

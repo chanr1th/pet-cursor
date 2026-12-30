@@ -1,6 +1,6 @@
 # Human characters
 
-![Nezha flies, punches the pointer, pulls with a ribbon, turns a somersault, giggles, gets dizzy, sleeps, kicks a shuttlecock, thrusts his spear, whirls his silk, rides on a flying pig, drinks juice, and is bored](../nezha-moves.png)
+![Nezha flies, punches the pointer, pulls with a ribbon, turns a somersault, giggles, gets dizzy, sleeps, sits, kicks a shuttlecock, thrusts his spear, whirls his silk, rides on a flying pig, takes a pee break, drinks juice, and is bored](../nezha-moves.png)
 
 ## Purpose
 
@@ -37,14 +37,16 @@ Not everybody wants a pet. Nezha is the first human character: he skates after t
 
 The first one comes after 3 quiet seconds, and the next ones after another 3 to 6. They always come in this order, and stop as soon as something happens:
 
-1. Points at you and laughs
+1. Points at you and laughs from ear to ear
 2. One big eye, one small eye, all teeth, and wiggling fingers
-3. Holds his breath until he can't any more
+3. Fills his cheeks with air until he can't any more
 4. Makes a heart with his hands
-5. Drops sunglasses on his nose
+5. Drops sunglasses on his nose, and looks at you over the top
 6. Puts his palms together and bows
 7. Waves
-8. Cries a river, and then peeks if anybody noticed
+8. Cries big tears, and then peeks if anybody noticed
+
+In the [settings](style-editor.md), the numbered buttons under **Idle actions** show one of them again and again.
 
 **Idle** under the preview in the [settings](style-editor.md) shows the next one right away.
 
@@ -58,6 +60,7 @@ People have their own items and their own choice in the **Cursor** tab, so choos
 | Fire-tipped spear (火尖枪) | Twirls it, thrusts three times until the tip burns, and stands there like a hero until he has to wink |
 | Huntian Ling silk (混天绫) | Whirls the red ribbon beside him, writes an eight into the air, and then it dances around him on its own |
 | Flying pig | Rides on a fat pig that beats its ears like wings. It is a bumpy ride, and the pig gets a pat at the end |
+| Pee break | Turns his back on us and uses a jade pot with a golden rim, his left hand spread out. He looks up, checks over his shoulder that nobody watches, shivers, and comes back very pleased with himself |
 | Glass of juice | Drinks through a straw, with sunglasses on |
 | Bored | Lies flat on his side with his head on one hand and a blade of grass between his lips, looks around under heavy lids for something to do, and sighs |
 
@@ -77,7 +80,7 @@ A style with the kind `person` is a human character. The colours of skin, hair, 
 - A person can have at most 140 shapes, more than a pet, because the flying pig is a part of the picture. The logic tests check this for every move, face and accessory.
 - People can't wear a cape, because it would hide the sash and the ribbons.
 - He laughs in the same voice for hello and for giggling. Each can be [switched off](sounds.md) on its own.
-- The spear, the silk, the pig and the wheels make no sounds.
+- The spear, the silk, the pig, the pee break and the wheels make no sounds.
 
 ## TODO
 
