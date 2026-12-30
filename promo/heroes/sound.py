@@ -1,10 +1,12 @@
 """Sound for the superhero film, made from scratch: sound.py <out folder> writes heroes.wav (20.5 s). Times match main.swift. Needs numpy."""
-import sys, os
+import os, sys, wave
+import numpy as np
 here = os.path.dirname(os.path.abspath(__file__))
-src = open(os.path.join(here, "../sound.py")).read()
-head, rest = src.split("groove(0.0, 13.75)")
-exec(head.replace("LEN = 48000, 36.0", "LEN = 48000, 20.5"))
-exec(rest[rest.index("def voice("):rest.index('if sys.argv[1] == "app"')])
+sys.path.insert(0, os.path.join(here, ".."))
+from instruments import SR, T, band, bass, bell, fade, glide, hz, kick, noise, put, rng, save, shaker, slide, snap, step, tap, whoosh
+
+N = int(SR * 20.5)
+music, fx = np.zeros((N, 2)), np.zeros((N, 2))
 clock = np.arange(N) / SR
 def curve(*pts): return np.interp(clock, *zip(*pts))
 def animal(n):
