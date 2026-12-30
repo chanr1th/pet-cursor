@@ -78,19 +78,19 @@ There is no linter or formatter in this repo. `Languages/check.py` is the only s
 
 | Where | What lives there |
 |---|---|
-| `README.md` | Feature link index |
+| `README.md` | The front page for people: pictures, a few sentences about each feature, and links |
 | `AGENTS.md` | Commands, conventions and rules for agents |
 | `CLAUDE.md` | Points to `AGENTS.md` |
 | `docs/install.md` | How to install, turn off and remove the app |
 | `docs/architecture.md` | Stack, folder map, components, flows, deploy |
 | `docs/decisions/` | Architecture decision records (ADRs) |
 | `docs/features/` | One page for each feature |
-| `docs/*.png`, `docs/demo.gif` | Pictures used on the feature pages |
+| `docs/*.png`, `docs/demo.gif` | Pictures used in `README.md` and on the feature pages |
 | `Languages/README.md` | How to translate the app, for people who don't code |
 
 ## Rules
 
-- Keep README.md to links only; feature details go in docs/features/.
+- Keep README.md short and friendly: a picture, a few sentences and a link for each feature. Details go in docs/features/.
 - Never put secrets, credentials or personal data in docs; use placeholders such as <emp_id>.
 - Update the feature page in the same change as the feature.
 - Write `TODO: confirm` where something can't be checked in the code. Don't guess.
