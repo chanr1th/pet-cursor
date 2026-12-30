@@ -58,7 +58,7 @@ More: [Treats](docs/features/treats.md)
 
 ### Make your own
 
-![The settings in both designs](docs/make-your-own.png)
+![The settings in both designs, with a cat, a bulldog, a panda and a cat in a Santa hat](docs/make-your-own.png)
 
 Change the colours, pattern, eyes, ears and tail. Add glasses, sunglasses or a birthday hat. Use any emoji or your own picture, or press **Surprise me**. The settings window comes in two designs: red yarn and golden pet parts.
 
@@ -76,7 +76,7 @@ More: [Superheroes](docs/features/superheroes.md)
 
 ![The language picker, where every language has its own word for what the pet says](docs/languages.png)
 
-English, 简体中文, Français, 한국어 and ភាសាខ្មែរ. The app follows your computer, and the speech bubble at the top of its window changes the language. Yours isn't there? [Translate it](Languages/README.md): it is one small text file, and you don't need to code.
+English, ភាសាខ្មែរ, Français, 한국어 and 简体中文. The app follows your computer, and the speech bubble at the top of its window changes the language. Yours isn't there? [Translate it](Languages/README.md): it is one small text file, and you don't need to code.
 
 More: [Languages](docs/features/languages.md)
 
