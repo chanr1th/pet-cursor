@@ -1,6 +1,6 @@
 # Style editor
 
-![The settings in both designs](../make-your-own.png)
+![The settings in both designs, with a cat, a bulldog, a panda and a cat in a Santa hat](../make-your-own.png)
 
 ## Purpose
 

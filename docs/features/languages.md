@@ -18,7 +18,7 @@ The app speaks the language of the computer, and people can add one that is miss
 
 ## How it works
 
-- Shipped: English, 简体中文, Français, 한국어 (Korean) and ភាសាខ្មែរ (Khmer).
+- Shipped, in the order of the picker: ភាសាខ្មែរ (Khmer), English, Français, 한국어 (Korean) and 简体中文 (Simplified Chinese). Languages that people add are sorted in by name after English.
 - The app follows the computer. The speech bubble at the top of the window changes it. The bubble says what your pet says: "MEOW!" for a cat, "WOOF!" for a dog, or your own word.
 - **Create a language…** saves a file to translate, and **Add a language…** puts it in the app right away. [How to translate](../../Languages/README.md) explains the rest.
 - A text that is missing is shown in English.

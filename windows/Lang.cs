@@ -44,12 +44,13 @@ static class Lang
     static volatile Language now = English; public static Language Now => now;       // the cat's thread reads this too
 
     static string Shipped(string id) { using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("lang." + id + ".json"), Encoding.UTF8)) return r.ReadToEnd(); }
+    /// Khmer first, then English, then the others by name.
     static List<Language> Load()
     {
         var l = Assembly.GetExecutingAssembly().GetManifestResourceNames().Where(n => n.StartsWith("lang.") && n != "lang.en.json").Select(n => n.Substring(5, n.Length - 10)).Select(n => new Language(Shipped(n), n, null, English.texts)).ToList();
         if (Directory.Exists(Folder)) foreach (var f in Directory.GetFiles(Folder, "*.json"))
                 try { l.Add(new Language(File.ReadAllText(f), "added/" + Path.GetFileName(f), f, English.texts)); } catch (Exception e) when (e is Language.Problem || e is IOException || e is UnauthorizedAccessException) { }
-        return new[] { English }.Concat(l.OrderBy(x => x.name, StringComparer.CurrentCultureIgnoreCase)).ToList();
+        l.Add(English); return l.OrderBy(x => x.id == "km" ? 0 : x.id == "en" ? 1 : 2).ThenBy(x => x.name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
     /// "" follows the computer.
     public static void Use(string id) => now = All.Find(l => l.id == id) ?? Match(CultureInfo.CurrentUICulture.Name) ?? English;
