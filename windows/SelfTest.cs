@@ -419,6 +419,13 @@ static class SelfTest
             m.Close();
         }
         Check("the menu offers a treat and the laser", bad == null, bad); model.set.sounds = false; model.Laser = false; model.Select("tuxedo");
+        step = "font of the list"; string before = model.set.language, listFonts = ""; bool sameFont = true;
+        foreach (var id in new[] { "km", "en" })
+        {
+            model.Speak(id); Wait(0.1); s.OpenMore(); Wait(0.3); var rows = ((System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)s.More).Child).Children.OfType<System.Windows.Controls.Button>().Select(b => ((System.Windows.Controls.TextBlock)((System.Windows.Controls.Border)b.Content).Child).FontFamily.Source).ToArray();
+            sameFont &= s.MoreOpen && rows.Length > 2 && rows.All(x => x == Lang.Font); listFonts += id + " " + rows.Length + ": " + string.Join(" / ", rows.Distinct()) + "  "; Studio.Snap(s.More, Path.Combine(dir, "more-" + id + ".png")); s.CloseMore(); Wait(0.3);
+        }
+        Check("the list that drops down has the font of the window", sameFont, listFonts); model.Speak(before); Wait(0.1);
         step = "other pets"; Check("cats, dogs and bears have a tab, and the others a list, with NeZha", s.Kinds == "cat dog bear | fox bunny person picture", s.Kinds); Wait(0.3); s.OpenMore(); Wait(0.4); bool open = s.MoreOpen; Shot(Path.Combine(dir, "more-screen.png")); Studio.Snap(s.More, Path.Combine(dir, "more.png"));
         ((System.Windows.Controls.Button)((System.Windows.Controls.StackPanel)((System.Windows.Controls.Border)s.More).Child).Children[1]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Wait(0.3); Check("the list drops down, and folds up when you choose", open && !s.MoreOpen && model.Current.animal == Animal.bunny && bad == null, bad);
         string rabbit = s.Chosen; model.Speak("fr"); Wait(0.1); string lapin = s.Chosen; model.Speak("en"); model.Select("frog"); Wait(0.1); string frog = s.Chosen; s.Snap(Path.Combine(dir, "studio-chosen.png")); model.Select("pug"); Wait(0.1); Check("the list is called after the pet you chose from it", rabbit == "Bunny" && lapin == "Lapin" && frog == "Picture / emoji" && s.Chosen == "Other", rabbit + ", " + lapin + ", " + frog + ", " + s.Chosen);

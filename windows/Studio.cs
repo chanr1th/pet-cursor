@@ -93,7 +93,7 @@ sealed class Studio : Window
         // The rest of them are in a list that drops down.
         var list = new StackPanel { MinWidth = 116 }; foreach (var a in Rest) { var b = Kind(a, 9, 11); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.MouseEnter += (o, e) => Mark(b, true); b.MouseLeave += (o, e) => Mark(b, false); list.Children.Add(b); }
         rest = new Border { CornerRadius = new CornerRadius(13), BorderBrush = Toy.B("000000", 0.14), BorderThickness = new Thickness(1), Padding = new Thickness(5), Margin = new Thickness(0, 6, 0, 0), Child = list };
-        System.Windows.Documents.TextElement.SetFontFamily(rest, FontFamily); System.Windows.Documents.TextElement.SetForeground(rest, Toy.B("111111")); KeyboardNavigation.SetTabNavigation(rest, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetDirectionalNavigation(rest, KeyboardNavigationMode.Cycle);
+        System.Windows.Documents.TextElement.SetForeground(rest, Toy.B("111111")); KeyboardNavigation.SetTabNavigation(rest, KeyboardNavigationMode.Cycle); KeyboardNavigation.SetDirectionalNavigation(rest, KeyboardNavigationMode.Cycle);
         rest.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { more.IsOpen = false; other.Focus(); e.Handled = true; } };
         chosen = Word(); var arrow = new Path { Data = Geometry.Parse("M0,0 L4,4 8,0"), Stroke = Toy.B("111111"), StrokeThickness = 1.6, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2, 0, 0) };
         var both2 = new StackPanel { Orientation = Orientation.Horizontal }; both2.Children.Add(chosen); both2.Children.Add(arrow);
@@ -148,6 +148,7 @@ sealed class Studio : Window
     void Speak()
     {
         FontFamily = new FontFamily(Lang.Font); var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
+        System.Windows.Documents.TextElement.SetFontFamily(rest, FontFamily);      // and so would the list that drops down
         try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
         foreach (var w in words) w();
         hello = ""; AutomationProperties.SetName(globe, L("language.title") + ": " + Lang.Now.name); listed = form = ""; Refresh();
@@ -494,6 +495,7 @@ sealed class Studio : Window
     public void OpenLanguages(bool open) { if (open) globe.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); else talk.IsOpen = false; }
     public bool LanguagesOpen => talk.IsOpen;
     public void OpenMore() => other.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+    public void CloseMore() => more.IsOpen = false;
     public bool MoreOpen => more.IsOpen;
     public string Chosen => chosen.Text;
     /// What the bubble at the top says.
