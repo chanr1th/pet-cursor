@@ -100,3 +100,7 @@ More: [Languages](docs/features/languages.md)
 ## Credits
 
 Based on [Cat Cursor](https://github.com/brocketdesign/cat-cursor) by brocketdesign ([watch its video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)), which was inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
+
+## License
+
+The work added in this project is under the [MIT license](LICENSE). The parts that come from Cat Cursor belong to brocketdesign and are not covered.
