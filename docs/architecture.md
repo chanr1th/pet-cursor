@@ -110,4 +110,5 @@ There is nothing to host. The builds are files that people download.
 
 The app is based on [Cat Cursor](https://github.com/brocketdesign/cat-cursor) by brocketdesign, which was inspired by the "Cat cursor" concept by [bitan paul](https://x.com/bitan_builds/status/2136065279038029899). The earlier README says that all code and drawings were made from scratch.
 
-- TODO: confirm the licence. There is no licence file in the repo.
+- The work that chanr1th added is under the [MIT licence](../LICENSE). Cat Cursor itself had no licence on 30 December 2026, so its parts are not covered.
+- TODO: confirm with brocketdesign that the parts from Cat Cursor may be under the MIT licence too, and then take the note out of `LICENSE`.
