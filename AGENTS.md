@@ -80,6 +80,7 @@ There is no linter or formatter in this repo. `Languages/check.py` is the only s
 | Where | What lives there |
 |---|---|
 | `README.md` | The front page for people: pictures, a few sentences about each feature, and links |
+| `LICENSE` | The MIT license, and what it covers |
 | `AGENTS.md` | Commands, conventions and rules for agents |
 | `CLAUDE.md` | Points to `AGENTS.md` |
 | `docs/install.md` | How to install, turn off and remove the app |

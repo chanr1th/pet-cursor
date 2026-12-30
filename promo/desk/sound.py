@@ -1,17 +1,19 @@
 """Sound for the desktop video, made from scratch: sound.py <out folder> writes desk.wav (25 s). Times match main.swift. Needs numpy."""
-import sys, os
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../sound.py")).read()
-head, rest = src.split("groove(0.0, 13.75)")                     # the instruments, not the other video's score
-exec(head.replace("LEN = 48000, 36.0", "LEN = 48000, 25.0"))
-exec(rest[rest.index("def voice("):rest.index('if sys.argv[1] == "app"')])
+import os, sys
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from instruments import SR, T, band, bell, fade, glide, groove, hz, kick, meow, noise, pop, put, rng, save, slide, step, tap, whoosh
+
+N = int(SR * 25.0)
+music, fx = np.zeros((N, 2)), np.zeros((N, 2))
 clock = np.arange(N) / SR
 def curve(*pts): return np.interp(clock, *zip(*pts))
 
 # the score: quiet while the cat works, it moves into the player and gets loud, then a lullaby
-groove(0.525, 13.6)
+groove(music, 0.525, 13.6)
 music *= curve((0, 0.3), (1.5, 0.5), (13.3, 0.5), (13.6, 0.15))[:, None]
 own = music.copy(); music[:] = 0
-groove(13.7, 18.2, first=4)
+groove(music, 13.7, 18.2, first=4)
 music *= curve((13.7, 0.45), (14.0, 0.45), (14.2, 0.8), (14.8, 0.8), (15.0, 1.25), (16.2, 1.0), (17.2, 0.6), (18.2, 0.0))[:, None]
 for i, n in enumerate([72, 76, 79, 84, 81, 77, 76, 72, 67, 71, 74, 72]): put(music, 18.4 + i * 0.42, bell(n), 0.13, 0.2 * (-1) ** i)
 for n in (48, 55, 64): put(music, 18.4, fade(np.sin(2 * np.pi * hz(n) * T(6.0)), 0.8, 1.6), 0.04)

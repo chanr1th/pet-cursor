@@ -9,7 +9,7 @@ Soft sounds for what the pet does, and a voice for every kind of pet.
 | What | Where |
 |---|---|
 | The sound files | `Sounds/*.wav` |
-| The script that makes them | `promo/sound.py` |
+| The script that makes them | `promo/sound.py`, with the instruments from `promo/instruments.py` |
 | The recordings of the voices | `promo/recordings/*.wav` |
 | Playing them on the Mac | `Sources/Sounds.swift` |
 | Playing them on Windows | `windows/Sounds.cs` |
