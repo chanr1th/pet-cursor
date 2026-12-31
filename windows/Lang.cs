@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -91,10 +92,25 @@ static class Lang
         return fill.Length == 0 ? s : Regex.Replace(s, @"\{([a-z]+)\}", m => { int i = Array.IndexOf(fill, m.Groups[1].Value); return i >= 0 && i % 2 == 0 ? fill[i + 1] : m.Value; });
     }
     /// Fonts that draw this language the way its readers expect. Chinese and Japanese share characters but not shapes.
-    public static string Font => "Segoe UI" + (now.code.StartsWith("ja") ? ", Yu Gothic UI, Meiryo UI" : now.code.StartsWith("zh-Hant") ? ", Microsoft JhengHei UI" : now.code.StartsWith("zh") ? ", Microsoft YaHei UI" : now.code.StartsWith("ko") ? ", Malgun Gothic" : "") + ", " + string.Join(", ", Khmer);
+    public static string Font => "Segoe UI" + (now.code.StartsWith("ja") ? ", Yu Gothic UI, Meiryo UI" : now.code.StartsWith("zh-Hant") ? ", Microsoft JhengHei UI" : now.code.StartsWith("zh") ? ", Microsoft YaHei UI" : now.code.StartsWith("ko") ? ", Malgun Gothic" : "") + ", ./Fonts/#Nokora";
 
-    /// Khmer fonts, the nicest first. Nokora and Hanuman don't come with Windows, the other two do.
-    public static readonly string[] Khmer = { "Nokora", "Hanuman", "Leelawadee UI", "Khmer UI" };
-    /// The first of them on this computer, for the places that take one font only.
-    public static readonly string KhmerFont = Khmer.FirstOrDefault(n => { try { using (new System.Drawing.FontFamily(n)) return true; } catch (ArgumentException) { return false; } }) ?? "Segoe UI";
+    /// The same fonts for the window. Nokora is inside the app, because no computer has it at first.
+    public static System.Windows.Media.FontFamily Family => new System.Windows.Media.FontFamily(inside, Font);
+    static readonly Uri inside = Inside();
+    static Uri Inside() { _ = System.Windows.Application.ResourceAssembly; return new Uri("pack://application:,,,/"); }      // the first line teaches Windows this kind of address
+
+    /// Nokora for what isn't drawn by the window: the speech bubble and the menu.
+    static readonly System.Drawing.Text.PrivateFontCollection own = new System.Drawing.Text.PrivateFontCollection();
+    public static readonly System.Drawing.FontFamily KhmerFont = Khmer();
+    static System.Drawing.FontFamily Khmer()
+    {
+        foreach (string n in new[] { "Regular", "Bold" })
+            using (var s = System.Windows.Application.GetResourceStream(new Uri("Fonts/Nokora-" + n + ".ttf", UriKind.Relative)).Stream)
+            {
+                var b = new byte[s.Length]; for (int i = 0; i < b.Length;) { int k = s.Read(b, i, b.Length - i); if (k == 0) throw new EndOfStreamException(); i += k; }
+                var p = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, p, b.Length);      // never freed: the fonts are read from here as long as the app runs
+                own.AddMemoryFont(p, b.Length); Native.AddFontMemResourceEx(p, b.Length, IntPtr.Zero, out _);      // the menu is drawn by GDI, which doesn't know the collection
+            }
+        return own.Families[0];
+    }
 }

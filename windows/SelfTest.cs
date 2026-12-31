@@ -90,14 +90,15 @@ static class SelfTest
         // The dot and the laser
         System.Drawing.Color Spot(string look, int x) { using (var b = new Bitmap(32, 32)) { using (var g = Graphics.FromImage(b)) SystemPointer.Draw(g, look, 16, 1, 15); return b.GetPixel(x, 16); } }
         Check("the laser is red and glows, the dot is dark, and hidden is nothing at all", Spot("laser", 13).R > 200 && Spot("laser", 13).G < 90 && Spot("laser", 9).A > 20 && Spot("laser", 9).R > 200 && Spot("dot", 16).R < 90 && Spot("dot", 16).A > 200 && Spot("dot", 9).A == 0 && Spot("none", 16).A == 0, Spot("laser", 13) + " " + Spot("laser", 9));
+        var files = new HashSet<string>();
         string Typeface(string text, System.Windows.FontWeight w)      // the font the window really uses for these letters
         {
-            var v = new System.Windows.Media.DrawingVisual(); using (var c = v.RenderOpen()) c.DrawText(new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, new System.Windows.Media.Typeface(new System.Windows.Media.FontFamily(Lang.Font), System.Windows.FontStyles.Normal, w, System.Windows.FontStretches.Normal), 13, System.Windows.Media.Brushes.Black, 1), new System.Windows.Point());
-            var found = new HashSet<string>(); void Look(System.Windows.Media.DrawingGroup d) { foreach (var x in d.Children) if (x is System.Windows.Media.DrawingGroup g) Look(g); else if (x is System.Windows.Media.GlyphRunDrawing r) foreach (var n in r.GlyphRun.GlyphTypeface.FamilyNames.Values.Take(1)) found.Add(n); }
+            var v = new System.Windows.Media.DrawingVisual(); using (var c = v.RenderOpen()) c.DrawText(new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, new System.Windows.Media.Typeface(Lang.Family, System.Windows.FontStyles.Normal, w, System.Windows.FontStretches.Normal), 13, System.Windows.Media.Brushes.Black, 1), new System.Windows.Point());
+            var found = new HashSet<string>(); void Look(System.Windows.Media.DrawingGroup d) { foreach (var x in d.Children) if (x is System.Windows.Media.DrawingGroup g) Look(g); else if (x is System.Windows.Media.GlyphRunDrawing r) { var face = r.GlyphRun.GlyphTypeface; found.Add(face.FamilyNames.Values.First()); if (face.FamilyNames.Values.Contains("Nokora")) files.Add(face.FontUri.ToString()); } }
             Look(v.Drawing); return string.Join("+", found);
         }
-        string tongue = Lang.Now.id, meow = Tongue2("km").texts["word.meow"].Trim('!'); bool same = true; string fonts = ""; foreach (var id in new[] { "en", "km", "zh-Hans" }) { Lang.Use(id); string a = Typeface(meow, System.Windows.FontWeights.Normal), b = Typeface(meow, System.Windows.FontWeights.SemiBold), c = Typeface("Pet", System.Windows.FontWeights.Normal); fonts += $"{id}: {a}, {b}, {c}  "; same &= a == Lang.KhmerFont && b == a && c == "Segoe UI"; } Lang.Use(tongue);
-        Check("Khmer is drawn in Nokora, or else in Hanuman, and other letters as before", same && string.Join(" ", Lang.Khmer).StartsWith("Nokora Hanuman ") && Effects.BubbleFor(meow).Name == Lang.KhmerFont && Effects.BubbleFor("MEOW!").Name != Lang.KhmerFont, fonts + "bubble: " + Effects.BubbleFor(meow).Name);
+        string tongue = Lang.Now.id, meow = Tongue2("km").texts["word.meow"].Trim('!'); bool same = true; string fonts = ""; foreach (var id in new[] { "en", "km", "zh-Hans" }) { Lang.Use(id); string a = Typeface(meow, System.Windows.FontWeights.Normal), b = Typeface(meow, System.Windows.FontWeights.SemiBold), c = Typeface("Pet", System.Windows.FontWeights.Normal); fonts += $"{id}: {a}, {b}, {c}  "; same &= a == "Nokora" && b == a && c == "Segoe UI"; } Lang.Use(tongue);
+        Check("Khmer is drawn in the app's own Nokora, normal and bold, and other letters as before", same && files.Count == 2 && files.All(f => f.StartsWith("pack:")) && Effects.BubbleFor(meow) == Lang.KhmerFont && Lang.KhmerFont.Name == "Nokora" && Lang.KhmerFont.IsStyleAvailable(FontStyle.Bold) && Effects.BubbleFor("MEOW!").Name != "Nokora", fonts + string.Join(" ", files) + " bubble: " + Effects.BubbleFor(meow).Name);
         string Small(Style s, bool ears)      // the small drawing of a head or of ears, as text
         {
             var v = new System.Windows.Media.DrawingVisual(); using (var c = v.RenderOpen()) if (ears) Toy.Bit(c, "ears", 52, 0.6, s); else Toy.Face(c, 26, 30, 1, s);
@@ -344,7 +345,7 @@ static class SelfTest
                 Check("the ticks are in the middle of their place", centred, note);
             }
             string was = Lang.Now.id, usual = m.Font.Name; Lang.Use("km"); Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); System.Windows.Forms.Application.DoEvents(); using (var b = new Bitmap(m.Width, m.Height)) { m.DrawToBitmap(b, new Rectangle(0, 0, m.Width, m.Height)); b.Save(Path.Combine(dir, "tray-menu-km.png"), ImageFormat.Png); }
-            string font = m.Font.Name; Lang.Use(was); Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); Check("the menu has the Khmer font in Khmer only", font == Lang.KhmerFont && m.Font.Name == usual, font + ", then " + m.Font.Name);
+            string font = m.Font.Name; Lang.Use(was); Tray.Fill(m, model, new Overlay(model), () => { }, () => { }); Check("the menu has the Khmer font in Khmer only", font == Lang.KhmerFont.Name && m.Font.Name == usual, font + ", then " + m.Font.Name);
             m.Close();
         }
         Check("the menu offers a treat and the laser", bad == null, bad); model.set.sounds = false; model.Laser = false; model.Select("tuxedo");

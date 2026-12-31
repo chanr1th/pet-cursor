@@ -1,9 +1,8 @@
 import SwiftUI
 
 extension Font {
-    /// The system font, with Nokora or Hanuman for Khmer where they are installed.
+    /// The system font, with Nokora for Khmer.
     static func app(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        if Lang.khmer.isEmpty { return .system(size: size, weight: weight, design: design) }
         let weights: [Font.Weight: NSFont.Weight] = [.medium: .medium, .semibold: .semibold, .bold: .bold, .black: .black], w = weights[weight] ?? .regular
         let f = NSFont.systemFont(ofSize: size, weight: w), round = design == .rounded ? f.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } : nil
         return Font(Lang.reading(round ?? f, w) as CTFont)

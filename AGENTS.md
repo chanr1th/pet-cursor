@@ -1,6 +1,6 @@
 # Pet Cursor: guide for agents
 
-Pet Cursor replaces the mouse pointer with an animated pet that follows the mouse and reacts to it. It is two native apps that behave the same: a Mac app in Swift (`Sources/`) and a Windows app in C# (`windows/`). They share the language files (`Languages/`) and the sounds (`Sounds/`). The app has no server and makes no network calls.
+Pet Cursor replaces the mouse pointer with an animated pet that follows the mouse and reacts to it. It is two native apps that behave the same: a Mac app in Swift (`Sources/`) and a Windows app in C# (`windows/`). They share the language files (`Languages/`), the sounds (`Sounds/`) and the font for Khmer (`Fonts/`). The app has no server and makes no network calls.
 
 ## Commands
 

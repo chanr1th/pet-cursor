@@ -147,7 +147,7 @@ sealed class Studio : Window
     // ---- languages
     void Speak()
     {
-        FontFamily = new FontFamily(Lang.Font); var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
+        FontFamily = Lang.Family; var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
         try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
         foreach (var w in words) w();
         hello = ""; AutomationProperties.SetName(globe, L("language.title") + ": " + Lang.Now.name); listed = form = ""; Refresh();
