@@ -37,11 +37,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array>$(for f in Languages/*.json; do echo -n "<string>$(basename $f .json)</string>"; done)</array>
     <key>LSUIElement</key><true/>
+    <key>ATSApplicationFontsPath</key><string>Fonts</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
-cp -R Sounds Languages "$APP/Contents/Resources/"; rm -f "$APP"/Contents/Resources/Languages/*.{py,md}(N)
+cp -R Sounds Languages Fonts "$APP/Contents/Resources/"; rm -f "$APP"/Contents/Resources/Languages/*.{py,md}(N)
 codesign --force --deep --sign - -r='designated => identifier "local.petcursor"' "$APP"
 ditto -c -k --keepParent "$APP" build/Pet-Cursor.zip
 [[ "${1:-}" == "--no-install" ]] && { echo "Built: build/Pet-Cursor.zip"; exit 0; }

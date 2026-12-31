@@ -156,7 +156,7 @@ enum SelfTest {
             let snow = Style.builtins.first { $0.id == "frog" }
             check("the emoji pet is a snowman at first", snow?.emoji == "⛄" && Style().emoji == "⛄" && snow?.word == "BRRR!")
             let shout = Effects.bubbleFont(20, "\u{1798}"), next = (shout.fontDescriptor.object(forKey: .cascadeList) as? [NSFontDescriptor] ?? []).compactMap { $0.object(forKey: .family) as? String }
-            check("Khmer is drawn in Nokora, or else in Hanuman, where they are installed", Lang.khmerFonts == ["Nokora", "Hanuman"] && next.starts(with: Lang.khmer), "\(next)")
+            check("Khmer is drawn in Nokora, which is inside the app, normal and bold", next == ["Nokora"] && ["Nokora-Regular", "Nokora-Bold"].allSatisfy { Bundle.main.url(forResource: $0, withExtension: "ttf", subdirectory: "Fonts") != nil && NSFont(name: $0, size: 12) != nil }, "\(next)")
             check("follows the computer", finds(["fr-CA"]) == "fr" && finds(["zh-CN"]) == "zh-Hans" && finds(["zh-Hans-SG"]) == "zh-Hans" && finds(["km_KH"]) == "km" && finds(["ko"]) == "ko" && finds(["xx", "ko-KR"]) == "ko" && finds(["es-MX"]) == nil && finds(["en-GB", "fr"]) == "en")
             check("Traditional Chinese readers don't get Simplified", finds(["zh-Hant-TW"]) == nil && finds(["zh-HK"]) == nil)
             func spoken(_ id: String) -> Language? { Lang.all.first { $0.id == id } }

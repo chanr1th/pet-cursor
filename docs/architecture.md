@@ -26,6 +26,7 @@ Python is only used for tools: `Languages/check.py` needs nothing else, and `pro
 | `windows/` | The Windows app, with the same file names where the two do the same job |
 | `Languages/` | One JSON file for each language, shared by both apps, and the script that checks them |
 | `Sounds/` | The app's sounds as WAV files, made by `promo/sound.py` from the recordings in `promo/recordings/` |
+| `Fonts/` | Nokora, the font for Khmer in both apps, and its license |
 | `promo/` | Code that draws the videos and pictures, and makes the sounds and the music |
 | `docs/` | These pages and their pictures |
 | `.github/workflows/` | Builds and tests on GitHub Actions |
@@ -98,7 +99,7 @@ There is nothing to host. The builds are files that people download.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `windows.yml` | A push to `main` or `windows` changes `windows/`, `Sounds/`, `Languages/` or the workflow | Builds, runs three kinds of tests, starts and kills the app, and keeps the `.exe` as an artifact |
+| `windows.yml` | A push to `main` or `windows` changes `windows/`, `Sounds/`, `Languages/`, `Fonts/` or the workflow | Builds, runs three kinds of tests, starts and kills the app, and keeps the `.exe` as an artifact |
 | `mac.yml` | Somebody presses "Run workflow" | Builds, keeps the zip as an artifact, and runs the logic tests |
 | `languages.yml` | A push or pull request changes `Languages/` | Runs `Languages/check.py` |
 

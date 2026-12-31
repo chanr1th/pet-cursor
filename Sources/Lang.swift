@@ -37,14 +37,10 @@ enum Lang {
         let rank = ["km": 0, "en": 1]
         return (ours + theirs + [en]).sorted { let a = rank[$0.id] ?? 2, b = rank[$1.id] ?? 2; return a != b ? a < b : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
-    /// Khmer fonts that read better than the one macOS picks, the nicest first. They don't come with macOS, so only the installed ones count.
-    static let khmerFonts = ["Nokora", "Hanuman"]
-    static let khmer = khmerFonts.filter { !(NSFontManager.shared.availableMembers(ofFontFamily: $0) ?? []).isEmpty }
-    /// The same font, with those for the Khmer letters it doesn't have.
+    /// The same font, with Nokora for the Khmer letters it doesn't have. It is inside the app (Info.plist says where), because no Mac has it at first.
     static func reading(_ f: NSFont, _ w: NSFont.Weight) -> NSFont {
-        if khmer.isEmpty { return f }
-        let next = khmer.map { NSFontDescriptor(fontAttributes: [.family: $0, .traits: [NSFontDescriptor.TraitKey.weight: w.rawValue]]) }
-        return NSFont(descriptor: f.fontDescriptor.addingAttributes([.cascadeList: next]), size: f.pointSize) ?? f
+        let next = NSFontDescriptor(fontAttributes: [.family: "Nokora", .traits: [NSFontDescriptor.TraitKey.weight: w.rawValue]])
+        return NSFont(descriptor: f.fontDescriptor.addingAttributes([.cascadeList: [next]]), size: f.pointSize) ?? f
     }
 
     /// "" follows the computer.

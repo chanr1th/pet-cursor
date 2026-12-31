@@ -29,6 +29,7 @@
     <EmbeddedResource Include="$(IntermediateOutputPath)cat.pug" LogicalName="cat.pug" />
     <EmbeddedResource Include="..\Languages\*.json" LogicalName="lang.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\Sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+    <Resource Include="..\Fonts\*.*" Link="Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The drawing program is compiled here, with the compiler that is part of Windows. That takes several seconds, so the app shouldn't do it at every start. -->
