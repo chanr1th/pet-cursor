@@ -150,7 +150,7 @@ sealed class Studio : Window
     // ---- languages
     void Speak()
     {
-        FontFamily = new FontFamily(Lang.Font); var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
+        FontFamily = Lang.Family; var tip = new System.Windows.Style(typeof(ToolTip)); tip.Setters.Add(new Setter(FontFamilyProperty, FontFamily)); Resources[typeof(ToolTip)] = tip;      // tooltips would take the font of Windows
         System.Windows.Documents.TextElement.SetFontFamily(rest, FontFamily);      // and so would the list that drops down
         try { Language = XmlLanguage.GetLanguage(Lang.Now.code == "" ? "en" : Lang.Now.code); } catch (ArgumentException) { }
         foreach (var w in words) w();
@@ -214,16 +214,18 @@ sealed class Studio : Window
     }
     void Tab(int i) { tab = i; form = ""; Fill(); panel.ScrollToTop(); }
 
+    readonly System.Diagnostics.Stopwatch busy = new System.Diagnostics.Stopwatch(); TimeSpan cost;
+    /// Drawing never takes more than half the time, or a slow graphics card would leave none for the buttons.
     void Tick(object o, EventArgs e)
     {
-        var now = ((RenderingEventArgs)e).RenderingTime; if (now == last || WindowState == WindowState.Minimized) return;
-        float dt = last == TimeSpan.Zero ? 1 / 60f : M.clamp((float)(now - last).TotalSeconds, 0.001f, 0.05f); last = now;
+        var now = ((RenderingEventArgs)e).RenderingTime; if (now == last || busy.IsRunning && busy.Elapsed < cost || WindowState == WindowState.Minimized) return;
+        float dt = last == TimeSpan.Zero ? 1 / 60f : M.clamp((float)(now - last).TotalSeconds, 0.001f, 0.1f); last = now; var clock = System.Diagnostics.Stopwatch.StartNew();
         anim.gait = act == Act.run ? 2.7f : 1.5f; float ate = anim.t; anim.step(dt); if (act == Act.treat && Toys.Crunch(ate, anim.t)) model.Sound(act);
         if (act.Duration() != null && anim.finished) { act = Act.idle; Colours(); anim.play(act); }
         double z = 436 / 240.0 * VisualTreeHelper.GetDpi(this).DpiScaleX; int w = (int)(240 * z), h = (int)(220 * z);
         if (canvas == null || canvas.w != w) { canvas?.Dispose(); canvas = new Surface(w, h); frame = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null); stage.Source = frame; }
         Still.Live(canvas, anim, model.Current, (float)z, 0, model.Current.Human ? Raise : 0, bones);
-        Native.GdiFlush(); frame.WritePixels(new Int32Rect(0, 0, w, h), canvas.bits, w * h * 4, w * 4);
+        Native.GdiFlush(); frame.WritePixels(new Int32Rect(0, 0, w, h), canvas.bits, w * h * 4, w * 4); cost = clock.Elapsed; busy.Restart();
     }
 
     /// People are taller than pets, and what they say or throw goes higher still. So they stand this much lower in the preview.
