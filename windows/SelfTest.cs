@@ -211,6 +211,15 @@ static class SelfTest
             RigFrame clear = Dressed(pug, Accessory.glasses, Act.sit, 0.6f, h), dark = Dressed(pug, Accessory.sunglasses, Act.sit, 0.6f, h);
             return Layers(clear, Part.glass).Max() < Layers(clear, Part.nose).Min() && Layers(dark, Part.glass).Max() < Layers(dark, Part.muzzle).Min() && Layers(dark, Part.muzzle).Max() < Layers(dark, Part.nose).Min();
         }));
+        {
+            bool tucked = true, alone = true; foreach (var x in animals.Where(x => x.Pug)) foreach (Act act in Enum.GetValues(typeof(Act))) for (int k = 0; k < 24; k++)
+            {
+                float h = k * M.PI / 12; var r = Dressed(x, Accessory.santa, act, 0.6f, h); var hat = r.prims.Where(q => (q.info.x == (float)Part.acc || q.info.x == (float)Part.white) && q.info.y > 0).Select(q => q.info.w).ToArray(); if (hat.Length == 0) continue;
+                alone &= !r.prims.Any(q => q.info.x != (float)Part.acc && q.info.x != (float)Part.white && hat.Any(w => M.abs(w - q.info.w) < 0.03f));
+            }
+            foreach (var x in animals.Where(x => x.Pug)) { var r = Dressed(x, Accessory.santa, Act.sit, 0.6f, -1.57f); var hat = r.prims.Where(q => q.info.x == (float)Part.acc || q.info.x == (float)Part.white).ToArray(); tucked &= hat.Length > 10 && hat.All(q => q.info.y > 0) && hat.Max(q => q.info.w) < Layers(r, Part.ear).Min() && hat.Min(q => q.info.w) > Layers(r, Part.head).Min(); }
+            Check("the Santa hat of a pug and a bulldog is soft, on the head and under the ears", tucked); Check("and never melts into another part", alone);
+        }
         Check("other snouts are in front of sunglasses", animals.Where(x => !x.Pug).All(x => (x.animal == Animal.fox || x.animal == Animal.dog || x.animal == Animal.bear) == Layers(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass).All(q => q > 0)));
         // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.
         float Gap(Style who, float sec, float heading) { var r = Dressed(who, Accessory.none, Act.play, sec, heading, Plaything.juice); float cl = M.cos(r.lean), sl = M.sin(r.lean); return M.hypot(r.cup.x + r.tip.x * cl - r.tip.y * sl - r.mouth.x, r.cup.y + r.tip.x * sl + r.tip.y * cl - r.mouth.y); }

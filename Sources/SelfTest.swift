@@ -318,6 +318,17 @@ enum SelfTest {
             var c = who; c.accessory = w; let a = Animator(); a.toys = .juice; a.heading = heading; a.play(act); a.seek(sec)
             return buildRig(a.pose, style: c, heading: heading, eyes: a.eyes, spinner: -1, time: sec)
         }
+        var tucked = true, alone = true
+        func cloth(_ q: Prim) -> Bool { q.info.x == Part.acc.rawValue || q.info.x == Part.white.rawValue }
+        for x in Style.builtins where x.isPug {
+            let r = seen(x, .santa, .sit, 0.6, -1.57), hat = r.prims.filter(cloth), high: Float = hat.map { $0.info.w }.max() ?? 99, low: Float = hat.map { $0.info.w }.min() ?? -99
+            tucked = tucked && hat.count > 10 && hat.allSatisfy { $0.info.y > 0 } && high < layers(r, .ear).min()! && low > layers(r, .head).min()!
+            for act in Act.allCases { for k in 0..<24 {
+                let r = seen(x, .santa, act, 0.6, Float(k) * .pi / 12), worn = Set(r.prims.filter { cloth($0) && $0.info.y > 0 }.map { $0.info.w })
+                for q in r.prims where !cloth(q) { for w in worn where abs(w - q.info.w) < 0.03 { alone = false } }
+            } }
+        }
+        check("the Santa hat of a pug and a bulldog is soft, on the head and under the ears", tucked); check("and never melts into another part", alone)
         var covered = 0, lost = 0
         for h in ways {
             let clear = seen(pug, .glasses, .sit, 0.6, h), dark = seen(pug, .sunglasses, .sit, 0.6, h), snout = layers(dark, .muzzle)

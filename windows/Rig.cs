@@ -127,15 +127,13 @@ sealed class Rig
         else if (s.accessory == Accessory.birthday && !tied) PartyHat(time);
         else if (s.accessory == Accessory.santa && !tied)
         {
-            float tilt = sin(time * 2) * 2, brim = bull ? 14.8f : pug ? 17.5f : 14.5f, top = bull ? 36.5f : 33; V3 peak = H(-5, 4, top);
-            // A bulldog's is a tent on its brim, which goes around it: the first half in front and the rest behind it. Seen from below, the head hides what is behind
-            bool under = bull && ViewDir(U).z < 0; float from = bull ? (float)Math.Atan2(-10 * ViewDir(F).z, 12.5f * ViewDir(L).z) - PI / 2 : 0;
-            V3 Rim(float a, float k, float up) => H(1 + 10 * k * -sin(from + a), 12.5f * k * cos(from + a), brim + up);
-            var prev = Rim(0, 1, 0); for (int i = 1; i <= (under ? 5 : 10); i++) { var q = Rim(i / 10f * 2 * PI, 1, 0); layer = bull && i > 5 ? 21 : 23; Add(prev, bull ? 4 : 3.6f, q, bull ? 3.3f : 3.6f, Part.white, 0); prev = q; }      // soft lumps
-            layer = 22; if (bull) for (int i = 0; i < (under ? 5 : 8); i++) Add(Rim(i / 4f * PI, 0.76f, 2.2f), 3.4f, peak, 5.5f, Part.acc, 1.5f, t0: 2);
-            Add(bull ? H(-1.9f, 1.9f, brim + 11.5f) : H(0, 0, pug ? 24.5f : 17), bull ? 8 : pug ? 10 : 11.5f, peak, 5.5f, Part.acc, bull ? 1.5f : 0, t1: bull ? 2 : 1);      // on a pug the brim can't hide what is under it
-            Add(peak, 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1);
-            layer = 24; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0);
+            float tilt = sin(time * 2) * 2; if (drawn) SoftHat(tilt);
+            else
+            {
+                V3 peak = H(-5, 4, 33), prev = H(1, 12.5f, 14.5f); for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 - 10 * sin(a), 12.5f * cos(a), 14.5f); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
+                Add(H(0, 0, 17), 11.5f, peak, 5.5f, Part.acc, 0); Add(peak, 5.5f, H(-12, 14 + tilt, 34), 2.6f, Part.acc, 1);
+                Add(H(-13, 18 + tilt, 30), 4.8f, H(-13, 18 + tilt, 30.1f), 4.8f, Part.white, 0);
+            }
         }
 
         bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : s.Panda ? H(22.5f, 0, -4.4f) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(21.5f, 0, -10) : H(18.4f, 0, -8));
@@ -288,6 +286,19 @@ sealed class Rig
         o.cup = at; o.lean = lean; o.tip = tip; o.foot = foot;
         V2 a = Out(tip), b = Out(foot); V3 up = ViewDir(U); float x = (a.x - b.x) * low + up.x * (1 - low) * 9, y = (a.y - b.y) * low + up.y * (1 - low) * 9, l = max(hypot(x, y), 0.01f);
         o.prims.Add(new Prim { a = new V4(a.x, a.y, 0, 2.2f * k), b = new V4(b.x, b.y, 0, 2.2f * k), up = new V4(x / l, y / l, 0, 0), info = new V4((float)Part.straw, k, 0, 13.58f) });
+    }
+
+    /// The Santa hat of a pug or a bulldog, as soft as everybody else's: a tent on its brim, pulled down onto the head. It is painted right after the head, so the ears hang over it, and its layers are not those of the eyes. `t0` above 0 tells the shader that it is soft.
+    void SoftHat(float tilt)
+    {
+        float brim = bull ? 14.8f : 16, top = bull ? 36 : 35, on = Depth(pose.head) > Depth(pose.chest) ? 10 : -10; V3 peak = H(-5, 4, top);
+        // The half of the brim in front of the head, and then the rest. Seen from below, the head hides what is behind
+        bool under = ViewDir(U).z < 0; float from = (float)Math.Atan2(-10 * ViewDir(F).z, 13.8f * ViewDir(L).z) - PI / 2;
+        V3 Rim(float a, float k, float up) => H(1 + 10 * k * -sin(from + a), 13.8f * k * cos(from + a), brim + up);
+        for (int i = 0; i < (under ? 5 : 10); i++) { float a = i / 5f * PI, b = (i + 1) / 5f * PI; layer = on + (i < 5 ? 0.55f : 0.15f); Add(Rim(a, 1, 0), 3.9f, Rim(b, 1, 0), 3.9f, Part.white, 0, t0: from + a + 7, t1: from + b + 7); }      // where it is on the head: its puffs of wool stay there when the head turns
+        layer = on + 0.35f; for (int i = 0; i < (under ? 5 : 8); i++) Add(Rim(i / 4f * PI, 0.7f, 2.2f), 3.4f, peak, 5.5f, Part.acc, 1.5f, t0: 2);
+        Add(H(-1.9f, 1.9f, brim + 11.5f), 8, peak, 5.5f, Part.acc, 1.5f, t0: 0.5f, t1: 2); Add(peak, 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1, t0: 0.5f);
+        layer = on + 0.75f; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0, t0: 0.5f);
     }
 
     /// A paper cone with a pompom, a little to one side.

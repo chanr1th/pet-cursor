@@ -484,6 +484,21 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         out.prims.append(Prim(a: SIMD4<Float>(a.x, a.y, 0, 2.2 * k), b: SIMD4<Float>(b.x, b.y, 0, 2.2 * k), sh: SIMD4<Float>(), up: SIMD4<Float>(x / l, y / l, 0, 0), info: SIMD4<Float>(Part.straw.rawValue, k, 0, 13.58)))
     }
 
+    /// The Santa hat of a pug or a bulldog, as soft as everybody else's: a tent on its brim, pulled down onto the head. It is painted right after the head, so the ears hang over it, and its layers are not those of the eyes. `t0` above 0 tells the shader that it is soft.
+    func softHat(_ tilt: Float) {
+        let brim: Float = bull ? 14.8 : 16, top: Float = bull ? 36 : 35, on: Float = depth(pose.head) > depth(pose.chest) ? 10 : -10, peak = H(-5, 4, top)
+        // The half of the brim in front of the head, and then the rest. Seen from below, the head hides what is behind
+        let under = viewDir(U).z < 0, from: Float = atan2(-10 * viewDir(F).z, 13.8 * viewDir(L).z) - .pi / 2
+        func rim(_ a: Float, _ k: Float, _ up: Float) -> V3 { let f: Float = 1 + 10 * k * -sin(from + a), l: Float = 13.8 * k * cos(from + a); return H(f, l, brim + up) }
+        for i in 0..<(under ? 5 : 10) {      // where it is on the head: its puffs of wool stay there when the head turns
+            let a: Float = Float(i) / 5 * .pi, b: Float = Float(i + 1) / 5 * .pi
+            layer = on + (i < 5 ? 0.55 : 0.15); add(rim(a, 1, 0), 3.9, rim(b, 1, 0), 3.9, .white, k: 0, t0: from + a + 7, t1: from + b + 7)
+        }
+        layer = on + 0.35; for i in 0..<(under ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.7, 2.2), 3.4, peak, 5.5, .acc, k: 1.5, t0: 2) }
+        add(H(-1.9, 1.9, brim + 11.5), 8, peak, 5.5, .acc, k: 1.5, t0: 0.5, t1: 2); add(peak, 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1, t0: 0.5)
+        layer = on + 0.75; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0, t0: 0.5)
+    }
+
     /// A paper cone with a pompom, a little to one side.
     func partyHat() {
         let sway: Float = 4.5 + sin(time * 2) * 0.7, wide: Float = pug ? 10.5 : 10
@@ -559,18 +574,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         var prev = o + fw * r * deep
         for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * deep + V3(0, 1, 0) * sin(g)) * r; over(q, o, 5.3); add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
     case .santa:
-        let tilt = sin(time * 2) * 2, brim: Float = bull ? 14.8 : pug ? 17.5 : 14.5, top: Float = bull ? 36.5 : 33, peak = H(-5, 4, top)
-        // A bulldog's is a tent on its brim, which goes around it: the first half in front and the rest behind it. Seen from below, the head hides what is behind
-        let below = bull && viewDir(U).z < 0, from: Float = bull ? atan2(-10 * viewDir(F).z, 12.5 * viewDir(L).z) - .pi / 2 : 0
-        func rim(_ a: Float, _ k: Float, _ up: Float) -> V3 { H(1 + 10 * k * -sin(from + a), 12.5 * k * cos(from + a), brim + up) }
-        var prev = rim(0, 1, 0)
-        for i in 1...(below ? 5 : 10) { let q = rim(Float(i) / 10 * 2 * .pi, 1, 0); layer = bull && i > 5 ? 21 : 23; add(prev, bull ? 4 : 3.6, q, bull ? 3.3 : 3.6, .white, k: 0); prev = q }      // soft lumps
-        layer = 22
-        if bull { for i in 0..<(below ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.76, 2.2), 3.4, peak, 5.5, .acc, k: 1.5, t0: 2) } }
-        let base: Float = bull ? 8 : pug ? 10 : 11.5, middle = bull ? H(-1.9, 1.9, brim + 11.5) : H(0, 0, pug ? 24.5 : 17)       // on a pug the brim can't hide what is under it
-        add(middle, base, peak, 5.5, .acc, k: bull ? 1.5 : 0, t1: bull ? 2 : 1)
-        add(peak, 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1)
-        layer = 24; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0)
+        let tilt: Float = sin(time * 2) * 2
+        if pug { softHat(tilt); break }
+        let peak = H(-5, 4, 33); var prev = H(1, 12.5, 14.5)
+        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 - 10 * sin(a), 12.5 * cos(a), 14.5); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
+        add(H(0, 0, 17), 11.5, peak, 5.5, .acc, k: 0); add(peak, 5.5, H(-12, 14 + tilt, 34), 2.6, .acc, k: 1)
+        add(H(-13, 18 + tilt, 30), 4.8, H(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
     }
 
     let snouty = s.animal == .fox || s.animal == .dog

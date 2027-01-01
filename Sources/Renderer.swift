@@ -418,10 +418,11 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
             } else if (part == 20) c = trim(u.acc.rgb); else if (part == 21) c = ribbon(u, hq, aa / u.headC.w);
             else if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17 || part == 25) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12 && part < 23) c = coat(u, kind, T, dorsal, 1, 1, h.x, spot.x, spot.y, aa);
-            bool soft = bull && (part == 10 || part == 11) && q.info.w > 20;                                 // a bulldog's Santa hat is as soft as everybody else's: it has light on it, and no line around it
+            bool soft = (part == 10 || part == 11) && q.info.y > 0;                                          // a Santa hat is as soft as everybody else's: it has light on it, no line around it, and no shadow under it
+            if (soft && part == 11) { float puff = abs(sin(T * 4.5)); d -= (.95 * sqrt(puff) - .25) * hs; c *= mix(.95, 1.0, puff); }                 // a brim of wool, in puffs. T is a place on the head, so they stay where they are
             if (soft) { w = 0; c *= part == 10 ? mix(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)) : mix(.9, 1.0, clamp(away.y / size + .8, 0.0, 1.0)); }
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
-            float dark = part >= 3 && part <= 7 ? w / W : 1;
+            float dark = soft ? 0 : part >= 3 && part <= 7 ? w / W : 1;
             if (bull && part == 2) { skull = d; c *= tone(high); }
             if (part == 24) {                                                                               // a bulldog's mouth is all above its lower lip, and the upper lip is painted over it later. The chin under it is the head, so it has no line
                 float q = abs(g.x) / 1.35, v = (fract(q) - .5) * 2, tall = (abs(floor(q) - 4) < .5 ? 1.9 : 1.0) * sqrt(1 - v * v), k = u.p2.x, e = abs(g.x) > 11 || !fore ? -9.0 : (g.y - jawline(g.x, k)) / length(float2(1, .11 * g.x));      // e: how far above the lower lip, which ends at the corners
