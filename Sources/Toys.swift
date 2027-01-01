@@ -3,9 +3,10 @@ import simd
 
 /// What the character plays with when it is left alone.
 enum Plaything: String, CaseIterable, Identifiable {
-    case none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored
+    case none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, pig, pee, opera, soup, club
     var id: String { rawValue }
     var label: String { L("toy.\(rawValue)") }
+    /// Everything that pets have. People have their own games.
     static let real: [Plaything] = [.yarn, .mouse, .feather, .laser, .fish, .bone, .bamboo, .ball, .juice, .bored]
     /// What suits each animal. Juice and being bored are for everybody, and a picture can be anything.
     static func of(_ a: Animal) -> [Plaything] {
@@ -16,6 +17,7 @@ enum Plaything: String, CaseIterable, Identifiable {
         case .bunny: return [.ball, .yarn, .juice, .bored]
         case .bear: return [.fish, .ball, .juice, .bored]
         case .picture: return real
+        case .person: return [.shuttlecock, .spear, .club, .pig, .soup, .opera, .pee, .juice, .bored]
         }
     }
     /// What suits one character: a panda is a bear, but it would rather have bamboo.
@@ -325,9 +327,10 @@ enum Plaything: String, CaseIterable, Identifiable {
     }
     /// A treat around (0, 0) that stands on its end, 30 units high.
     private static func upright(_ what: Plaything, _ c: CGContext, _ t: CGFloat) { c.saveGState(); c.rotate(by: (what == .bamboo ? 36 : 90) * .pi / 180); what.paint(c, what == .fish ? t * 0.4 : 0, nil, real: true); c.restoreGState() }
-    /// The treat of a pet, for the menu.
+    /// The treat of a character, for the menu.
     static func treatPicture(_ s: Style, _ side: CGFloat) -> NSImage {
-        NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
+        if s.isHuman, let i = Still.thing(.none, s, px: 2 * side) { return NSImage(cgImage: i, size: NSSize(width: side, height: side)) }
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             c.saveGState(); c.scaleBy(x: r.width / 36, y: r.width / 36); c.translateBy(x: 18, y: 18); c.rotate(by: -38 * .pi / 180)
             if treat(s) == .fish { c.translateBy(x: 0, y: 3) }      // a fish is longer behind than in front
@@ -336,6 +339,7 @@ enum Plaything: String, CaseIterable, Identifiable {
     }
 
     static func draw(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ who: Style) {
+        if f.person { if a.toy == .bored && !a.fed { puff(c, f, CGFloat(sigh(a.toyTime)), CGFloat(a.toyShow)) }; return }        // what people hold is part of their picture
         if a.fed { serve(c, a, f, treat(who)); return }
         let s = a.toy.spot(a.toyTime), h = a.heading, k = CGFloat(a.toyShow)
         func on(_ v: V3) -> CGPoint { CGPoint(x: 120 + CGFloat(v.x * cos(h) - v.y * sin(h)), y: 58 + CGFloat((v.x * sin(h) + v.y * cos(h)) * 0.42 + v.z * 0.9075)) }
@@ -491,16 +495,19 @@ enum Plaything: String, CaseIterable, Identifiable {
             c.restoreGState()
         }
     }
-    /// For the tiles in the settings. A surprise shows the first four toys that suit the pet.
-    static func picture(_ k: Plaything, _ side: CGFloat, _ suits: [Plaything]) -> NSImage {
-        NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
+    /// For the tiles in the settings. A surprise shows the first four toys that suit the character.
+    static func picture(_ k: Plaything, _ side: CGFloat, _ who: Style) -> NSImage {
+        let suits = of(who), own = !who.isHuman ? [] : k == .any ? [suits[3], suits[1], suits[2]] : suits.contains(k) ? [k] : [], drawn = own.compactMap { Still.thing($0, who, px: (k == .any ? 1 : 2) * side) }
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             let one = r.width / 38, up: [Plaything: CGFloat] = [.feather: 9, .mouse: -3, .juice: -4.5, .bored: -2]
             func put(_ t: Plaything, _ x: CGFloat, _ y: CGFloat, _ big: CGFloat) {
                 c.saveGState(); c.translateBy(x: side * x, y: side * y); c.scaleBy(x: one * big, y: one * big)
                 c.translateBy(x: t == .mouse ? 3 : 0, y: up[t] ?? 0); t.paint(c, 0.1); c.restoreGState()
             }
-            if k == .any {
+            if !drawn.isEmpty {
+                for (i, p) in drawn.enumerated() { c.draw(p, in: drawn.count == 1 ? r : CGRect(x: side * (i == 0 ? 0.25 : i == 1 ? 0 : 0.5), y: side * (i == 0 ? 0.48 : 0), width: side / 2, height: side / 2)) }
+            } else if k == .any {
                 for (i, t) in suits.prefix(4).enumerated() { put(t, i % 2 == 0 ? 0.27 : 0.73, i < 2 ? 0.74 : 0.25, 0.52) }
             } else if k == .none { c.setStrokeColor(NSColor(white: 0, alpha: 0.35).cgColor); c.setLineWidth(2); let o = r.insetBy(dx: side * 0.26, dy: side * 0.26); c.strokeEllipse(in: o); c.move(to: CGPoint(x: side * 0.33, y: side * 0.33)); c.addLine(to: CGPoint(x: side * 0.67, y: side * 0.67)); c.strokePath() }
             else { put(k, 0.5, 0.5, k == .juice ? 0.93 : 1.05) }

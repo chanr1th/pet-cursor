@@ -58,9 +58,9 @@ enum Effects {
             c.restoreGState()
         case .purr:
             hearts(t / 1.5, 4)
-            let v = sin(t * 45) * 1
+            let v = sin(t * 45) * 1, near: CGFloat = f.person ? 11 : 0      // people are not as wide
             for side in [CGFloat(-1), 1] { for (i, r) in [CGFloat(46), 51].enumerated() {
-                let q = CGMutablePath(), x = 120 + side * (r + v)
+                let q = CGMutablePath(), x = 120 + side * (r - near + v)
                 q.move(to: CGPoint(x: x, y: 82)); q.addQuadCurve(to: CGPoint(x: x, y: 104), control: CGPoint(x: x + side * 5, y: 93))
                 c.addPath(q); c.setStrokeColor(NSColor(white: 0.45, alpha: i == 0 ? 0.75 : 0.35).cgColor); c.setLineWidth(1.6); c.strokePath()
             } }

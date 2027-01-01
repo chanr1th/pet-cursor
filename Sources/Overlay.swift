@@ -23,12 +23,37 @@ enum SystemPointer {
             CGDisplayShowCursor(CGMainDisplayID()); CGDisplayHideCursor(CGMainDisplayID())
         }
     }
-    /// The dot or the laser, for the settings.
-    static func picture(_ laser: Bool, _ side: CGFloat) -> NSImage {
+    /// The Fire-tipped Spear as he holds it, with a shorter shaft: a golden blade with two barbs, a red tassel and a silver shaft. It points up and to the left like an arrow. The point itself is at `tip`.
+    static func spear(_ tip: CGPoint, _ k: CGFloat) {
+        func at(_ along: CGFloat, _ aside: CGFloat) -> CGPoint { CGPoint(x: tip.x + (along + aside) * 0.7071 * k, y: tip.y - (along - aside) * 0.7071 * k) }
+        func shape(_ from: CGPoint, _ curves: [[CGPoint]]) -> NSBezierPath {
+            let p = NSBezierPath(); p.move(to: from)
+            for c in curves { if c.count == 1 { p.line(to: c[0]) } else { p.curve(to: c[2], controlPoint1: c[0], controlPoint2: c[1]) } }
+            p.close(); p.lineJoinStyle = .round; return p
+        }
+        let blade = shape(at(0, 0), [[at(2.6, 0.5), at(3.6, 3.4), at(7, 2.8)], [at(8.6, 2.5), at(9.4, 1.6), at(10.5, 1.1)], [at(10.5, -1.1)], [at(9.4, -1.6), at(8.6, -2.5), at(7, -2.8)], [at(3.6, -3.4), at(2.6, -0.5), at(0, 0)]])
+        let barbs = [CGFloat(1), -1].map { s in shape(at(5.6, 5 * s), [[at(7.4, 3.8 * s), at(8, 2.6 * s), at(8.4, 0)], [at(11.4, 0)], [at(10.8, 2.6 * s), at(8.6, 4.4 * s), at(5.6, 5 * s)]]) }
+        // Everything three times: a white edge, so that it can be seen on everything, a thin dark one for white windows, and then the colours
+        for i in 0..<3 {
+            let more: CGFloat = [2.4, 0.8, 0][i]
+            func dye(_ dark: String, _ hex: String) -> NSColor { NSColor(hex: ["FFFFFF", dark, hex][i]) }
+            func line(_ c: NSColor, _ a: CGPoint, _ b: CGPoint, _ wide: CGFloat) { let p = NSBezierPath(); p.move(to: a); p.line(to: b); p.lineWidth = (wide + more) * k; p.lineCapStyle = .round; c.setStroke(); p.stroke() }
+            func fill(_ c: NSColor, _ p: NSBezierPath) { c.setFill(); p.fill(); if i < 2 { p.lineWidth = more * k; c.setStroke(); p.stroke() } }
+            let red = dye("8E0F0D", "E31B18"), gold = dye("9A5F0E", "F4AE2C")
+            line(dye("868DA0", "E9EBF1"), at(13, 0), at(23.2, 0), 1.7); line(red, at(13, 0.5), at(16.8, 1.5), 2.3); line(red, at(13, -0.5), at(17.6, -1.3), 2.3)
+            for b in barbs { fill(dye("9A5F0E", "E99A1F"), b) }
+            fill(gold, blade); line(gold, at(10.6, 0), at(12, 0), 2.4)
+        }
+        let light = NSBezierPath(); light.move(to: at(3, 0.3)); light.curve(to: at(7.6, 1.2), controlPoint1: at(4.4, 0.8), controlPoint2: at(5.6, 1.5))       // it shines
+        light.lineWidth = 0.9 * k; light.lineCapStyle = .round; NSColor(hex: "FFE27A").setStroke(); light.stroke()
+    }
+    /// The dot, the laser, or the tip of the spear, for the settings.
+    static func picture(_ laser: Bool, _ side: CGFloat, spear tip: Bool = false) -> NSImage {
         NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             func disc(_ c: NSColor, _ d: CGFloat) { c.setFill(); NSBezierPath(ovalIn: CGRect(x: r.midX - d, y: r.midY - d, width: 2 * d, height: 2 * d)).fill() }
             let k = side / 26; disc(.white, side * 0.41)      // on white, because a chosen tile is red too
-            if laser { for (d, a) in [(11, 0.08), (8, 0.14), (5.5, 0.3)] as [(CGFloat, CGFloat)] { disc(NSColor(hex: "FF3B30").withAlphaComponent(a), d * k) }; disc(NSColor(hex: "FF2A20"), 3.7 * k); disc(NSColor(hex: "FFE4DE"), 1.7 * k) }
+            if laser && tip { spear(CGPoint(x: side * 0.29, y: side * 0.71), side / 36) }
+            else if laser { for (d, a) in [(11, 0.08), (8, 0.14), (5.5, 0.3)] as [(CGFloat, CGFloat)] { disc(NSColor(hex: "FF3B30").withAlphaComponent(a), d * k) }; disc(NSColor(hex: "FF2A20"), 3.7 * k); disc(NSColor(hex: "FFE4DE"), 1.7 * k) }
             else { disc(NSColor(white: 0, alpha: 0.18), 5 * k); disc(.white, 4.5 * k); disc(NSColor(white: 0.25, alpha: 1), 3 * k) }
             return true
         }
@@ -64,7 +89,7 @@ final class Overlay: NSObject {
     private let cat = CatView(frame: .zero)
     private let win = overlayWindow(CGSize(width: 100, height: 100), level: 2001)
     private let dotWin = overlayWindow(CGSize(width: 96, height: 96), level: 2002)
-    private let dot = CALayer(), glyph = CALayer(), glow = CAGradientLayer()
+    private let dot = CALayer(), glyph = CALayer(), tip = CALayer(), glow = CAGradientLayer()
     private var link: CADisplayLink?, before: CFTimeInterval = 0, slow: Double = 0, tick = 0
     private var counts: [UInt32] = [0, 0, 0], keys: UInt32 = 0, typingHidden = false, fade: CGFloat = 1
     private var scroll: CGFloat = 0, monitors: [Any] = [], volume: Float?, volumeEvent: Float?, busyUntil: CFTimeInterval = 0, menuOpen = false, observers: [NSObjectProtocol] = []
@@ -86,11 +111,13 @@ final class Overlay: NSObject {
         glow.type = .radial; glow.startPoint = CGPoint(x: 0.5, y: 0.5); glow.endPoint = CGPoint(x: 1, y: 1); glow.frame = CGRect(x: 37, y: 37, width: 22, height: 22); glow.isHidden = true
         glow.colors = [0.9, 0.42, 0.12, 0].map { NSColor(hex: "FF3B30").withAlphaComponent($0).cgColor }; glow.locations = [0, 0.3, 0.55, 1]
         v.layer!.addSublayer(glow); v.layer!.addSublayer(dot); v.layer!.addSublayer(glyph)
+        tip.frame = CGRect(x: 0, y: 0, width: 96, height: 96); tip.isHidden = true; v.layer!.addSublayer(tip)
+        tip.contents = NSImage(size: NSSize(width: 96, height: 96), flipped: false) { _ in SystemPointer.spear(CGPoint(x: 48, y: 48), 1.6); return true }.layerContents(forContentsScale: 2); tip.contentsScale = 2
     }
     /// The dot is dark with a white edge. The laser is a white-hot spot in red light.
     private var lit = false
-    private func shine(_ on: Bool) {
-        CATransaction.begin(); CATransaction.setDisableActions(true); glow.isHidden = !on || dot.isHidden
+    private func shine(_ on: Bool, _ spear: Bool) {
+        CATransaction.begin(); CATransaction.setDisableActions(true); glow.isHidden = !on || spear || dot.isHidden; tip.isHidden = !on || !spear || dot.isHidden; dot.opacity = on && spear ? 0 : 1
         if on != lit {
             lit = on; let r: CGFloat = on ? 3.7 : 4.5
             dot.bounds = CGRect(x: 0, y: 0, width: 2 * r, height: 2 * r); dot.cornerRadius = r; dot.borderWidth = on ? 2 : 1.5; dot.shadowOpacity = on ? 0 : 0.3
@@ -177,7 +204,7 @@ final class Overlay: NSObject {
 
         if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
-        follower.size = k; follower.allowSleep = model.naps; follower.anim.suits = Plaything.of(model.current); follower.toy = model.toy.fit(follower.anim.suits)
+        follower.size = k; follower.allowSleep = model.naps; follower.anim.person = model.current.isHuman; follower.anim.suits = Plaything.of(model.current); follower.toy = model.pastime
         let wasP = follower.pos
         follower.step(dt, m)
         if script == nil, let c = follower.cue { model.sound(c) }
@@ -201,7 +228,7 @@ final class Overlay: NSObject {
         power.step(dt, model.current, follower, k: q, alpha: win.alphaValue)
 
         let showDot = model.showDot && model.hidePointer && !typingHidden
-        dotWin.alphaValue = showDot ? 1 : 0; shine(model.lasers)
+        dotWin.alphaValue = showDot ? 1 : 0; shine(model.lasers, model.spear)
         dotWin.setFrameOrigin(CGPoint(x: m.p.x - 48, y: m.p.y - 48))
         yarn.step(dt, pointer: m.p, held: m.left, catDrag: false)
 

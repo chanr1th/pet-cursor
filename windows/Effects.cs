@@ -85,10 +85,10 @@ static class Effects
             case Act.purr:
             {
                 Hearts(t / 1.5f, 4);
-                float v = Sin(t * 45);
+                float v = Sin(t * 45), near = f.person ? 11 : 0;       // people are not as wide
                 foreach (int side in new[] { -1, 1 }) for (int i = 0; i < 2; i++)
                     {
-                        float x = 120 + side * ((i == 0 ? 46 : 51) + v), c = x + side * 10 / 3f;
+                        float x = 120 + side * ((i == 0 ? 46 : 51) - near + v), c = x + side * 10 / 3f;
                         using (var p = Round(Grey(0.45, i == 0 ? 0.75 : 0.35), 1.6f)) g.DrawBezier(p, x, 82, c, 89.3f, c, 96.7f, x, 104);
                     }
                 break;

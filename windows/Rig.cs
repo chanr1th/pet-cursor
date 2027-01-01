@@ -26,6 +26,7 @@ sealed class RigFrame
 {
     public List<Prim> prims = new List<Prim>(80);
     public Uniforms u;
+    public Look look; public bool person;       // a person is drawn by its own shader, which needs to know other things
     public V2 head, earTop, paw, nose, mouth;
     public V2 cup, tip, foot; public float lean;       // a glass of juice: its middle on the screen, both ends of its straw as seen from there, and how it leans
     public List<V2[]> bones = new List<V2[]>();

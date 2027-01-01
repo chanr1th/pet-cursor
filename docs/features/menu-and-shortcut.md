@@ -21,7 +21,7 @@ Turn the pet on or off, and reach the things you use often, without opening the 
 | Give a [treat](treats.md) | Yes | Yes |
 | Throw or put away the [ball of yarn](toys.md) | Yes | Yes |
 | Size | Slider | (none) |
-| [Laser pointer](pet-pointer.md) instead of the dark dot | Switch | Line with a tick |
+| [Laser pointer](pet-pointer.md) instead of the dark dot. For Nezha it is the tip of his spear | Switch | Line with a tick |
 | [Sound effects](sounds.md) on or off | Switch | Line with a tick |
 | Customize, Quit | Yes | Yes |
 

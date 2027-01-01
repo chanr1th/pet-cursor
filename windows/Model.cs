@@ -34,8 +34,9 @@ static class Store
 
 sealed class Settings
 {
-    public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
+    public string selected = "midnight", language = "", look = "yarn", toy = "yarn", game = "shuttlecock";       // no language follows the computer. toy: what pets play with, game: what people do
     public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true, laser = false;
+    public string[] mute = { };                     // the kinds of sound that are switched off, so that a new kind is on at first
     public double size = 72, opacity = 1, soundVolume = 0.5;
 }
 
@@ -58,7 +59,7 @@ sealed class Model
     {
         var js = new JavaScriptSerializer(); string s = Path.Combine(Store.Folder, "settings.json"), l = Path.Combine(Store.Folder, "styles.json");
         try { if (File.Exists(s)) set = js.Deserialize<Settings>(File.ReadAllText(s)) ?? set; } catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException) { }
-        set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume));
+        set.size = Math.Max(36, Math.Min(150, set.size)); set.opacity = Math.Max(0.3, Math.Min(1, set.opacity)); set.soundVolume = Math.Max(0.05, Math.Min(1, set.soundVolume)); set.mute = set.mute ?? new string[0];
         Lang.Use(set.language); Red = set.look != "parts";
         try { if (File.Exists(l)) custom.AddRange(js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(l)).Select(Style.FromJson)); }
         catch (Exception e) when (!(e is OutOfMemoryException)) { custom.Clear(); try { File.Copy(l, Path.Combine(Store.Folder, "styles-unreadable-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".json")); } catch (IOException) { } }
@@ -96,7 +97,16 @@ sealed class Model
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
     public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
-    public void Sound(Act a) { if (set.sounds) Sounds.Play(a, now.animal, set.soundVolume); }
+    /// What the current character does when it is left alone. People have their own games, so choosing one of those leaves the pets' toy as it is.
+    public Plaything Game { get { var s = now; return Toys.Read(s.Human ? this.set.game : this.set.toy, Toys.Of(s)); } set { if (now.Human) this.set.game = value.ToString(); else this.set.toy = value.ToString(); SaveSoon(); } }
+    /// Whether this kind of sound is switched on, whatever the main switch says.
+    public bool Hears(Noise n) => !set.mute.Contains(n.ToString());
+    public void Hear(Noise n, bool on) { var rest = set.mute.Where(x => x != n.ToString()); set.mute = (on ? rest : rest.Concat(new[] { n.ToString() })).ToArray(); SaveSoon(); }     // a new list each time, because the pet's thread reads it
+    /// Lets you hear one kind of sound, or the first one that is on.
+    public void Sample(Noise? n = null) { foreach (Noise x in Enum.GetValues(typeof(Noise))) if (n == null ? Hears(x) : n == x) { Sound(Sounds.Sample(x)); return; } }
+    public void Sound(Act a) { if (set.sounds && Sounds.Kind(a) is Noise n && Hears(n)) Sounds.Play(a, now.animal, set.soundVolume); }
+    /// What marks the place where you click. A person has the tip of a spear where a pet has the laser.
+    public string Dot => !set.laser ? "dot" : Current.Human ? "spear" : "laser";
     /// The dot under the pet can be the light of a laser. Asking for it also shows it.
     public bool Laser { get => set.laser && set.showDot && set.hidePointer; set { set.laser = value; if (value) set.showDot = set.hidePointer = true; SaveSoon(); Changed?.Invoke(); } }
 

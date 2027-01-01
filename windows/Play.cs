@@ -47,6 +47,7 @@ static class Toy
         void Oval(Brush b, Pen p, double x, double y, double rx, double ry) => g.DrawEllipse(b, p, new Point(x, y), rx, ry);
         void Paw(double z)
         {
+            if (s.Human) { Face(g, 26, 28, z, s); return; }
             g.PushTransform(new TranslateTransform(26, 27)); g.PushTransform(new ScaleTransform(z, z));
             foreach (var t in new[] { new[] { 0, 7, 13, 10.5 }, new[] { -15, -4, 4.8, 6.5 }, new[] { -5.5, -12, 4.8, 6.5 }, new[] { 5.5, -12, 4.8, 6.5 }, new[] { 15, -4, 4.8, 6.5 } }) Oval(fur, rim, t[0], t[1], t[2], t[3]);
             g.Pop(); g.Pop();
@@ -55,8 +56,14 @@ static class Toy
         {
             case "eyeSize": { double r = 8 + 13 * f; Oval(B(s.eye), Line(shade, 1.5), 26, 26, r, r); Oval(dark, null, 26, 26, r * 0.6, r * 0.6); Oval(Brushes.White, null, 28 + 3 * f, 23 - 3 * f, 2 + 2 * f, 2 + 2 * f); break; }
             case "pupilSize": Oval(B(s.eye), Line(shade, 1.5), 26, 26, 20, 20); Oval(dark, null, 26, 26, 3 + 13 * f, 16); Oval(Brushes.White, null, 31, 19, 3.5, 3.5); break;
+            case "body" when s.Human:
+            {
+                double w = 9 + 6 * f; var legs = Shape(new Point(26 - w * 0.8, 26), true, c => { c.BezierTo(new Point(26 - w * 1.5, 34), new Point(26 - w * 1.2, 45), new Point(26 - w * 0.45, 46), true, true); c.LineTo(new Point(26, 37), true, true); c.LineTo(new Point(26 + w * 0.45, 46), true, true); c.BezierTo(new Point(26 + w * 1.2, 45), new Point(26 + w * 1.5, 34), new Point(26 + w * 0.8, 26), true, true); });
+                g.DrawRoundedRectangle(fur, rim, new Rect(26 - w - 3.5, 9, 2 * w + 7, 15), 6, 6); g.DrawGeometry(B(s.bottom), rim, legs); Vest(g, s, w); g.DrawLine(Line(B(s.belt), 4), new Point(26 - w * 0.8, 26.5), new Point(26 + w * 0.8, 26.5)); break;
+            }
             case "body": foreach (double x in new[] { 20 - 6 * f, 32 + 6 * f }) Oval(two, rim, x, 39, 4.5, 4.5); g.DrawRoundedRectangle(fur, rim, new Rect(16 - 10 * f, 13, 20 + 20 * f, 26), 13, 13); break;
             case "head": Face(g, 26, 29, 0.62 + 0.5 * f, s); break;
+            case "ears" when s.Human: { var ear = Egg(14, 26, 5 + 5 * f, 7 + 7 * f, 8); foreach (var e in new[] { ear, Flip(ear, 26) }) g.DrawGeometry(fur, Line(shade, 1.5), e); ear = Egg(14.5, 26, 2.6 + 3 * f, 4 + 4.4 * f, 8); foreach (var e in new[] { ear, Flip(ear, 26) }) g.DrawGeometry(B(s.inner), null, e); break; }
             case "ears":
             {
                 string kind = Kind(s); var hue = B(EarColour(s)); double r = 4.5 + 5 * f, t = 30 - 25 * f; Geometry ear, hole = null;
@@ -74,11 +81,14 @@ static class Toy
             case "size": Paw(0.45 + 0.6 * f); break;
             case "opacity": g.PushOpacity(0.15 + 0.85 * f); Paw(0.95); g.Pop(); break;
             case "volume": Oval(dark, null, 14, 26, 4 + 3 * f, 4 + 3 * f); for (int i = 0; i < 3; i++) { double x = 23 + i * 7, h = 7 + i * 4; g.DrawGeometry(null, Line(B(s.pupil, f > i * 0.33 ? 1 : 0.15), 4), Bow(x, 26 - h, x + 7, 26, x, 26 + h)); } break;
+            case "coat" when s.Human: g.DrawRoundedRectangle(fur, rim, new Rect(15, 9, 22, 32), 7, 7); g.PushTransform(new ScaleTransform(1.25, 1.75, 26, 11)); Vest(g, s, 11); g.Pop(); g.DrawLine(Line(B(s.belt), 5), new Point(13.5, 41), new Point(38.5, 41)); break;
             case "coat": { var r = new Rect(8, 11, 36, 30); g.DrawRoundedRectangle(fur, rim, r, 12, 12); g.PushClip(new RectangleGeometry(r, 12, 12)); foreach (double x in new[] { 17.0, 26, 35 }) g.DrawGeometry(null, Line(two, 4.5), Bow(x + 3, 9, x - 4, 20, x + 1, 30)); g.Pop(); break; }
             case "extras": { var k = B(s.accessoryColor); foreach (var p in new[] { Poly(26, 26, 8, 15, 8, 37), Poly(26, 26, 44, 15, 44, 37) }) { g.DrawGeometry(null, Line(shade, 6), p); g.DrawGeometry(k, Line(k, 4), p); } Oval(k, Line(B("000000", 0.35), 1.5), 26, 26, 6, 6); break; }
         }
         g.Pop();
     }
+    /// An open vest with a bright hem, `w` wide to both sides.
+    static void Vest(DrawingContext g, Skin s, double w) { var half = Shape(new Point(26 - w, 13), true, c => { c.QuadraticBezierTo(new Point(26 - w * 0.7, 9), new Point(26 - w * 0.34, 9.5), true, true); c.LineTo(new Point(26 - w * 0.24, 25), true, true); c.LineTo(new Point(26 - w, 25), true, true); }); foreach (var e in new[] { half, Flip(half, 26) }) g.DrawGeometry(B(s.top), Line(B(s.belt), 1.5), e); }
     static Geometry Egg(double x, double y, double rx, double ry, double turn = 0) { var e = new EllipseGeometry(new Point(x, y), rx, ry, new RotateTransform(turn, x, y)); e.Freeze(); return e; }
     static Geometry Flip(Geometry g, double middle = 0) { var o = new GeometryGroup { Transform = new MatrixTransform(-1, 0, 0, 1, 2 * middle, 0) }; o.Children.Add(g); o.Freeze(); return o; }
     /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
@@ -102,6 +112,7 @@ static class Toy
             g.DrawImage(picture, new Rect(-22, -26, 44, 44)); g.Pop(); g.Pop(); return;
         }
         Brush fur = B(s.fur), two = B(s.fur2), inner = B(s.inner), black = B("1B1412"), shade = B("000000", 0.22), hue = B(EarColour(s)); bool hang = s.animal == Animal.dog;
+        if (kind == "person") { Human(g, s, fur, two, inner, black, shade); g.Pop(); g.Pop(); return; }
         Geometry ear = Left[kind], head = kind == "fox" ? FoxHead : kind == "bunny" ? Egg(0, 4, 14.5, 11.5) : Egg(0, 0, 18, 15);
         void Both(Geometry one, Brush b, Pen p = null) { g.DrawGeometry(b, p, one); g.DrawGeometry(b, p, Flip(one)); }
         void Eyes(double ex, double ey, double r) { Both(Egg(-ex, ey, r, r), B(s.eye)); Both(Egg(-ex, ey, r * 0.62, r * 0.62), B(s.pupil)); }
@@ -129,6 +140,17 @@ static class Toy
         }
         if (hang) { Both(ear, null, Line(shade, 4.4)); Both(ear, hue, Line(hue, 3)); }
         g.Pop(); g.Pop();
+    }
+    /// A person's head: two buns with ribbons, straight bangs, and a red mark between the brows.
+    static void Human(DrawingContext g, Skin s, Brush skin, Brush hair, Brush inner, Brush black, Brush shade)
+    {
+        void Both(Geometry one, Brush b, Pen p = null) { g.DrawGeometry(b, p, one); g.DrawGeometry(b, p, Flip(one)); }
+        Geometry bun = Egg(-11.5, -17.5, 6, 5.8), ear = Egg(-16.2, 3.5, 3.4, 4.4), face = Egg(0, 1, 15.5, 14.5), cap = Egg(0, -2, 16.6, 15.5), back = Shape(new Point(-14.5, -4), true, c => { c.LineTo(new Point(-15, 15), true, true); c.LineTo(new Point(15, 15), true, true); c.LineTo(new Point(14.5, -4), true, true); });
+        var edge = Line(shade, 2.4); Both(bun, null, edge); Both(ear, null, edge); foreach (var x in new[] { back, cap, face }) g.DrawGeometry(null, edge, x);
+        g.DrawGeometry(hair, null, back); Both(bun, hair); Both(Bow(-7, -12.8, -12, -11, -17, -5.5), null, Line(B("D8232B"), 2.6)); Both(ear, skin); Both(Egg(-16.4, 3.6, 1.7, 2.6), inner); g.DrawGeometry(skin, null, face);
+        g.PushClip(Shape(new Point(-20, -22), true, c => { foreach (var q in new[] { new Point(20, -22), new Point(20, 4), new Point(13.4, 4), new Point(12.6, -5), new Point(-12.6, -5), new Point(-13.4, 4), new Point(-20, 4) }) c.LineTo(q, true, true); })); g.DrawGeometry(hair, null, cap); g.Pop();
+        Both(Egg(-6.4, 3.6, 4.7, 4.9), B("000000", 0.30)); Both(Egg(-6.4, 3, 4.3, 4.3), Brushes.White); Both(Egg(-6.1, 3, 2.9, 2.9), B(s.eye)); Both(Egg(-6.1, 3, 1.6, 1.6), black); foreach (double x in new[] { -7, 5.2 }) g.DrawEllipse(Brushes.White, null, new Point(x, 2), 0.8, 0.8);
+        Both(Bow(-10.2, -2.6, -7, -4.2, -3.4, -2.8), null, Line(hair, 1.1)); g.DrawGeometry(B("D8232B"), null, Egg(0, -2.8, 0.9, 1.5)); g.DrawGeometry(null, Line(black, 1.1), Bow(-3.6, 9.6, 0, 12, 3.6, 9.6));
     }
     public static void Ball(DrawingContext g, double x, double y, double r, string hex, double turn)
     {

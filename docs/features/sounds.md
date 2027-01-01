@@ -20,13 +20,29 @@ Soft sounds for what the pet does, and a voice for every kind of pet.
 |---|---|
 | `tap.wav`, `tap2.wav` | Left or middle click, right click |
 | `roll.wav` | Scrolling starts |
-| `purr.wav` | A gentle shake |
+| `purr.wav` | A gentle shake. People giggle instead |
 | `fall.wav` | A hard shake |
 | `munch.wav` | Every bite of a [treat](treats.md) |
-| `voice-<kind>.wav` | The pet talks: cat, dog, bear, fox, bunny or picture |
+| `voice-<kind>.wav` | The character talks: cat, dog, bear, fox, bunny, picture or person |
 
-- `promo/sound.py` makes every sound. The voices are cut from recordings of real animals, and everything else is calculated.
-- Turn them on or off in the [menu](menu-and-shortcut.md), or set the volume in the **Cursor** tab.
+### Switches
+
+**Sound effects** in the [menu](menu-and-shortcut.md) and in the **Cursor** tab turns everything on or off, and the tab also has the volume. Below them is one switch for each kind of sound. They are the same for pets and people, and all of them are on at first:
+
+| Switch | Turns off |
+|---|---|
+| Talking | The voice: a meow, a bark, a hello |
+| Clicks | The taps of a click |
+| Scrolling | The rolling sound |
+| Purring, or Giggling for people | What a gentle shake sounds like |
+| Getting dizzy | What a hard shake sounds like |
+| Eating | The bites of a treat |
+
+Switching one on plays it once. The settings only keep what is off (`mute`), so a new kind of sound is on at first.
+
+### Files
+
+- `promo/sound.py` makes every sound. The voices are cut from recordings of real animals and of a real child, and everything else is calculated.
 - On Windows the files are inside the `.exe`; on the Mac they are inside the app.
 - Sounds are played away from the thread that draws, so waking the speakers never stalls the pet.
 - Bluetooth headphones doze off when it is quiet, and can miss a short sound. On Windows half a second that nobody can hear goes before a voice then, so the first word comes a little late.
@@ -42,6 +58,7 @@ All of them are in the public domain ([CC0](https://creativecommons.org/publicdo
 | `puppy.wav` | Fox, a little faster | [Puppy Bark](https://freesound.org/people/AntumDeluge/sounds/583142/) by AntumDeluge |
 | `peep.wav` | Bunny, at about half the speed | [Chicks very young](https://freesound.org/people/AGFX/sounds/43380/) by AGFX |
 | `roar.wav` | Bear, slower and deeper | [Gorillaschrei](https://freesound.org/s/397054/) by J0ck0 |
+| `giggle.wav` | Human, a little faster | [Child's laugh 4](https://freesound.org/people/medyk3D/sounds/616085/) by medyk3D |
 
 The meow, the puppy and the chicks were taken from the [Baby Animals pack](https://opengameart.org/content/baby-animals-sounds-pack), and the roar from [Gorilla Sounds](https://opengameart.org/content/gorilla-sounds).
 

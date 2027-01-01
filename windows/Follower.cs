@@ -32,6 +32,9 @@ sealed class Follower
     float wanted = -2.3f; bool dragging;
     readonly List<(double at, double speed)> reversals = new List<(double, double)>();
 
+    /// Where it looks when it stands still: to the front left or to the front right. People turn a little further to you, because of their face.
+    float Settled(float way) => cos(way) <= 0 ? anim.person ? -2 : -2.35f : anim.person ? -1.14f : -0.8f;
+
     public void step(double dt, MouseSample m)
     {
         clock += dt; cooldown -= dt; cue = null;
@@ -68,8 +71,8 @@ sealed class Follower
             wanted = (float)Math.Atan2(py / 0.62, px);
         }
         // Settle facing the viewer, so the body never hides what the pointer is on for long.
-        else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = cos(wanted) <= 0 ? -2.35f : -0.8f;
-        if (eating) wanted = cos(anim.heading) <= 0 ? -2.35f : -0.8f;       // nobody eats with their back to you
+        else if (idle > 0.35 && !m.left && act != Act.fall && act != Act.purr) wanted = Settled(wanted);
+        if (eating) wanted = Settled(anim.heading);       // nobody eats with their back to you
         bool locked = (act == Act.fall || act == Act.purr || eating) && !anim.finished;
         if (!locked || eating)
         {
@@ -130,7 +133,8 @@ sealed class Follower
         else if (toy != Plaything.none && calm > playFrom)
         {
             anim.toys = toy;
-            if (calm < playFrom + playFor) anim.play(Act.play); else { playFrom = calm + random(8, 14); playFor = random(14, 20); anim.play(Act.sit); }
+            float whole = anim.toy == Plaything.opera ? Moves.Stage : anim.toy == Plaything.soup ? Moves.Meal : 0; bool show = act == Act.play && whole > 0 && anim.t % whole < whole - 0.1f;      // nobody leaves the stage in the middle of a show, or the table with a full stomach
+            if (calm < playFrom + playFor || show) anim.play(Act.play); else { playFrom = calm + random(8, 14); playFor = random(14, 20); anim.play(Act.sit); }
         }
         else if (idle > 6) { if (idle > nextStretch) { nextStretch = idle + random(14, 24); anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);

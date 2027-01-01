@@ -24,7 +24,7 @@ Your pet walks and runs after the mouse, taps when you click and rolls up when y
 
 More: [Pet pointer](docs/features/pet-pointer.md)
 
-### 15 characters
+### 16 characters
 
 ![Twelve of the built-in characters](docs/characters.png)
 
@@ -35,6 +35,14 @@ A few came too late for the photo:
 - The emoji pet is now a **snowman** instead of the frog.
 
 More: [Characters](docs/features/characters.md)
+
+### And one human: NeZha
+
+![Nezha's nine funny faces, with their numbers](docs/nezha.png)
+
+He flies after your mouse on two burning wheels, and makes funny faces when there is nothing to do. While you are away he kicks a shuttlecock, twirls his spear, swings a big wooden club, rides on a flying pig, or drinks a whole pot of soup until his stomach is round. His treat is a stick of candied haws. You find him in the list **Other**.
+
+More: [Human characters](docs/features/human-characters.md)
 
 ### It plays when you are away
 
@@ -52,7 +60,7 @@ More: [Toys](docs/features/toys.md)
 
 ![A cat with a fish, a puppy with a bone, a panda with bamboo, and a happy bunny](docs/treats.png)
 
-Choose **Give a treat** in the menu. Dogs get a bone, bears and pandas get bamboo, and everybody else gets a fish. Three bites, and your pet is happy.
+Choose **Give a treat** in the menu. Dogs get a bone, bears and pandas get bamboo, and the other pets get a fish. Three bites, and your pet is happy.
 
 More: [Treats](docs/features/treats.md)
 

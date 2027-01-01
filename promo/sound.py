@@ -1,5 +1,5 @@
 """Makes the promo's soundtrack from scratch: sound.py <out folder> writes music.wav, effects.wav and mix.wav (36 s).
-sound.py app <out folder> writes the short sounds the app plays. The animals' voices are cut from real recordings in promo/recordings;
+sound.py app <out folder> writes the short sounds the app plays. The voices are cut from real recordings in promo/recordings;
 docs/features/sounds.md says who made them.
 Times match the storyboard in main.swift. Needs numpy."""
 import os, sys, wave
@@ -50,6 +50,7 @@ if sys.argv[1] == "app":
         "voice-bunny": (join(0.5, (0, real("peep", 0, 0.12, 0.56, 900), 0.8), (0.23, real("peep", 0.45, 0.59, 0.6, 900), 1)), 0.45),
         "voice-dog": (join(0.95, (0, full(real("bark", 0, 0.29, 0.86, 100)), 1), (0.45, full(real("bark", 0.49, 0.84, 0.9, 100)), 0.95)), 0.8),
         "voice-bear": (real("roar", 0, 0.6, 0.62, 80, 6000, 0.03, 0.2), 0.45),
+        "voice-person": (real("giggle", 0.09, 1.3, 1.1, 180, 11000, 0.03, 0.16), 0.6),
         "voice-picture": (join(0.35, (0, pop(480), 1), (0.12, pop(720), 1)), 0.5)}
     for n, (s, g) in out.items(): save(f"{sys.argv[2]}/{n}.wav", s / np.abs(s).max() * g)
     sys.exit()
