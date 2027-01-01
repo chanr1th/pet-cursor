@@ -31,7 +31,7 @@ That makes 16. The Mac app adds six [superheroes](superheroes.md).
 
 - Cat, Dog and Bear are tabs at the top of the settings window. Fox, Bunny, NeZha and Picture / emoji are in the list **Other** next to them, which is then called after the one you chose. Each kind has its own styles and [toys](toys.md), and brings back the pet you had last.
 - Nothing is a stored picture. A character is a set of numbers and colours, drawn anew in every frame.
-- The pug and Luiz are drawn in flat layers, like a sticker. Left alone, they drool and slurp it up again, and Luiz's jowls wobble along with every step. Their Santa hat is as soft as everybody else's: it sits on the head without a shadow, and their ears hang over it.
+- The pug and Luiz are drawn in flat layers, like a sticker, with no dark line around their coat or what they wear. Left alone, they drool and slurp it up again, and Luiz's jowls wobble along with every step. Their Santa hat is like the cat's, with a bumpy white brim and the pompom behind its tip, and their ears hang over it.
 - The panda sits down with a stalk of bamboo and eats it from the top.
 
 ## Limits

@@ -288,17 +288,17 @@ sealed class Rig
         o.prims.Add(new Prim { a = new V4(a.x, a.y, 0, 2.2f * k), b = new V4(b.x, b.y, 0, 2.2f * k), up = new V4(x / l, y / l, 0, 0), info = new V4((float)Part.straw, k, 0, 13.58f) });
     }
 
-    /// The Santa hat of a pug or a bulldog, as soft as everybody else's: a tent on its brim, pulled down onto the head. It is painted right after the head, so the ears hang over it, and its layers are not those of the eyes. `t0` above 0 tells the shader that it is soft.
+    /// The Santa hat of a pug or a bulldog: the one of everybody else, a little bigger and leaning forward. It is painted right after the head, so the ears hang over it. `t0` above 0 tells the shader that it is round (1 is the pompom), and `t1` is the middle of the head inside it.
     void SoftHat(float tilt)
     {
-        float brim = bull ? 14.8f : 16, top = bull ? 36 : 35, on = Depth(pose.head) > Depth(pose.chest) ? 10 : -10; V3 peak = H(-5, 4, top);
-        // The half of the brim in front of the head, and then the rest. Seen from below, the head hides what is behind
-        bool under = ViewDir(U).z < 0; float from = (float)Math.Atan2(-10 * ViewDir(F).z, 13.8f * ViewDir(L).z) - PI / 2;
-        V3 Rim(float a, float k, float up) => H(1 + 10 * k * -sin(from + a), 13.8f * k * cos(from + a), brim + up);
-        for (int i = 0; i < (under ? 5 : 10); i++) { float a = i / 5f * PI, b = (i + 1) / 5f * PI; layer = on + (i < 5 ? 0.55f : 0.15f); Add(Rim(a, 1, 0), 3.9f, Rim(b, 1, 0), 3.9f, Part.white, 0, t0: from + a + 7, t1: from + b + 7); }      // where it is on the head: its puffs of wool stay there when the head turns
-        layer = on + 0.35f; for (int i = 0; i < (under ? 5 : 8); i++) Add(Rim(i / 4f * PI, 0.7f, 2.2f), 3.4f, peak, 5.5f, Part.acc, 1.5f, t0: 2);
-        Add(H(-1.9f, 1.9f, brim + 11.5f), 8, peak, 5.5f, Part.acc, 1.5f, t0: 0.5f, t1: 2); Add(peak, 5.5f, H(-12, 14 + tilt, top + 1), 2.6f, Part.acc, 1, t0: 0.5f);
-        layer = on + 0.75f; Add(H(-13, 18 + tilt, top - 3), 4.8f, H(-13, 18 + tilt, top - 2.9f), 4.8f, Part.white, 0, t0: 0.5f);
+        const float size = 1.07f, lean = -0.24f; float on = bull ? 16.3f : 17.5f, mid = bull ? 1.6f : 3; layer = (Depth(pose.head) > Depth(pose.chest) ? 10 : -10) + 0.35f;
+        V3 At(float f, float l, float u) => H((f * cos(lean) - u * sin(lean)) * size - 1, l * size, on + (u * cos(lean) + f * sin(lean)) * size);
+        void Put(V3 a, float ra, V3 b, float rb, Part part, float k, float t) => Add(a, ra * size, b, rb * size, part, k, t0: t, t1: mid);
+        float[] wool = { 3.9f, 4.5f, 3.4f, 4.3f, 3.6f, 4.5f, 3.3f, 4.2f, 3.8f, 4.5f, 3.5f, 4.4f, 3.7f, 4.2f };      // a brim with soft bumps
+        V3 Rim(int i) { float a = i / 7f * PI; return At(1 - 10 * sin(a), 12.5f * cos(a), 0); }
+        for (int i = 0; i < 14; i++) Put(Rim(i), wool[i], Rim(i + 1), wool[(i + 1) % 14], Part.white, 0, 0.5f);
+        V3 peak = At(-5, 4, 18.5f); Put(At(0, 0, 2.5f), 11.9f, peak, 5.5f, Part.acc, 0, 0.5f); Put(peak, 5.5f, At(-12, 14 + tilt, 19.5f), 2.6f, Part.acc, 1, 0.5f);
+        Put(At(-13, 18 + tilt, 15.5f), 4.8f, At(-13, 18 + tilt, 15.6f), 4.8f, Part.white, 0, 1);
     }
 
     /// A paper cone with a pompom, a little to one side.
@@ -318,7 +318,6 @@ sealed class Rig
             V3 At(float f, float l, float u) => knot + (F * f + L * (l * y) + U * u) * r;
             float flap = sin(time * 2.4f + y) * 0.5f; V3 a = At(0, 2, 0.3f), top = At(-2, 15, 9.5f + flap), low = At(-1, 14, 0.5f - flap);
             layer = 22 + y * 0.1f; Add(a, 2.2f * r, top, 5.2f * r, Part.ribbon, 2, near: near); Add(a, 2.2f * r, low, 4.8f * r, Part.ribbon, 2, near: near); Add(top, 5.2f * r, low, 4.8f * r, Part.ribbon, 2, near: near);
-            layer = 22.5f; if (drawn) Stroke(At(1, 4, 1.8f), At(1, 8, 3.2f), 0.5f);
         }
         layer = 23; Add(knot + (F * 2 + L) * r, 3.7f * r, knot + (F * 2 - L) * r, 3.7f * r, Part.ribbon, 1, near: near);
     }

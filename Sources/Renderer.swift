@@ -347,6 +347,8 @@ static float2 plane(float2 q, float3 across, float3 up) {
 // One light over the whole head of a bulldog, so that its cheeks and its chin belong together.
 static float3 tone(float y) { return mix(float3(.955, .91, .88), float3(1.02, 1.02, 1.02), smoothstep(-27.0, 4.0, y)); }
 
+// How much of one part of a Santa hat is seen past another. x: how far it is to the edge, w: how near it is.
+float past(float4 m, float4 other, float aa) { return 1 - cover(other.x - aa, aa) * cover(m.w - other.w, aa); }
 // Bones in the same layer (info.w) are one shape. They arrive in the order they are painted in.
 static float4 inked(float2 at, constant U &u, constant Prim *pr) {
     float s = u.view.x, aa = 1.3 / s, W = clamp(1.25 / s, 1.55, 2.6), hs = u.headC.w / 19, ga = aa / hs, V = u.p3.w > 2 ? max(W * .5, .8 / s) : W * .5;     // W: width of the ink, V: around drool, hs: size of the head
@@ -360,20 +362,34 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
     float2 spot = bull ? float2(h.y * 1.107, h.z - .211) : h.yz;                                            // a place on the coat. A bulldog's goes along with its eyes, which are higher
     float lip = max(j.y, 4.8 - length(j));                                                                  // below 0 under the jowls, where the mouth is
     float D = 1e3, wet = 1e3, S = 1e3, contact = 1e3, d = 1e3, sd = 1e3, near = 1e3, T = 0, size = 1, dorsal = 0, skull = 1e3, jaw = 1e3, ball = 1e3; int kind = 0; bool behind = true;
+    float4 red = float4(1e3, 0, 0, -1e3), pom = red, roll = red;                                            // the parts of a Santa hat: how far it is to the edge, the light on it, and how near it is
     for (int i = 0; i < n; i++) {
         constant Prim &q = pr[i]; int part = int(q.info.x);
         float2 ba = q.b.xy - q.a.xy, pa = p - q.a.xy, gy = float2(1, 2.1);
         float e = cone(p, q.a.xy, q.b.xy, q.a.w, q.b.w), ds = cone(p * gy, q.sh.xy * gy, q.sh.zw * gy, q.a.w * .85, q.b.w * .85);
         d = smin(d, e, q.up.w); sd = smin(sd, cone(p + float2(0, 3.2), q.a.xy, q.b.xy, q.a.w, q.b.w), q.up.w);
-        if (e < near - 1e-3 && !(part == 10 && q.info.y > 1)) {                                             // where two bones meet, the first one counts. The folds of a hat don't: light falls on it as on one cone, which goes on below its lower end
-            float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), part == 10 && q.info.z > 1 ? -2.0 : 0.0, 1.0), r = mix(q.a.w, q.b.w, t); float2 off = pa - ba * t;
+        if (e < near - 1e-3) {                                                                              // where two bones meet, the first one counts
+            float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0), r = mix(q.a.w, q.b.w, t); float2 off = pa - ba * t;
             near = e; kind = part; T = mix(q.info.y, q.info.z, t); away = off; size = r;
             dorsal = dot(float3(off, sqrt(max(r * r - dot(off, off), 0.0))) / r, q.up.xyz);
+        }
+        bool hat = (part == 10 || part == 11) && q.info.y > 0 && q.info.y < 1.5;      // 2 is the frame of glasses
+        if (hat) {                                                                                          // it is round: what is nearer hides the rest
+            float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0), r = mix(q.a.w, q.b.w, t); float2 off = pa - ba * t; float z = e < 2 * aa ? mix(q.a.z, q.b.z, t) + sqrt(max(r * r - dot(off, off), 0.0)) : -1e3;
+            float4 m = part == 10 ? red : q.info.y > .9 ? pom : roll; m.x = min(m.x, e); if (z > m.w) { m.y = off.y / r; m.w = z; } if (part == 10) red = m; else if (q.info.y > .9) pom = m; else roll = m;
         }
         if (part < 15 || (part > 18 && part < 22)) { S = smin(S, ds, 6); if (part == 7) contact = min(contact, ds); }
         if (i + 1 < n && pr[min(i + 1, n - 1)].info.w == q.info.w) continue;                                // more of the same shape follows
         if (part == 23) part = 12;                                                                          // jowls are the ends of the lips
 
+        if (hat) {                                                                                          // a Santa hat like everybody else's, with no shadow under it. The head inside it is a ball
+            float3 snow = float3(.985, .98, .96), mid = u.headC.xyz + (u.headF.xyz * -.2 + u.headU.xyz * q.info.z) * hs; float back = smoothstep(.1, -.3, u.headF.z), r = 15.4 * hs, r2 = r + 4 * back * hs, l = length(p - mid.xy);
+            float4 head = float4(l - r, 0, 0, mid.z + sqrt(max(r * r - l * l, 0.0))), more = float4(l - r2, 0, 0, mid.z + sqrt(max(r2 * r2 - l * l, 0.0)));      // from behind it hides more of the red, which would show under the brim
+            col = mix(col, snow * mix(.9, 1.0, clamp(pom.y + .8, 0.0, 1.0)), cover(pom.x - aa, aa) * past(pom, head, aa));
+            col = mix(col, u.acc.rgb * mix(.86, 1.0, clamp(red.y + .7, 0.0, 1.0)), cover(red.x - aa, aa) * past(red, more, aa) * past(red, pom, aa));
+            col = mix(col, snow * mix(.9, 1.0, clamp(roll.y + .8, 0.0, 1.0)), cover(roll.x - aa, aa) * past(roll, head, aa) * past(roll + float4(0, 0, 0, mix(-.6, 5.0, back)), red, aa) * past(roll, pom, aa));
+            D = min(D, min(red.x, min(pom.x, roll.x)) + W); d = 1e3; sd = 1e3; near = 1e3; continue;
+        }
         float w = W, on = 1, bite = 0; float3 c = u.fur2.rgb, edge = ink;
         if (part == 15) col = mix(col, q.info.y > 1 ? float3(.13, .13, .15) : ink, cover(d, aa));          // just a stroke of ink, or a bar of black glasses
         else if (part == 14) {                                                                              // an eye, round from every side
@@ -402,9 +418,8 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
             }
         } else if (part == 18) {                                                                            // one side of a pair of glasses, on an eye
             float2 x = q.b.xy - q.a.xy; bool dark = q.info.z > 0; float3 k = onLens(pa, x, q.up.xy, dark); float rim = abs(k.z + q.a.w) - q.a.w; d = k.z;
-            col = mix(col, col * dim, cover(onLens(pa + float2(0, 3.2), x, q.up.xy, dark).z - W, 1.0) * cover(-d, aa));
             col = lens(col, k.xy, dark, cover(d, aa), aa / length(x));
-            col = mix(col, ink, cover(rim - W * .7, aa)); col = mix(col, q.info.y > 0 ? float3(.13, .13, .15) : u.acc.rgb, cover(rim, aa)); D = min(D, d);
+            col = mix(col, q.info.y > 0 ? float3(.13, .13, .15) : u.acc.rgb, cover(rim, aa)); D = min(D, d + W);
         } else if (part == 22) {                                                                            // a straw, which ends under the lip
             d = max(d, dot(pa, q.up.xy)); col = mix(col, straw(d, q.info.y, aa), cover(d, aa) * cover(lip * hs + W * .4, aa)); D = min(D, d + W);
         } else if (part == 16) {                                                                            // the nose, with a shine on it
@@ -418,11 +433,8 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
             } else if (part == 20) c = trim(u.acc.rgb); else if (part == 21) c = ribbon(u, hq, aa / u.headC.w);
             else if (part == 10) c = u.acc.rgb; else if (part == 11) c = float3(.985, .98, .96); else if (part == 13) c = float3(.89, .53, .44); else if (part == 17 || part == 25) c = float3(.80, .91, .96);
             else if (part != 8 && part != 12 && part < 23) c = coat(u, kind, T, dorsal, 1, 1, h.x, spot.x, spot.y, aa);
-            bool soft = (part == 10 || part == 11) && q.info.y > 0;                                          // a Santa hat is as soft as everybody else's: it has light on it, no line around it, and no shadow under it
-            if (soft && part == 11) { float puff = abs(sin(T * 4.5)); d -= (.95 * sqrt(puff) - .25) * hs; c *= mix(.95, 1.0, puff); }                 // a brim of wool, in puffs. T is a place on the head, so they stay where they are
-            if (soft) { w = 0; c *= part == 10 ? mix(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)) : mix(.9, 1.0, clamp(away.y / size + .8, 0.0, 1.0)); }
             if (part >= 3 && part <= 7) { if (behind) c *= float3(.94, .90, .85); else w *= part == 5 ? smoothstep(.2, .5, T) * smoothstep(-.6, -.15, dorsal) : smoothstep(.06, .36, T); }   // near legs run into the body without a line
-            float dark = soft ? 0 : part >= 3 && part <= 7 ? w / W : 1;
+            float dark = part >= 3 && part <= 7 ? w / W : 1;
             if (bull && part == 2) { skull = d; c *= tone(high); }
             if (part == 24) {                                                                               // a bulldog's mouth is all above its lower lip, and the upper lip is painted over it later. The chin under it is the head, so it has no line
                 float q = abs(g.x) / 1.35, v = (fract(q) - .5) * 2, tall = (abs(floor(q) - 4) < .5 ? 1.9 : 1.0) * sqrt(1 - v * v), k = u.p2.x, e = abs(g.x) > 11 || !fore ? -9.0 : (g.y - jawline(g.x, k)) / length(float2(1, .11 * g.x));      // e: how far above the lower lip, which ends at the corners
@@ -465,10 +477,13 @@ static float4 inked(float2 at, constant U &u, constant Prim *pr) {
                     c = mix(c, float3(1, 1, 1), cover((abs(m.x + .35) - .25) * size, aa) * smoothstep(.4, 1.2, size * s));
                 } else { on = cover(lip * hs + W * .4, aa); c = mix(c, float3(1, 1, 1), cover(length(p - q.b.xy - float2(-.3, .3) * q.b.w) - q.b.w * .32, aa)); }
             }
+            bool worn = part == 10 || part == 11 || (part > 18 && part < 22), coated = part <= 9 || part == 12 || part == 24 || worn;
+            if (worn) { c *= mix(.86, 1.0, clamp(away.y / size + .7, 0.0, 1.0)); dark = 0; }                 // what it wears has the same light on it as on everybody else, and no shadow under it
+            if (bull && part == 12) w *= cover(skull + W, W); else if (coated) { w *= .42; edge = c * .8; }          // no ink around the coat and the clothes: just a thin crease where it lies on something else. The lips of a bulldog keep theirs
             col = mix(col, col * dim, cover(sd - w, 1.0) * on * dark);                      // its shadow on what is behind it
             col = mix(mix(col, float3(1, .99, .95), bite), edge, cover(d - w, aa) * smoothstep(.3, .9, w * s) * on);
-            col = mix(col, c, cover(soft ? d - aa : d, aa) * on);
-            if (part != 17 && part != 25) D = min(D, soft ? d + W : d); if (part <= 1) behind = false;
+            col = mix(col, c, cover(d, aa) * on);
+            if (part != 17 && part != 25) D = min(D, coated ? d + W : d); if (part <= 1) behind = false;
         }
         d = 1e3; sd = 1e3; near = 1e3;
     }

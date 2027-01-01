@@ -287,6 +287,7 @@ enum SelfTest {
         check("but never fly off", farthest > 3 && farthest < 9.01, "\(farthest)")
         // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
         func kind(_ part: Float) -> Float { if part == Part.jowl.rawValue { return Part.muzzle.rawValue }; if part == Part.slobber.rawValue { return Part.drool.rawValue }; if part <= 1 { return 0 }; return part >= 3 && part <= 7 ? 3 : part }
+        func sort(_ i: SIMD4<Float>) -> Float { (i.x == Part.acc.rawValue || i.x == Part.white.rawValue) && i.y > 0 ? 99 : Float(kind(i.x)) }      // the red and the white of a Santa hat are one thing
         var mixed = 0
         let scenes: [(Act, Float, Plaything)] = [(.sit, 0.6, .yarn), (.sit, 4.4, .yarn), (.walk, 0.6, .yarn), (.roll, 0.6, .yarn), (.play, 2, .juice), (.play, 2, .bored)]
         let wearers: [(Style, Accessory)] = Accessory.allCases.map { (pug, $0) } + Accessory.allCases.map { (bulldog, $0) }
@@ -295,7 +296,7 @@ enum SelfTest {
                 for k in 0..<16 {
                     var worn = dog; worn.accessory = w; let a = Animator(); a.toys = toy; a.play(act); a.seek(sec)
                     let p = buildRig(a.pose, style: worn, heading: Float(k) * .pi / 8, eyes: a.eyes, spinner: -1, time: sec).prims
-                    for i in 1..<p.count { let was = p[i - 1].info, now = p[i].info; if now.w < was.w || (now.w == was.w && kind(now.x) != kind(was.x)) { mixed += 1 } }
+                    for i in 1..<p.count { let was = p[i - 1].info, now = p[i].info; if now.w < was.w || (now.w == was.w && sort(now) != sort(was)) { mixed += 1 } }
                 }
             }
         }
@@ -329,6 +330,11 @@ enum SelfTest {
             } }
         }
         check("the Santa hat of a pug and a bulldog is soft, on the head and under the ears", tucked); check("and never melts into another part", alone)
+        check("no line of ink on the big bow of a pug and a bulldog", Style.builtins.filter { $0.isPug }.allSatisfy { x in
+            let a = Animator(); a.toys = .bored; a.play(.play); a.seek(2); var tied = a.pose; tied.ribbon = 1; var plain = tied; plain.ribbon = 0
+            func lines(_ p: Pose) -> Int { buildRig(p, style: x, heading: -1.57, eyes: a.eyes, spinner: -1, time: 2).prims.filter { $0.info.x == Part.line.rawValue }.count }
+            return lines(tied) == lines(plain)
+        })
         var covered = 0, lost = 0
         for h in ways {
             let clear = seen(pug, .glasses, .sit, 0.6, h), dark = seen(pug, .sunglasses, .sit, 0.6, h), snout = layers(dark, .muzzle)

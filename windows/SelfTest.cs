@@ -188,8 +188,8 @@ static class SelfTest
         Check("the jowls stay behind when it turns, and wobble", quiet < 0.6f && late > 3 && trailing > 1.5f && back > 0.3f, $"{quiet} {late} {trailing} {back}"); Check("and come to rest", after3 < 0.6f, after3);
         f = Fresh(); Go(20, f, (t, i) => { farthest = new[] { farthest, f.anim.pose.jowlL.Length, f.anim.pose.jowlR.Length }.Max(); if (float.IsNaN(f.anim.pose.jowlL.x)) farthest = 999; var m = At(500 + 380 * Math.Sin(t * 9) * Math.Cos(t * 1.7), 500 + 300 * Math.Sin(t * 5)); m.leftClicks = i % 47 == 0 ? 1 : 0; m.scroll = i % 200 < 30 ? 6 : 0; return m; });
         Check("but never fly off", farthest > 3 && farthest < 9.01f, farthest);
-        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug.
-        int Kind(V4 i) => i.x == (float)Part.jowl ? (int)Part.muzzle : i.x == (float)Part.slobber ? (int)Part.drool : i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
+        // A pug is painted shape by shape, so what it wears must never end up in the same layer as the pug. The red and the white of a Santa hat are one thing.
+        int Kind(V4 i) => (i.x == (float)Part.acc || i.x == (float)Part.white) && i.y > 0 ? 99 : i.x == (float)Part.jowl ? (int)Part.muzzle : i.x == (float)Part.slobber ? (int)Part.drool : i.x <= 1 ? 0 : i.x >= 3 && i.x <= 7 ? 3 : (int)i.x;
         int mixed = 0;
         foreach (var dog in new[] { pug, bulldog }) foreach (Accessory w in Enum.GetValues(typeof(Accessory))) foreach (var (act, sec, toy) in new[] { (Act.sit, 0.6f, Plaything.yarn), (Act.sit, 4.4f, Plaything.yarn), (Act.walk, 0.6f, Plaything.yarn), (Act.roll, 0.6f, Plaything.yarn), (Act.play, 2, Plaything.juice), (Act.play, 2, Plaything.bored) }) for (int k = 0; k < 16; k++)
         {
@@ -219,6 +219,12 @@ static class SelfTest
             }
             foreach (var x in animals.Where(x => x.Pug)) { var r = Dressed(x, Accessory.santa, Act.sit, 0.6f, -1.57f); var hat = r.prims.Where(q => q.info.x == (float)Part.acc || q.info.x == (float)Part.white).ToArray(); tucked &= hat.Length > 10 && hat.All(q => q.info.y > 0) && hat.Max(q => q.info.w) < Layers(r, Part.ear).Min() && hat.Min(q => q.info.w) > Layers(r, Part.head).Min(); }
             Check("the Santa hat of a pug and a bulldog is soft, on the head and under the ears", tucked); Check("and never melts into another part", alone);
+            bool clean = true; foreach (var x in animals.Where(x => x.Pug)) using (var to = new Surface(240, 220))
+            {
+                var r = Dressed(x, Accessory.birthday, Act.sit, 0.6f, -1.57f); Renderer.Shared.Draw(r, to, 1); var cone = r.prims.First(q => q.info.x == (float)Part.hat);
+                for (int dy = -6; dy < 12; dy++) for (int dx = -14; dx <= 14; dx++) { var dot = to.bmp.GetPixel(Math.Min(239, Math.Max(0, (int)cone.b.x + dx)), Math.Min(219, Math.Max(0, 220 - (int)cone.b.y + dy))); clean &= dot.A < 250 || dot.R > 120; }
+            }
+            Check("no dark line around the party hat of a pug and a bulldog", clean);
         }
         Check("other snouts are in front of sunglasses", animals.Where(x => !x.Pug).All(x => (x.animal == Animal.fox || x.animal == Animal.dog || x.animal == Animal.bear) == Layers(Dressed(x, Accessory.sunglasses, Act.sit, 0.6f, -1.57f), Part.glass).All(q => q > 0)));
         // The straw ends in the mouth while somebody drinks. When the glass is down, it leans on the rim.

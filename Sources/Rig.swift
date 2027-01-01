@@ -484,19 +484,17 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         out.prims.append(Prim(a: SIMD4<Float>(a.x, a.y, 0, 2.2 * k), b: SIMD4<Float>(b.x, b.y, 0, 2.2 * k), sh: SIMD4<Float>(), up: SIMD4<Float>(x / l, y / l, 0, 0), info: SIMD4<Float>(Part.straw.rawValue, k, 0, 13.58)))
     }
 
-    /// The Santa hat of a pug or a bulldog, as soft as everybody else's: a tent on its brim, pulled down onto the head. It is painted right after the head, so the ears hang over it, and its layers are not those of the eyes. `t0` above 0 tells the shader that it is soft.
+    /// The Santa hat of a pug or a bulldog: the one of everybody else, a little bigger and leaning forward. It is painted right after the head, so the ears hang over it. `t0` above 0 tells the shader that it is round (1 is the pompom), and `t1` is the middle of the head inside it.
     func softHat(_ tilt: Float) {
-        let brim: Float = bull ? 14.8 : 16, top: Float = bull ? 36 : 35, on: Float = depth(pose.head) > depth(pose.chest) ? 10 : -10, peak = H(-5, 4, top)
-        // The half of the brim in front of the head, and then the rest. Seen from below, the head hides what is behind
-        let under = viewDir(U).z < 0, from: Float = atan2(-10 * viewDir(F).z, 13.8 * viewDir(L).z) - .pi / 2
-        func rim(_ a: Float, _ k: Float, _ up: Float) -> V3 { let f: Float = 1 + 10 * k * -sin(from + a), l: Float = 13.8 * k * cos(from + a); return H(f, l, brim + up) }
-        for i in 0..<(under ? 5 : 10) {      // where it is on the head: its puffs of wool stay there when the head turns
-            let a: Float = Float(i) / 5 * .pi, b: Float = Float(i + 1) / 5 * .pi
-            layer = on + (i < 5 ? 0.55 : 0.15); add(rim(a, 1, 0), 3.9, rim(b, 1, 0), 3.9, .white, k: 0, t0: from + a + 7, t1: from + b + 7)
-        }
-        layer = on + 0.35; for i in 0..<(under ? 5 : 8) { add(rim(Float(i) / 4 * .pi, 0.7, 2.2), 3.4, peak, 5.5, .acc, k: 1.5, t0: 2) }
-        add(H(-1.9, 1.9, brim + 11.5), 8, peak, 5.5, .acc, k: 1.5, t0: 0.5, t1: 2); add(peak, 5.5, H(-12, 14 + tilt, top + 1), 2.6, .acc, k: 1, t0: 0.5)
-        layer = on + 0.75; add(H(-13, 18 + tilt, top - 3), 4.8, H(-13, 18 + tilt, top - 2.9), 4.8, .white, k: 0, t0: 0.5)
+        let size: Float = 1.07, c: Float = cos(-0.24), n: Float = sin(-0.24), on: Float = bull ? 16.3 : 17.5, mid: Float = bull ? 1.6 : 3
+        layer = (depth(pose.head) > depth(pose.chest) ? 10 : -10) + 0.35
+        func at(_ f: Float, _ l: Float, _ u: Float) -> V3 { let x: Float = (f * c - u * n) * size - 1, z: Float = on + (u * c + f * n) * size; return H(x, l * size, z) }
+        func put(_ a: V3, _ ra: Float, _ b: V3, _ rb: Float, _ part: Part, _ k: Float, _ t: Float) { add(a, ra * size, b, rb * size, part, k: k, t0: t, t1: mid) }
+        let wool: [Float] = [3.9, 4.5, 3.4, 4.3, 3.6, 4.5, 3.3, 4.2, 3.8, 4.5, 3.5, 4.4, 3.7, 4.2]      // a brim with soft bumps
+        func rim(_ i: Int) -> V3 { let a: Float = Float(i) / 7 * .pi, f: Float = 1 - 10 * sin(a), l: Float = 12.5 * cos(a); return at(f, l, 0) }
+        for i in 0..<14 { put(rim(i), wool[i], rim(i + 1), wool[(i + 1) % 14], .white, 0, 0.5) }
+        let peak = at(-5, 4, 18.5); put(at(0, 0, 2.5), 11.9, peak, 5.5, .acc, 0, 0.5); put(peak, 5.5, at(-12, 14 + tilt, 19.5), 2.6, .acc, 1, 0.5)
+        put(at(-13, 18 + tilt, 15.5), 4.8, at(-13, 18 + tilt, 15.6), 4.8, .white, 0, 1)
     }
 
     /// A paper cone with a pompom, a little to one side.
@@ -524,8 +522,6 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             layer = 22 + y * 0.1
             add(a, 2.2 * r, top, 5.2 * r, .ribbon, k: 2, near: near); add(a, 2.2 * r, low, 4.8 * r, .ribbon, k: 2, near: near)
             add(top, 5.2 * r, low, 4.8 * r, .ribbon, k: 2, near: near)
-            layer = 22.5
-            if pug { stroke(at(1, 4, 1.8), at(1, 8, 3.2), 0.5) }
         }
         let front: V3 = knot + F * (2 * r), side: V3 = L * r
         layer = 23; add(front + side, 3.7 * r, front - side, 3.7 * r, .ribbon, k: 1, near: near)
