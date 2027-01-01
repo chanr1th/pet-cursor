@@ -75,7 +75,7 @@ static class SelfTest
         Check("one sound per volume change", Cues(1, (t, i) => Still500((n, b) => b.m.volume = n == 1 ? 0.5f : (float?)null, i)).SequenceEqual(new[] { Act.meow }));
         // Treats
         Style Who(string id) => Style.Builtins.First(x => x.id == id); bool Likes(Plaything what, params string[] l) => l.All(x => Toys.Treat(Who(x)) == what);
-        Check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", Likes(Plaything.fish, "midnight", "santa", "fox", "bunny", "frog") && Likes(Plaything.bone, "puppy", "pug", "bulldog") && Likes(Plaything.bamboo, "bear", "panda"));
+        Check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", Likes(Plaything.fish, "midnight", "santa", "fox", "bunny", "frog") && Likes(Plaything.bone, "puppy", "pug", "foldedpug", "bulldog") && Likes(Plaything.bamboo, "bear", "panda"));
         f = Fresh(); Go(60, f, (t, i) => At(500, 500)); bool slept = f.anim.act == Act.sleep; f.feed(); int bites = 0; bool always = true; for (int i = 0; i < 325; i++) { var m = At(500, 500); m.leftClicks = i % 40 == 7 ? 1 : 0; m.scroll = i % 50 == 9 ? 4 : 0; f.step(1 / 60.0, m); if (f.cue == Act.treat) bites++; always &= f.anim.act == Act.treat; }
         Check("wakes up for a treat, and clicks don't take it away", slept && always, f.anim.act); Check("three bites can be heard", bites == 3, bites); Go(1, f, (t, i) => At(500, 500)); Check("and then it goes on as before", f.anim.act == Act.idle && f.anim.toyShow < 0.02f, f.anim.act);
         f = Fresh(); f.feed(); Go(1, f, (t, i) => At(500, 500)); s = Go(1.6, f, (t, i) => At(500 + 150 * Math.Sin(t * 2 * Math.PI * 4), 500)); Check("a hard shake does take it away", s.Contains(Act.fall));
@@ -146,10 +146,21 @@ static class SelfTest
         var pug = Style.Builtins.First(x => x.id == "pug"); Check("a pug keeps its face when saved", pug.flat && Style.FromJson(pug.ToJson()).Key == pug.Key && !Style.FromJson(new Dictionary<string, object>()).flat);
         var bulldog = Style.Builtins.First(x => x.id == "bulldog"); float Drawn(Style x) => Rig.Build(new Animator().pose, x, -1.57f, EyeMode.open, -1, 0).u.p3.w;
         Check("a bulldog keeps its jaw when saved, and a pug has none", bulldog.Pug && Style.FromJson(bulldog.ToJson()).Key == bulldog.Key && Drawn(bulldog) == 3 && Drawn(pug) == 2);
+        var folded = Style.Builtins.First(x => x.id == "foldedpug"); Check("a pug with folds keeps them when saved, and has a shader of its own", folded.Folded && Style.FromJson(folded.ToJson()).Key == folded.Key && Drawn(folded) == 4 && !pug.Folded && !bulldog.Folded);
+        Check("the old pug is called Puppy, and the old puppy Pointer", Lang.English.texts["style.foldedpug"] == "Pug" && Lang.English.texts["style.pug"] == "Puppy" && Lang.English.texts["style.puppy"] == "Pointer" && Style.Builtins.All(x => Lang.English.texts["style." + x.id] == x.name));
+        {   // its parts come with a number and a layer, and what it wears with a layer only
+            bool right = true, capped = true; foreach (Act act in Enum.GetValues(typeof(Act))) for (int k = 0; k < 24; k++)
+            {
+                var hat = folded.Copy(); hat.accessory = Accessory.santa; var a = new Animator(); a.play(act); a.seek(0.6f); var p = Rig.Build(a.pose, hat, k * M.PI / 12, a.eyes, -1, 0.6f).prims; float Layer(Prim q) => (q.info.w - (float)Math.Floor(q.info.w)) * 64 - 20;
+                foreach (var q in p) { int n = (int)q.info.w; switch ((Part)(int)q.info.x) { case Part.body: case Part.neck: right &= n == 0; break; case Part.head: right &= n == 5; break; case Part.ear: right &= n == 6 || n == 7; break; case Part.tail: right &= n == 8; break; case Part.muzzle: right &= n == 9; break; case Part.foreleg: case Part.forelow: case Part.hindleg: case Part.hindlow: case Part.paw: right &= n >= 1 && n <= 4; break; case Part.eye: case Part.nose: case Part.line: right = false; break; } }
+                capped &= p.Where(q => q.info.x == (float)Part.white).All(q => q.info.w > Layer(p.First(x => x.info.x == (float)Part.head)));
+            }
+            Check("every part of a pug with folds has its number", right); Check("and its Santa hat is on its head", capped);
+        }
         bool Tongue(Act act, float t) { var a = new Animator(); a.play(act); a.seek(t); return Rig.Build(a.pose, pug, -1.57f, a.eyes, -1, t).prims.Any(x => x.info.x == (float)Part.tongue); }
         Check("a pug's tongue comes out now and then, not always", !Tongue(Act.idle, 1) && !Tongue(Act.run, 1) && !Tongue(Act.sleep, 2) && Tongue(Act.idle, 7.5f) && Tongue(Act.meow, 0.3f) && Tongue(Act.purr, 0.5f));
         // When nothing happens it drools three quarters of the way to the ground, pulls that back in, and then pants with its whole body.
-        foreach (var dog in new[] { pug, bulldog }) foreach (var act in new[] { Act.idle, Act.sit })
+        foreach (var dog in new[] { pug, folded, bulldog }) foreach (var act in new[] { Act.idle, Act.sit })
         {
             var a = new Animator(); a.play(act); int threads = 0, loose = 0; float far = 0, gap = 99, floor = 99; List<float> tongues = new List<float>(), chests = new List<float>();
             for (int i = 0; i < 660; i++)
@@ -212,12 +223,12 @@ static class SelfTest
             return Layers(clear, Part.glass).Max() < Layers(clear, Part.nose).Min() && Layers(dark, Part.glass).Max() < Layers(dark, Part.muzzle).Min() && Layers(dark, Part.muzzle).Max() < Layers(dark, Part.nose).Min();
         }));
         {
-            bool tucked = true, alone = true; foreach (var x in animals.Where(x => x.Pug)) foreach (Act act in Enum.GetValues(typeof(Act))) for (int k = 0; k < 24; k++)
+            bool tucked = true, alone = true; foreach (var x in animals.Where(x => x.Pug && !x.Folded)) foreach (Act act in Enum.GetValues(typeof(Act))) for (int k = 0; k < 24; k++)
             {
                 float h = k * M.PI / 12; var r = Dressed(x, Accessory.santa, act, 0.6f, h); var hat = r.prims.Where(q => (q.info.x == (float)Part.acc || q.info.x == (float)Part.white) && q.info.y > 0).Select(q => q.info.w).ToArray(); if (hat.Length == 0) continue;
                 alone &= !r.prims.Any(q => q.info.x != (float)Part.acc && q.info.x != (float)Part.white && hat.Any(w => M.abs(w - q.info.w) < 0.03f));
             }
-            foreach (var x in animals.Where(x => x.Pug)) { var r = Dressed(x, Accessory.santa, Act.sit, 0.6f, -1.57f); var hat = r.prims.Where(q => q.info.x == (float)Part.acc || q.info.x == (float)Part.white).ToArray(); tucked &= hat.Length > 10 && hat.All(q => q.info.y > 0) && hat.Max(q => q.info.w) < Layers(r, Part.ear).Min() && hat.Min(q => q.info.w) > Layers(r, Part.head).Min(); }
+            foreach (var x in animals.Where(x => x.Pug && !x.Folded)) { var r = Dressed(x, Accessory.santa, Act.sit, 0.6f, -1.57f); var hat = r.prims.Where(q => q.info.x == (float)Part.acc || q.info.x == (float)Part.white).ToArray(); tucked &= hat.Length > 10 && hat.All(q => q.info.y > 0) && hat.Max(q => q.info.w) < Layers(r, Part.ear).Min() && hat.Min(q => q.info.w) > Layers(r, Part.head).Min(); }
             Check("the Santa hat of a pug and a bulldog is soft, on the head and under the ears", tucked); Check("and never melts into another part", alone);
             bool clean = true; foreach (var x in animals.Where(x => x.Pug)) using (var to = new Surface(240, 220))
             {
@@ -513,7 +524,7 @@ static class SelfTest
         step = "greeting"; string Hello(string id) { model.Select(id); Wait(0.05); return s.Greeting; } string said = Hello("midnight") + Hello("puppy") + Hello("bear") + Hello("fox") + Hello("frog"); Check("the bubble at the top speaks for the pet", said == "MEOW!WOOF!ROAR!YIP!BRRR!", said); model.Select("puppy"); Wait(0.3); s.Snap(Path.Combine(dir, "studio-woof.png"));
         step = "laser tiles"; s.OpenTab(5); foreach (bool on in new[] { true, false }) { model.Laser = on; Wait(0.1); s.ScrollTo(300); Wait(0.2); s.Snap(Path.Combine(dir, on ? "studio-laser.png" : "studio-dot.png")); }
         { string pet = model.Current.id; model.Select("nezha"); model.Laser = true; s.OpenTab(5); Wait(0.2); s.ScrollTo(300); Wait(0.2); s.Snap(Path.Combine(dir, "studio-spear.png")); model.Laser = false; model.Select(pet); } s.OpenTab(0);
-        step = "heads"; s.Dress("parts"); foreach (var id in new[] { "midnight", "puppy", "bulldog", "panda", "frog" }) { model.Select(id); Wait(0.3); s.Snap(Path.Combine(dir, "head-" + id + ".png")); } s.Dress("yarn");
+        step = "heads"; s.Dress("parts"); foreach (var id in new[] { "midnight", "puppy", "foldedpug", "bulldog", "panda", "frog" }) { model.Select(id); Wait(0.3); s.Snap(Path.Combine(dir, "head-" + id + ".png")); } s.Dress("yarn");
         step = "tray menu"; model.set.sounds = true; model.Laser = true; model.Select("bear");
         using (var m = Tray.Menu())
         {
@@ -553,7 +564,7 @@ static class SelfTest
         s.OpenTab(0); foreach (var act in new[] { Act.meow, Act.roll, Act.purr, Act.play, Act.treat }) { s.Play(act); Wait(0.45); s.Snap(Path.Combine(dir, "nezha-" + act + ".png")); } s.Play(Act.idle); Wait(0.6); s.Snap(Path.Combine(dir, "nezha-idle.png"));
         step = "idle actions"; int shown = s.PressIdle(); Wait(1.5); s.Snap(Path.Combine(dir, "studio-idle.png")); Check("every idle action has a button that shows it", shown == 9, shown); string cut = "";
         foreach (var id in new[] { "fr", "km", "ko", "zh-Hans" }) { model.Speak(id); Wait(0.2); s.Snap(Path.Combine(dir, id + "-nezha.png")); if (s.PressIdle() != 9 || !s.IdleFits) cut += id + " "; Wait(0.1); s.Snap(Path.Combine(dir, id + "-nezha-idle.png")); } Check("and every word of them fits, in any language", cut == "", cut); model.Speak("en"); model.Visit(Animal.cat); Wait(0.3); s.Snap(Path.Combine(dir, "nezha-and-back.png"));
-        string few = "", hid = ""; foreach (var id in new[] { "midnight", "pug", "bulldog", "panda", "fox", "bunny", "frog" }) { model.Select(id); Wait(0.1); int own = s.PressIdle(); if (own != Moves.Idle(model.Current).Length) few += id + " " + own + " "; foreach (var l in new[] { "en", "fr", "km", "ko", "zh-Hans" }) { model.Speak(l); s.PressIdle(); Wait(0.1); if (!s.IdleFits) hid += id + " " + l + " "; if (id == "pug" || id == "frog") s.Snap(Path.Combine(dir, l + "-idle-" + id + ".png")); } model.Speak("en"); }
+        string few = "", hid = ""; foreach (var id in new[] { "midnight", "pug", "foldedpug", "bulldog", "panda", "fox", "bunny", "frog" }) { model.Select(id); Wait(0.1); int own = s.PressIdle(); if (own != Moves.Idle(model.Current).Length) few += id + " " + own + " "; foreach (var l in new[] { "en", "fr", "km", "ko", "zh-Hans" }) { model.Speak(l); s.PressIdle(); Wait(0.1); if (!s.IdleFits) hid += id + " " + l + " "; if (id == "pug" || id == "frog") s.Snap(Path.Combine(dir, l + "-idle-" + id + ".png")); } model.Speak("en"); }
         Check("pets have buttons for their own idle actions", few == "", few); Check("and their words fit as well", hid == "", hid); model.Visit(Animal.cat); Wait(0.1); Check("and back to the pets", !model.Current.Human && bad == null, bad);
         foreach (var l in Lang.All)
         {

@@ -33,7 +33,7 @@ sealed unsafe class Renderer
     /// As many shapes as a person can have, together with a flying pig and a long silk. Animals have at most 100.
     public const int Most = 230;
 
-    IntPtr dev, ctx, vs, ps, pug, person, cbU, cbP, cbL, cbR;
+    IntPtr dev, ctx, vs, ps, pug, folds, person, cbU, cbP, cbL, cbR;
     sealed class Target { public int w, h; public IntPtr tex, rtv, staging; public long used; }
     readonly List<Target> targets = new List<Target>(); long clock;
 
@@ -55,13 +55,13 @@ sealed unsafe class Renderer
         int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx);
         Software = hr < 0;
         if (hr < 0) Ok(D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out dev, out _, out ctx), "Starting Direct3D 11");
-        vs = Shader(12, "cat.vs", "Vertex shader"); ps = Shader(15, "cat.fs", "Pixel shader"); pug = Shader(15, "cat.pug", "The pug's pixel shader"); person = Shader(15, "person.fs", "The pixel shader for people");
+        vs = Shader(12, "cat.vs", "Vertex shader"); ps = Shader(15, "cat.fs", "Pixel shader"); pug = Shader(15, "cat.pug", "The pug's pixel shader"); folds = Shader(15, "cat.pugFolds", "The pixel shader for a pug with folds"); person = Shader(15, "person.fs", "The pixel shader for people");
         cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * Most); cbL = Buffer(sizeof(Look)); cbR = Buffer(sizeof(V4) * Most);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
     {
         foreach (var t in targets) Free(t);
-        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref cbL); Release(ref cbR); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref person); Release(ref ctx); Release(ref dev); Create();
+        targets.Clear(); Release(ref cbU); Release(ref cbP); Release(ref cbL); Release(ref cbR); Release(ref vs); Release(ref ps); Release(ref pug); Release(ref folds); Release(ref person); Release(ref ctx); Release(ref dev); Create();
     }
     /// One part of cat.hlsl or person.hlsl. It was compiled when the app was built, see PetCursor.csproj.
     IntPtr Shader(int make, string part, string what)
@@ -145,7 +145,7 @@ sealed unsafe class Renderer
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, Viewport*, void>)Fn(ctx, 44))(ctx, 1, &v);
         ((delegate* unmanaged[Stdcall]<IntPtr, int, void>)Fn(ctx, 24))(ctx, 4);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 11))(ctx, vs, IntPtr.Zero, 0);
-        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 9))(ctx, f.person ? person : u.p3.w > 1 ? pug : ps, IntPtr.Zero, 0);
+        ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, uint, void>)Fn(ctx, 9))(ctx, f.person ? person : u.p3.w > 3 ? folds : u.p3.w > 1 ? pug : ps, IntPtr.Zero, 0);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, IntPtr*, void>)Fn(ctx, 16))(ctx, 0, 3, cbs);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, uint, void>)Fn(ctx, 13))(ctx, 3, 0);
         ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, void>)Fn(ctx, 47))(ctx, t.staging, t.tex);

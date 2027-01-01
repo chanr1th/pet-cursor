@@ -29,7 +29,7 @@ You choose the toy in the **Cursor** tab, or a surprise, or nothing. Every kind 
 | Picture / emoji | All of them |
 | NeZha | Shuttlecock, fire-tipped spear, big wooden club, flying pig, big pot of soup, kung fu opera, pee break. People have [games of their own](human-characters.md), and a choice of their own |
 
-![A puppy with its bone, a fox bouncing a ball on its nose, a pug in sunglasses sipping juice, and a bored pug with a big bow](../more-toys.png)
+![Pointer with its bone, a fox bouncing a ball on its nose, Puppy in sunglasses sipping juice, and a bored Puppy with a big bow](../more-toys.png)
 
 Every character can also sip a glass of juice with sunglasses on, or be bored: pets tie on a big bow for that.
 

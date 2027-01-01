@@ -70,7 +70,7 @@ static class Toy
                 if (kind == "bear" || kind == "panda") { ear = Egg(14, 40 - r, r, r); if (kind == "bear") hole = Egg(14, 40 - r, r * 0.55, r * 0.55); }
                 else if (kind == "bunny") { double l = 9 + 11 * f; ear = Egg(15, 45 - l, 5.5, l, -5); hole = Egg(15, 45 - l, 2.6, l * 0.72, -5); }
                 else if (kind == "dog") { double l = 10 + 9 * f; ear = Egg(13, 8 + l, 6.5, l, 12); }
-                else if (kind == "pug" || kind == "bulldog") ear = Poly(23, 14, 5, 15, 9, 24 + 18 * f);      // they fold down
+                else if (kind == "pug" || kind == "folds" || kind == "bulldog") ear = Poly(23, 14, 5, 15, 9, 24 + 18 * f);      // they fold down
                 else { ear = Poly(5, 42, 14, t, 23, 42); hole = Poly(10, 40, 14, t + 10, 18, 40); }
                 foreach (var e in new[] { ear, Flip(ear, 26) }) { g.DrawGeometry(null, Line(shade, 6), e); g.DrawGeometry(hue, Line(hue, 4), e); }
                 if (hole != null) foreach (var e in new[] { hole, Flip(hole, 26) }) g.DrawGeometry(B(s.inner), null, e); break;
@@ -92,11 +92,11 @@ static class Toy
     static Geometry Egg(double x, double y, double rx, double ry, double turn = 0) { var e = new EllipseGeometry(new Point(x, y), rx, ry, new RotateTransform(turn, x, y)); e.Freeze(); return e; }
     static Geometry Flip(Geometry g, double middle = 0) { var o = new GeometryGroup { Transform = new MatrixTransform(-1, 0, 0, 1, 2 * middle, 0) }; o.Children.Add(g); o.Freeze(); return o; }
     /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
-    public static string Kind(Skin s) => s.Pug ? s.bull ? "bulldog" : "pug" : s.Panda ? "panda" : s.animal.ToString();
+    public static string Kind(Skin s) => s.Pug ? s.bull ? "bulldog" : s.folds ? "folds" : "pug" : s.Panda ? "panda" : s.animal.ToString();
     static string EarColour(Skin s) => s.Pug || s.Panda || s.animal == Animal.dog && s.pattern == Pattern.patches ? s.fur2 : s.fur;
     static readonly Dictionary<string, Geometry> Left = new Dictionary<string, Geometry>
     {
-        ["cat"] = Poly(-17, -2, -14, -23, -3, -13), ["fox"] = Poly(-17, -2, -14, -23, -3, -13), ["bunny"] = Egg(-6, -12, 3.6, 10, -8), ["bear"] = Egg(-12.5, -11, 5, 5), ["panda"] = Egg(-12.5, -11, 5, 5), ["pug"] = Poly(-7, -14, -17.5, -11.5, -15.5, -2), ["bulldog"] = Poly(-9, -14, -18, -12.5, -17, -5),
+        ["cat"] = Poly(-17, -2, -14, -23, -3, -13), ["fox"] = Poly(-17, -2, -14, -23, -3, -13), ["bunny"] = Egg(-6, -12, 3.6, 10, -8), ["bear"] = Egg(-12.5, -11, 5, 5), ["panda"] = Egg(-12.5, -11, 5, 5), ["pug"] = Poly(-7, -14, -17.5, -11.5, -15.5, -2), ["folds"] = Poly(-7, -14, -17.5, -11.5, -15.5, -2), ["bulldog"] = Poly(-9, -14, -18, -12.5, -17, -5),
         ["dog"] = Shape(new Point(-8, -13), true, c => { c.BezierTo(new Point(-13, -16.5), new Point(-19.5, -11), new Point(-19.5, -2), true, true); c.BezierTo(new Point(-19.5, 4.5), new Point(-17.5, 8), new Point(-15, 7.5), true, true); c.BezierTo(new Point(-12, 6.5), new Point(-12.5, -4), new Point(-8, -13), true, true); }),
     };
     static readonly Geometry FoxHead = Shape(new Point(-18, -3), true, c => { c.BezierTo(new Point(-17, -18), new Point(17, -18), new Point(18, -3), true, true); c.BezierTo(new Point(18, 7), new Point(7, 11), new Point(0, 16), true, true); c.BezierTo(new Point(-7, 11), new Point(-18, 7), new Point(-18, -3), true, true); });
@@ -124,6 +124,7 @@ static class Toy
         if (kind == "panda") Both(Egg(-7.8, -0.5, 5.4, 6.8, 28), two);
         if (kind == "bear") g.DrawGeometry(two, null, Egg(0, 7.5, 7.8, 5.8));
         if (kind == "pug") { g.DrawGeometry(two, null, Egg(0, 8, 10.5, 9)); g.DrawGeometry(null, Line(two, 1.4), Bow(-4.5, -7.5, 0, -10.5, 4.5, -7.5)); }
+        if (kind == "folds") { var mask = B("3F2A1E"); Both(Egg(-8.6, -1, 5.6, 5.4), mask); g.DrawGeometry(mask, null, Egg(0, 8.4, 9.5, 8)); foreach (double at in new[] { -7.5, -10.3 }) g.DrawGeometry(null, Line(shade, 1.2), Bow(-4, at, 0, at - 2.4, 4, at)); }
         if (kind == "bulldog") Both(Egg(-14, -6, 10.5, 12), two);
         if (kind == "dog") { if (s.pattern == Pattern.patches) g.DrawGeometry(two, null, Egg(8.5, -3, 8.5, 9)); g.DrawGeometry(fur, null, Egg(0, 8, 8, 6.5)); }
         g.Pop();
@@ -135,6 +136,7 @@ static class Toy
             case "panda": Eyes(7.4, -1, 3.3); Nose(6, 3, black); break;
             case "dog": Eyes(7.2, -2.5, 4.2); Nose(4.6, 3.7, black); break;
             case "pug": Eyes(8.6, -1.5, 5); Nose(4.4, 3.5, black, false); break;
+            case "folds": Eyes(8.3, -1.5, 4.1); Nose(3.6, 3.5, black, false); break;
             case "bulldog": Eyes(8, -3, 4.3); Both(Egg(-4.9, 8.8, 5.8, 5), fur, Line(shade, 1)); Nose(4, 4, black, false); break;
             default: Eyes(7.5, 0, 4.5); break;
         }

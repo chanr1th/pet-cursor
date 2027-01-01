@@ -88,7 +88,7 @@ enum SelfTest {
         // Treats
         func who(_ id: String) -> Style { Style.builtins.first { $0.id == id }! }
         func likes(_ what: Plaything, _ l: [String]) -> Bool { l.allSatisfy { Plaything.treat(who($0)) == what } }
-        check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", likes(.fish, ["midnight", "voltpaw", "fox", "bunny", "frog"]) && likes(.bone, ["puppy", "pug", "bulldog"]) && likes(.bamboo, ["bear", "panda"]))
+        check("cats get a fish, dogs a bone, bears bamboo, and everybody else a fish", likes(.fish, ["midnight", "voltpaw", "fox", "bunny", "frog"]) && likes(.bone, ["puppy", "pug", "foldedpug", "bulldog"]) && likes(.bamboo, ["bear", "panda"]))
         f = fresh(); _ = run(60, f) { _, _ in at(500, 500) }; let slept = f.anim.act == .sleep; f.feed()
         var heard = 0, always = true
         for i in 0..<325 { var m = at(500, 500); m.leftClicks = i % 40 == 7 ? 1 : 0; m.scroll = i % 50 == 9 ? 4 : 0; f.step(1 / 60, m); if f.cue == .treat { heard += 1 }; always = always && f.anim.act == .treat }
@@ -155,7 +155,7 @@ enum SelfTest {
             check("every move and style has a text", missing.isEmpty, missing.joined(separator: " "))
             Lang.use("en"); check("English stays as it was", Style.builtins.allSatisfy { $0.title == $0.name && $0.says == $0.word } && Animal.cat.label == "Cat" && L("menu.off") == "Turn Off" && L("cursor.login") == "Open when I log in")
             func finds(_ w: [String]) -> String? { Lang.match(w)?.id }
-            let heads = [("cat", Style.builtins.first { $0.id == "midnight" }), ("dog", Style.builtins.first { $0.id == "puppy" }), ("pug", Style.builtins.first { $0.id == "pug" }), ("bulldog", Style.builtins.first { $0.id == "bulldog" }), ("bear", Style.builtins.first { $0.id == "bear" }), ("panda", Style.builtins.first { $0.id == "panda" }), ("fox", Style.builtins.first { $0.id == "fox" }), ("bunny", Style.builtins.first { $0.id == "bunny" }), ("person", Style.builtins.first { $0.id == "nezha" })]
+            let heads = [("cat", Style.builtins.first { $0.id == "midnight" }), ("dog", Style.builtins.first { $0.id == "puppy" }), ("pug", Style.builtins.first { $0.id == "pug" }), ("folds", Style.builtins.first { $0.id == "foldedpug" }), ("bulldog", Style.builtins.first { $0.id == "bulldog" }), ("bear", Style.builtins.first { $0.id == "bear" }), ("panda", Style.builtins.first { $0.id == "panda" }), ("fox", Style.builtins.first { $0.id == "fox" }), ("bunny", Style.builtins.first { $0.id == "bunny" }), ("person", Style.builtins.first { $0.id == "nezha" })]
             check("the switch has the head of the pet, not always a cat's", heads.allSatisfy { k, s in s.map { Bit.kind($0) } == k })
             let snow = Style.builtins.first { $0.id == "frog" }
             check("the emoji pet is a snowman at first", snow?.emoji == "⛄" && Style().emoji == "⛄" && snow?.word == "BRRR!")
@@ -199,10 +199,28 @@ enum SelfTest {
         let bulldog = Style.builtins.first { $0.id == "bulldog" }!
         func drawn(_ x: Style) -> Float { buildRig(Animator().pose, style: x, heading: -1.57, eyes: .open, spinner: -1, time: 0).u.p3.w }
         check("a bulldog keeps its jaw when saved, and a pug has none", bulldog.isPug && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(bulldog))) == bulldog && drawn(bulldog) == 3 && drawn(pug) == 2)
+        let folded = Style.builtins.first { $0.id == "foldedpug" }!
+        check("a pug with folds keeps them when saved, and has a shader of its own", folded.isFolded && (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(folded))) == folded && drawn(folded) == 4 && !pug.isFolded && !bulldog.isFolded)
+        let words = Lang.english?.texts ?? [:]
+        check("the old pug is called Puppy, and the old puppy Pointer", words["style.foldedpug"] == "Pug" && words["style.pug"] == "Puppy" && words["style.puppy"] == "Pointer" && folded.name == "Pug" && pug.name == "Puppy")
+        // Its parts come with a number and a layer, and what it wears with a layer only.
+        var right = true, capped = true, hat = folded; hat.accessory = .santa
+        let places: [Part: ClosedRange<Int>] = [.body: 0...0, .neck: 0...0, .foreleg: 1...4, .forelow: 1...4, .hindleg: 1...4, .hindlow: 1...4, .paw: 1...4, .head: 5...5, .ear: 6...7, .tail: 8...8, .muzzle: 9...9]
+        for act in Act.allCases { for k in 0..<24 {
+            let a = Animator(); a.play(act); a.seek(0.6)
+            let p = buildRig(a.pose, style: hat, heading: Float(k) * .pi / 12, eyes: a.eyes, spinner: -1, time: 0.6).prims
+            for q in p {
+                guard let part = Part(rawValue: q.info.x) else { right = false; continue }
+                if let place = places[part] { if !place.contains(Int(q.info.w)) { right = false } } else if part == .eye || part == .nose || part == .line { right = false }
+            }
+            let high = p.first { $0.info.x == Part.head.rawValue }!.info.w, skull: Float = (high - floor(high)) * 64 - 20
+            for q in p where q.info.x == Part.white.rawValue && q.info.w <= skull { capped = false }
+        } }
+        check("every part of a pug with folds has its number", right); check("and its Santa hat is on its head", capped)
         func tongue(_ act: Act, _ t: Float) -> Bool { let a = Animator(); a.play(act); a.seek(t); return buildRig(a.pose, style: pug, heading: -1.57, eyes: a.eyes, spinner: -1, time: t).prims.contains { $0.info.x == Part.tongue.rawValue } }
         check("a pug's tongue comes out now and then, not always", !tongue(.idle, 1) && !tongue(.run, 1) && !tongue(.sleep, 2) && tongue(.meow, 0.3) && tongue(.purr, 0.5))
         // When nothing happens it drools three quarters of the way to the ground, pulls that back in, and then pants with its whole body.
-        for (dog, act) in [(pug, Act.idle), (pug, .sit), (bulldog, .idle), (bulldog, .sit)] {
+        for (dog, act) in [(pug, Act.idle), (pug, .sit), (folded, .idle), (folded, .sit), (bulldog, .idle), (bulldog, .sit)] {
             let a = Animator(); a.play(act)
             var threads = 0, loose = 0, far: Float = 0, gap: Float = 99, low: Float = 99, short: Float = 99, long: Float = 0, thin: Float = 99, wide: Float = 0
             for i in 0..<660 {
@@ -321,7 +339,7 @@ enum SelfTest {
         }
         var tucked = true, alone = true
         func cloth(_ q: Prim) -> Bool { q.info.x == Part.acc.rawValue || q.info.x == Part.white.rawValue }
-        for x in Style.builtins where x.isPug {
+        for x in Style.builtins where x.isPug && !x.isFolded {
             let r = seen(x, .santa, .sit, 0.6, -1.57), hat = r.prims.filter(cloth), high: Float = hat.map { $0.info.w }.max() ?? 99, low: Float = hat.map { $0.info.w }.min() ?? -99
             tucked = tucked && hat.count > 10 && hat.allSatisfy { $0.info.y > 0 } && high < layers(r, .ear).min()! && low > layers(r, .head).min()!
             for act in Act.allCases { for k in 0..<24 {

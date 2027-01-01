@@ -24,13 +24,13 @@ Your pet walks and runs after the mouse, taps when you click and rolls up when y
 
 More: [Pet pointer](docs/features/pet-pointer.md)
 
-### 16 characters
+### 17 characters
 
 ![Twelve of the built-in characters](docs/characters.png)
 
 A few came too late for the photo:
 
-- The **pug** and **Luiz** the bulldog drool long, sticky threads when you leave them alone, then slurp it all back up. Luiz's heavy jowls wobble with every step.
+- **Puppy**, the wrinkly **Pug** and **Luiz** the bulldog drool long, sticky threads when you leave them alone, then slurp it all back up. Luiz's heavy jowls wobble with every step.
 - The **panda** sits down with a stalk of bamboo and munches it from the top.
 - The emoji pet is now a **snowman** instead of the frog.
 
@@ -50,7 +50,7 @@ More: [Human characters](docs/features/human-characters.md)
 
 Leave the mouse alone for a few seconds and your pet starts to play. Every kind of pet has its own toys: yarn and a feather for cats, a ball and a bone for dogs, bamboo for the panda. You choose the toy, or let it be a surprise.
 
-![A puppy with its bone, a fox bouncing a ball on its nose, a pug in sunglasses sipping juice, and a bored pug with a big bow](docs/more-toys.png)
+![Pointer with its bone, a fox bouncing a ball on its nose, Puppy in sunglasses sipping juice, and a bored Puppy with a big bow](docs/more-toys.png)
 
 Any pet can also put on sunglasses and sip a glass of juice, or tie on a big bow and be thoroughly bored. And there is a ball of yarn for you, to throw around the screen.
 

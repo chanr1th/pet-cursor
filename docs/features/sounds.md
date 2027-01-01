@@ -67,7 +67,7 @@ The meow, the puppy and the chicks were taken from the [Baby Animals pack](https
 - The Mac app doesn't wake Bluetooth headphones first.
 - The fox, the bunny and the bear borrow the voice of another animal, with its speed changed.
 
-- A voice belongs to a kind of pet, not to a character: the pug and Luiz bark like the puppy, and the panda sounds like the bear.
+- A voice belongs to a kind of pet, not to a character: all four dogs have the same bark, and the panda sounds like the bear.
 - The same sound doesn't start again within 0.45 seconds, except for the taps, so that holding a volume key doesn't stutter.
 - On Windows at most six sounds play at the same time.
 

@@ -55,7 +55,7 @@ static float3 coat(constant U &u, int part, float T, float dorsal, float side, f
         if (part == 9) m = step(.35, T);
         if (part == 5) m = step(T, .3);
         if (u.p3.z == 4 && part == 8) m = 1;
-        if (u.p3.w > 2) {                                                       // a bulldog wears a saddle: its back, its thighs, and its head around one eye. Its chest and its paws stay white
+        if (u.p3.w == 3) {                                                      // a bulldog wears a saddle: its back, its thighs, and its head around one eye. Its chest and its paws stay white
             float wave = .05 * sin(T * 17 + dorsal * 5); m = part == 5 || part == 9 ? 1 : 0;
             if (part == 0) m = step(.12 + .5 * smoothstep(.55, 1.0, T) + wave, dorsal);
             if (part == 1) m = step(.35 + wave, dorsal);
@@ -501,6 +501,119 @@ fragment float4 pug(V in [[stage_in]], constant U &u [[buffer(0)]], constant Pri
     return c * .25;
 }
 
+// ---- The pug with folds. It is as round as the cat: every part is a few bones that melt together, and whole parts lie over each other in the order of the rig, with a soft line between them.
+// info.w holds the number of the part (0 body, 1 to 4 legs, 5 head, 6 and 7 ears, 8 tail, 9 snout), and behind the point its layer. On everything else it is just the layer.
+
+static float4 folded(float2 at, constant U &u, constant Prim *pr) {
+    float s = u.view.x, aa = 1.3 / s, V = clamp(1.25 / s, 1.55, 2.6) * .5, R = u.headC.w, na = aa / R; int n = int(u.view.z);
+    float2 p = float2(at.x, u.view.y - at.y) / s, hq = (p - u.headC.xy) / R;
+    float3 vF = u.headF.xyz, vL = u.headL.xyz, vU = u.headU.xyz, mask = u.fur2.rgb * float3(.66, .64, .67), dk = mask * .38;
+    float2 m = hq - vF.xy * 1.10; float turn = vL.x * vU.y - vL.y * vU.x; turn = turn < 0 ? min(turn, -.3) : max(turn, .3); m = float2(m.x * vU.y - m.y * vU.x, vL.x * m.y - vL.y * m.x) / turn;      // a place on the front of the snout: to the left, and up
+    float lip = vF.z > -.1 ? (m.y + .38 + 4 * m.x * m.x) / sqrt(1 + 64 * m.x * m.x) : 1e3;                  // below 0 under the lips, between the cheeks
+
+    float gd[10], gz[10], gl[10], gt[10], gm[10], wt2[10]; int gw[10]; for (int a0 = 0; a0 < 10; a0++) { gd[a0] = gm[a0] = 1e3; gz[a0] = gl[a0] = -1e4; gt[a0] = 1; wt2[a0] = 0; gw[a0] = 0; }
+    float D = 1e3, S = 1e3, contact = 1e3, nearest = 1e3, wt = 0, worn = -1e4, wornZ = -1e4, wornT = 0, wet = 1e3, wetL = 0, lick = 1e3, lickT = 0, lens0 = -1e4, knot = 1e3, bar = 1e3, barL = -1e4; int win = 0, wornI = -1, drop = 0;
+    float3 glass = float3(0, 0, 1e3); float2 rim = float2(0, 0), sip = float2(1e3, 1); bool dark = false, plain = false;
+    for (int i = 0; i < n; i++) {
+        Prim q = pr[i]; int part = int(q.info.x);
+        if (part == 18) {                                                       // one side of a pair of glasses
+            bool k = q.info.z > 0; float3 g = onLens(p - q.a.xy, q.b.xy - q.a.xy, q.up.xy, k); D = min(D, k ? g.z : abs(g.z + q.a.w) - q.a.w);
+            if (g.z < aa + 1 && q.info.w > lens0) { glass = g; lens0 = q.info.w; rim = float2(q.a.w, q.info.y); dark = k; }
+            continue;
+        }
+        if (part == 22) { sip = float2(max(max(cone(p, q.a.xy, q.b.xy, q.a.w, q.b.w), dot(p - q.a.xy, q.up.xy)), vF.z > -.1 ? lip * R : -1e3), q.info.y); D = min(D, sip.x); continue; }      // a straw, which ends under the lip
+        float2 ba = q.b.xy - q.a.xy; float d = cone(p, q.a.xy, q.b.xy, q.a.w, q.b.w), t = clamp(dot(p - q.a.xy, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0);
+        if (part == 17) { wet = smin(wet, d, q.up.w); wetL = q.info.w; drop = i; continue; }
+        if (part == 13) { lick = max(d, lip * R); lickT = t; D = min(D, lick); continue; }
+        if (q.info.y > 1.5) { if (d < aa && q.info.w > barL || barL < -9e3 && d < bar) { bar = d; if (d < aa) barL = q.info.w; plain = part == 10; } D = min(D, d); continue; }      // the frame of glasses
+        D = smin(D, d, q.up.w); float r = mix(q.a.w, q.b.w, t); float2 off = p - mix(q.a.xy, q.b.xy, t); float z = d < 0 ? mix(q.a.z, q.b.z, t) + sqrt(max(r * r - dot(off, off), 0.0)) : -1e4;
+        if (d < nearest) { nearest = d; win = i; wt = t; } if (part == 21 && q.info.w > 22.5) knot = d;
+        if (part < 10 || part == 12) {
+            int g = int(q.info.w); gl[g] = max(gl[g], fract(q.info.w) * 64 - 20);
+            if (d < 0 ? z > gz[g] : gz[g] < -9e3 && d < gm[g]) { gz[g] = z; gw[g] = i; wt2[g] = t; }
+            if (d < gm[g]) { gm[g] = d; gt[g] = part == 3 || part == 5 ? smoothstep(.02, .22, mix(q.info.y, q.info.z, t)) : 1; }      // a leg runs into the body without a line
+            gd[g] = smin(gd[g], d, part == 12 ? 1.2 : 2);
+        } else if (d < 0 && (q.info.w > worn + .01 || q.info.w > worn - .01 && z > wornZ)) { worn = q.info.w; wornZ = z; wornI = i; wornT = t; }
+        float2 gy = float2(1, 2.1); float ds = cone(p * gy, q.sh.xy * gy, q.sh.zw * gy, q.a.w * .85, q.b.w * .85); S = smin(S, ds, 6); if (part == 7) contact = min(contact, ds);      // the shadow lies on the ground
+    }
+    float top = -1e4; for (int g1 = 0; g1 < 10; g1++) if (gd[g1] < 0 && gl[g1] > top) { top = gl[g1]; win = gw[g1]; wt = wt2[g1]; }
+    if (wornI >= 0 && worn > top && (gd[5] > 0 || wornZ > gz[5] || pr[wornI].info.x == 21)) { win = wornI; wt = wornT; top = worn; }      // a hat goes around the head, and the big bow lies on it
+    Prim w = pr[win]; int part = int(w.info.x); bool fur = part < 10 || part == 12;
+    float2 o2 = p - mix(w.a.xy, w.b.xy, wt); float r2 = max(mix(w.a.w, w.b.w, wt), .1), T = mix(w.info.y, w.info.z, wt); float3 nrm = float3(o2, sqrt(max(r2 * r2 - dot(o2, o2), 0.0))) / r2;
+    float hh = 1 - dot(hq, hq); float3 hv = float3(hq, sqrt(max(hh, 0.0))); float f = dot(hv, vF), l = dot(hv, vL), uu = dot(hv, vU);
+
+    float3 col;
+    if (fur) col = part == 8 ? u.fur2.rgb : part == 12 ? mask : coat(u, part, T, dot(nrm, w.up.xyz), 1, hh, f, l, uu, aa);
+    else col = (part == 10 ? u.acc.rgb : part == 19 ? paper(u, nrm, T, float2(r2, length(w.b.xy - w.a.xy)) / R * 19, na * 19) : part == 20 ? trim(u.acc.rgb) : part == 21 ? ribbon(u, hq, na) : float3(.985, .98, .96)) * mix(.86, 1.0, clamp(nrm.y + .7, 0.0, 1.0));
+    if (part == 21) col *= 1 - .2 * cover(abs(knot - .5) - .5, aa);              // a crease around its knot
+    col *= mix(float3(.945, .925, .90), float3(1, 1, 1), smoothstep(-3.0, -.6, hq.y));      // gently darker towards the ground
+
+    float beside = 0, lined = 0; float3 crease = u.fur.rgb * .8;
+    if (fur) {                                                                  // the lines where one part lies on another. An ear and the snout have darker ones
+        int own = int(w.info.w); float under = 0; float3 lc = own == 6 || own == 7 || own == 9 ? u.fur2.rgb * .8 : crease;
+        for (int g2 = 0; g2 < 10; g2++) if (g2 != own) {
+            if (gl[g2] > gl[own]) { float v = cover(gd[g2] - 1, aa) * (g2 == 9 && vF.z < 0 ? 0 : gt[g2]); if (v > lined) { lined = v; lc = g2 == 9 || g2 == 6 || g2 == 7 ? u.fur2.rgb * .8 : crease; } if (g2 == 9) beside = v; }
+            else if (gd[g2] < 0) under = 1;
+        }
+        lined = max(lined, under * gt[own] * clamp(1 + gd[own] / aa, 0.0, 1.0)); col = mix(col, lc, lined);
+    }
+    if (part == 2 && hh > 0 && f > 0) {
+        if (u.p2.y < 0) {                                                       // folds on the forehead
+            float2 a = float2(abs(l), uu), b = a - float2(.44, .30); b = float2(b.x * .97 + b.y * .24, b.y * .97 - b.x * .24);
+            float k = min(min(min(arc(b, .85, .31), arc(b, .55, .43)), min(arc(float2(a.y - .62, .30 - a.x), .75, .225), arc(a, .75, .30))), min(min(arc(b, .36, .55), arc(a, .50, .40)), seg(a, float2(0, .52), float2(0, .74))));
+            col = mix(col, crease, cover(k - .019, na * 1.3) * (1 - lined) * smoothstep(.15, .40, f));
+        } else col = spin(u, col, l, uu, na * 1.2);
+    }
+    if (part == 2) for (int ei = -1; ei <= 1; ei += 2) {               // brown eyes without white, in a dark patch
+        float seen = vF.z * .80 + vL.z * ei * .55; if (seen < .02) continue;
+        float es = .225 * u.p2.w * smoothstep(0.0, .2, seen) * smoothstep(-.6, -.3, vF.z), fw = na / max(es, 1e-3) * 1.1; if (es < .01) continue; float2 y = normalize(vU.xy + float2(0, 1e-4)), x = float2(y.y, -y.x), k = (hq - spot(u, .53, ei * .60, .09)) / es;
+        float2 e = float2(dot(k, x) / mix(.72, 1.0, smoothstep(.1, .8, seen)), dot(k, y)); float side = clamp(dot(vL.xy * ei, x) * 1.6, -1.0, 1.0);      // `side` points away from the nose
+        float2 d1 = float2(e.x * side, -e.y), c0 = hq - spot(u, .72, ei * .30, -.50), d2 = float2(dot(c0, y) + .17, dot(c0, x) * (side < 0 ? -1 : 1)); d1 = float2(d1.x * .80 - d1.y * .60, d1.y * .80 + d1.x * .60);
+        col = mix(col, crease, cover(min(min(arc(d1, .62, 1.78), arc(d1, .40, 2.12)) * es, arc(d2, .36, .50)) - .019, na * 1.3) * (1 - lined) * smoothstep(.25, .55, seen));      // folds under the eye, and down the cheek
+        if (u.headU.w > 0) continue;                                            // dark glasses hide the eyes
+        int mode = int(u.p1.z); float open = u.p1.w, heavy = u.eye.w; if (mode == 0 && open < .25) mode = 2;
+        float2 b = (e - float2(.13 * side, -.10)) / float2(1.36, 1.30); b.y += .14 * b.x * side; col = mix(col, mask, cover(length(b) - 1, fw / 1.3));
+        if (mode == 0) {
+            float2 g = float2(e.x, e.y / mix(.4, 1.0, open)), h = g - float2(.30 * u.pupil.w, .12) * heavy; float lid = max(length(g) - 1, g.y - (.93 - .20 * e.x * side - 1.5 * heavy));      // a lid hangs over it when it is bored
+            col = mix(col, u.pupil.rgb, cover(lid, fw)); col = mix(col, u.eye.rgb, cover(max(length(h) - .95, lid), fw)); col = mix(col, u.pupil.rgb, cover(max(length(h) - 1.05 * min(u.p3.y, .82), lid), fw));
+            col = mix(col, float3(1, 1, 1), max(cover(max(length(h - float2(-.26, .30)) - .22, lid), fw), cover(max(length(h - float2(.26, -.28)) - .10, lid), fw) * .7));
+        } else if (mode == 3) { float r = length(e), sp = abs(fract(r * 2.1 - atan2(e.y, e.x) / 6.28318 * ei - u.view.w * 1.5) - .5) * 2; col = mix(col, u.fur.rgb, cover(r - 1.05, fw) * smoothstep(.35, .6, sp)); }
+        else col = mix(col, u.fur.rgb, cover(arc(float2(e.x, (mode == 1 ? e.y : -e.y) + .35), 1.15, .82) - .13, fw));
+    }
+    col = mix(col, mask * .8, beside);                                         // the snout is in front of the eyes
+    if (part == 12 && vF.z > -.1) {                                             // the cheeks part under the nose and hang down on both sides of the chin
+        float k = u.p2.x; if (k > .03) { float hole = max(lip, (-.38 - .40 * k + 3 * m.x * m.x - m.y) / sqrt(1 + 36 * m.x * m.x)); col = mix(mix(col, float3(.36, .12, .10), cover(hole, na)), dk, cover(abs(hole) - .015, na)); }
+        float ln = seg(hq, spot(u, 1.10, 0, -.12), spot(u, 1.10, 0, -.38));
+        for (int i = -1; i <= 1; i += 2) if (vF.z * .8 + vL.z * i * .6 > -.1) {
+            float2 a1 = spot(u, 1.10, 0, -.38), a2 = spot(u, 1.09, i * .10, -.42), a3 = spot(u, 1.06, i * .19, -.50), a4 = spot(u, 1.02, i * .26, -.60), a5 = spot(u, .98, i * .29, -.72);
+            ln = min(ln, min(min(seg(hq, a1, a2), seg(hq, a2, a3)), min(seg(hq, a3, a4), seg(hq, a4, a5))));
+        }
+        col = mix(col, dk, cover(ln - .022, na));
+    }
+    if (lens0 > top) { col = lens(col, glass.xy, dark, cover(glass.z, aa), na * 3); col = mix(col, rim.y > 0 ? float3(.13, .13, .15) : u.acc.rgb, cover(abs(glass.z + rim.x) - rim.x, aa)); }
+    if (barL > top) col = mix(col, plain ? u.acc.rgb : float3(.13, .13, .15), cover(bar, aa));
+    if (vF.z > -.1) col = mix(mix(col, dk, cover(lick - V, aa) * cover(lip * R, aa)), mix(float3(.89, .53, .44), float3(.72, .36, .32), cover(max(abs(m.x) * R - .35, (lickT - .5) * 5), aa)), cover(lick, aa));      // the tongue
+    col = mix(col, straw(sip.x, sip.y, aa), cover(sip.x, aa));
+    if (wetL > top) {                                                           // drool: a thin blue line, and a shine on the drop
+        float on = vF.z > -.1 ? cover(lip * R, aa) : 1; float4 b = pr[drop].b; wet = max(wet, vF.z > -.1 ? lip * R - V : -1e3);
+        col = mix(mix(col, float3(.29, .47, .58), cover(wet - V, aa) * on), mix(float3(.80, .91, .96), float3(1, 1, 1), cover(length(p - b.xy - float2(-.3, .3) * b.w) - b.w * .32, aa)), cover(wet, aa) * on);
+    } else if (D < 0) wet = 1e3;
+    if (fur && vF.z > -.15) {                                                   // the nose, wide at the top, with a shine on it
+        float2 g = hq - spot(u, 1.10, 0, -.06); g = float2(g.x / max(.6, abs(vF.z)), g.y); float2 k = float2(g.x / (.205 + .25 * g.y), g.y / .125);
+        col = mix(col, float3(.07, .055, .06), cover((length(k) - 1) * .125, na)); col = mix(col, float3(.44, .40, .40), cover((length((g - float2(-.01, .07)) / float2(.095, .020)) - 1) * .020, na) * .85);
+    }
+
+    float ow = u.p1.y, inside = cover(min(D, wet - V), aa), edge = cover(min(D - ow, wet - V - ow * .5), aa);
+    float shadow = u.p3.x * (.85 * smoothstep(9.0, -12.0, S) + .75 * smoothstep(8.0, -5.0, contact)), halo = .10 * smoothstep(ow + 3.5, ow, D);
+    float4 c = float4(0, 0, 0, max(shadow, halo)); c = c * (1 - edge) + float4(u.outline.rgb, 1) * edge; return c * (1 - inside) + float4(col, 1) * inside;
+}
+fragment float4 pugFolds(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim *pr [[buffer(1)]]) {
+    float4 c = folded(in.pos.xy, u, pr); float3 e = fwidth(c.rgb);
+    if (max(e.x, max(e.y, e.z)) < .06) return c;
+    c = float4(0, 0, 0, 0); for (int k = 0; k < 4; k++) c += folded(in.pos.xy + float2(k * .25 - .375, (k == 0 ? .125 : k == 1 ? -.375 : k == 2 ? .375 : -.125)), u, pr);
+    return c * .25;
+}
+
 // Coat markings have hard edges, so pixels where the colour changes are drawn from four samples.
 fragment float4 fs(V in [[stage_in]], constant U &u [[buffer(0)]], constant Prim *pr [[buffer(1)]]) {
     float4 c = shade(in.pos.xy, u, pr); float3 e = fwidth(c.rgb);
@@ -802,7 +915,7 @@ final class Renderer {
     static let shared = Renderer()
     let device: MTLDevice
     private let queue: MTLCommandQueue
-    private let pipe: MTLRenderPipelineState, pug: MTLRenderPipelineState, person: MTLRenderPipelineState
+    private let pipe: MTLRenderPipelineState, pug: MTLRenderPipelineState, folds: MTLRenderPipelineState, person: MTLRenderPipelineState
 
     private init() {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { fatalError("Metal is not available on this Mac") }
@@ -815,6 +928,8 @@ final class Renderer {
             pipe = try d.makeRenderPipelineState(descriptor: pd)
             pd.fragmentFunction = lib.makeFunction(name: "pug")
             pug = try d.makeRenderPipelineState(descriptor: pd)
+            pd.fragmentFunction = lib.makeFunction(name: "pugFolds")
+            folds = try d.makeRenderPipelineState(descriptor: pd)
             let people = try d.makeLibrary(source: personSource, options: nil)
             pd.vertexFunction = people.makeFunction(name: "vs"); pd.fragmentFunction = people.makeFunction(name: "fs")
             person = try d.makeRenderPipelineState(descriptor: pd)
@@ -836,7 +951,7 @@ final class Renderer {
             }
             u.headC.x -= offset.x; u.headC.y -= offset.y
         }
-        e.setRenderPipelineState(u.p3.w > 1 ? pug : pipe)
+        e.setRenderPipelineState(u.p3.w > 3 ? folds : u.p3.w > 1 ? pug : pipe)
         e.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
         fill(e, prims)
         e.endEncoding()

@@ -66,8 +66,11 @@ sealed class Rig
     {
         V3 wa = World(a), wb = World(b); V2 ga = Ground(wa), gb = Ground(wb);
         V3 pa = Proj(wa), pb = Proj(wb); pa.z += near; pb.z += near;        // `near` wins from what is just in front of it
-        o.prims.Add(new Prim { a = new V4(pa, ra), b = new V4(pb, rb), sh = new V4(ga.x, ga.y, gb.x, gb.y), up = new V4(ViewDir(up ?? new V3(0, 0, 1)), k), info = new V4((float)part, t0, t1, drawn ? layer : side) });
+        o.prims.Add(new Prim { a = new V4(pa, ra), b = new V4(pb, rb), sh = new V4(ga.x, ga.y, gb.x, gb.y), up = new V4(ViewDir(up ?? new V3(0, 0, 1)), k), info = new V4((float)part, t0, t1, !drawn ? side : folded && (part <= Part.tail || part == Part.muzzle) ? Number(part) + (layer + 20) / 64 : layer) });
     }
+    /// Which part of a pug with folds a bone belongs to. The shader lays whole parts over each other, so it gets this number together with the layer.
+    int Number(Part part) => part <= Part.neck ? 0 : part == Part.head ? 5 : part == Part.ear ? flap : part == Part.tail ? 8 : part == Part.muzzle ? 9 : legs;
+    bool folded; int legs, flap;
     /// A panda is as round as it can be. It needs room for its tummy, so it stands a little higher and wider, on thick legs.
     void Plump()
     {
@@ -104,7 +107,7 @@ sealed class Rig
         L = L0 * cr2 + U0 * sr; U = U0 * cr2 - L0 * sr; hs = s.head * 1.1f;
         var neckEnd = V3.Mix(pose.chest, pose.head, 0.6f);
         float R = 19 * hs; var tail = new List<V2> { Flat(pose.hip) };
-        bull = pug && s.bull; if (pug) LevelHead(); if (bull) pose.head.z += 2.8f * hs;      // the head of a bulldog is low and round, so it holds it higher
+        bull = pug && s.bull; folded = s.Folded; if (pug) LevelHead(); if (bull) pose.head.z += 2.8f * hs;      // the head of a bulldog is low and round, so it holds it higher
         if (pug) Pug(s, eyes, time, dorsal, tail, dark); else Bones(s, time, dorsal, hr, cr, neckEnd, tail);
 
         // Accessories. Some games come with sunglasses or a big bow, which take the place of what is there.
@@ -127,16 +130,17 @@ sealed class Rig
         else if (s.accessory == Accessory.birthday && !tied) PartyHat(time);
         else if (s.accessory == Accessory.santa && !tied)
         {
-            float tilt = sin(time * 2) * 2; if (drawn) SoftHat(tilt);
+            float tilt = sin(time * 2) * 2; if (drawn && !folded) SoftHat(tilt);
             else
             {
-                V3 peak = H(-5, 4, 33), prev = H(1, 12.5f, 14.5f); for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 - 10 * sin(a), 12.5f * cos(a), 14.5f); Add(prev, 3.6f, q, 3.6f, Part.white, 0); prev = q; }
-                Add(H(0, 0, 17), 11.5f, peak, 5.5f, Part.acc, 0); Add(peak, 5.5f, H(-12, 14 + tilt, 34), 2.6f, Part.acc, 1);
-                Add(H(-13, 18 + tilt, 30), 4.8f, H(-13, 18 + tilt, 30.1f), 4.8f, Part.white, 0);
+                float on = folded ? 2.6f : 0; layer = (Depth(pose.head) > Depth(pose.chest) ? 10 : -10) + 0.35f;      // a pug's ears hang over it
+                V3 peak = H(-5, 4, 33 + on), prev = H(1, 12.5f, 14.5f + on); for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = H(1 - 10 * sin(a), 12.5f * cos(a), 14.5f + on); Add(prev, 3.6f, q, 3.6f, Part.white, 0, near: folded ? 9 * clamp01(-ViewDir(F).z * 2) : 0); prev = q; }
+                Add(H(0, 0, 17 + on), 11.5f, peak, 5.5f, Part.acc, 0); Add(peak, 5.5f, H(-12, 14 + tilt, 34 + on), 2.6f, Part.acc, 1);
+                Add(H(-13, 18 + tilt, 30 + on), 4.8f, H(-13, 18 + tilt, 30.1f + on), 4.8f, Part.white, 0);
             }
         }
 
-        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : s.Panda ? H(22.5f, 0, -4.4f) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(21.5f, 0, -10) : H(18.4f, 0, -8));
+        bool snout = s.animal == Animal.fox || s.animal == Animal.dog; o.nose = Flat(bull ? H(13, 0, 5.4f) : folded ? H(22, 0, 1) : pug ? H(17, 0, 1) : snout ? H(26, 0, -2.5f) : s.Panda ? H(22.5f, 0, -4.4f) : H(20, 0, -3)); o.mouth = Flat(bull ? H(13.5f, 0, -7) : folded ? H(21, 0, -10) : pug ? H(17.5f, 0, -10) : snout ? H(24, 0, -9) : s.Panda ? H(21.5f, 0, -10) : H(18.4f, 0, -8));
         if (s.animal == Animal.picture) { float ahead = ch > 0 ? 1 : -1; o.nose = new V2(120 + 2 * ahead, 100); o.mouth = new V2(120 + 12 * ahead, 80); }       // where an emoji has them
         if (pose.straw > 0.02f) Juice(s, pose.straw);
 
@@ -149,11 +153,11 @@ sealed class Rig
         o.u.line = new V4(Line(fur.x), Line(fur.y), Line(fur.z), 1);
         o.u.p1 = new V4((int)s.pattern, 3.4f * s.outlineWidth, (int)eyes, pose.eyeOpen);
         o.u.p2 = new V4(gape, spinner, s.nose ? 1 : 0, s.eyeSize);
-        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, pug ? s.bull ? 3 : 2 : 0);
+        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, folded ? 4 : pug ? s.bull ? 3 : 2 : 0);
         if (pug)
         {
             var flat = Proj(World(H(12.5f, 0, bull ? -4.5f : -7.5f))); o.u.headF.w = flat.x - hc.x; o.u.headL.w = flat.y - hc.y;
-            o.prims = o.prims.OrderBy(x => x.info.w).ToList();
+            if (!folded) o.prims = o.prims.OrderBy(x => x.info.w).ToList();
         }
         o.u.view.z = o.prims.Count; o.u.view.w = time;
         o.head = new V2(hc.x, hc.y); o.earTop = new V2(hc.x, max(Flat(H(-4, 13, 38)).y, Flat(H(-4, -13, 38)).y));
@@ -244,7 +248,7 @@ sealed class Rig
     void Glasses(Style s, bool dark, Part frame, float k)
     {
         V3 f = ViewDir(F), l = ViewDir(L), u = ViewDir(U); float head = Depth(pose.head) > Depth(pose.chest) ? 10 : -10, bar = dark ? 0.52f : 0.42f;
-        float r = (drawn ? min(10.2f, 2.6f + 6.5f * s.eyeSize) : min(7.7f, (dark ? 2.6f : 2.4f) + 4.9f * s.eyeSize)) * k, wide = bull ? 11.2f : drawn ? 12.4f : 8.2f, high = bull ? 5 : 1, snout = s.animal == Animal.fox ? 23 : s.animal == Animal.dog ? 19 : s.animal == Animal.bear ? 15 : 0;
+        float r = (drawn ? min(10.2f, 2.6f + 6.5f * s.eyeSize) : min(7.7f, (dark ? 2.6f : 2.4f) + 4.9f * s.eyeSize)) * k, wide = bull ? 11.2f : folded ? 11.6f : drawn ? 12.4f : 8.2f, high = bull ? 5 : folded ? 1.7f : 1, snout = s.animal == Animal.fox ? 23 : s.animal == Animal.dog ? 19 : s.animal == Animal.bear ? 15 : 0;
         foreach (float y in new[] { 1f, -1f })
         {
             V3 at = drawn ? H(11.5f, y * wide, high) : H(19.6f, y * wide, 0.6f), right = l * 0.9f - f * (0.43f * y), up = u; float size = r * hs, seen = f.z * 0.92f + l.z * y * 0.39f;
@@ -263,7 +267,7 @@ sealed class Rig
                 o.prims[o.prims.Count - 1] = q;
             }
             layer = head + (l.z * y + f.z * 0.3f > 0 ? 0.3f : -0.3f);
-            if (drawn) Add(H(9, y * (wide + r * 0.8f), high + 1 + r * 0.25f), hs, H(-4, y * 24, high + 5), hs, frame, 0, t0: 2);
+            if (drawn) Add(H(9, y * (wide + r * 0.8f), high + 1 + r * 0.25f), hs, folded ? H(3, y * 21, high + 5) : H(-4, y * 24, high + 5), hs, frame, 0, t0: 2);
             else if (l.z * y + f.z * 0.3f > 0) Add(H(17.5f - r * 0.4f, y * (wide + r * 0.9f), 0.6f + r * 0.3f), 1.1f, H(1, y * 19.4f, 3), 1.1f, frame, 0);
         }
         layer = head + (f.z > -0.2f ? drawn && s.bull ? 3.95f : dark ? 2.5f : 3.4f : -3.8f); float inner = wide - r * (dark ? 0.75f : 0.9f); V3 c = H(drawn ? 13 : 21, 0, (drawn ? high : 0.6f) + r * bar - 1.15f), side = L * (inner * hs);
@@ -279,7 +283,7 @@ sealed class Rig
         V3 hold = V3.Mix(pose.fl, pose.fr, 0.5f) + new V3(3, 0, 2); V2 at = Flat(hold); at.y = min(at.y, o.mouth.y - 18);
         float low = Lowered, lean = clamp((pose.fl.z - pose.fr.z) / 19, -0.3f, 0.3f) * (sh < 0 ? 1 : -1), c = cos(lean), n = sin(lean);
         float aside = drawn ? 2.4f * clamp(ViewDir(L).x * (at.x - o.mouth.x), -1, 1) : 0;                       // a pug holds it under the cheek next to the glass
-        V2 lips = s.animal == Animal.picture ? o.mouth : Flat(bull ? H(13.5f, aside, -5) : drawn ? H(18.5f, aside, -8) : s.Panda ? H(20.5f, 0, -9) : H(17.4f, 0, -7.4f)), m = new V2(lips.x - at.x, lips.y - at.y);
+        V2 lips = s.animal == Animal.picture ? o.mouth : Flat(bull ? H(13.5f, aside, -5) : folded ? H(21, aside, -7.4f) : drawn ? H(18.5f, aside, -8) : s.Panda ? H(20.5f, 0, -9) : H(17.4f, 0, -7.4f)), m = new V2(lips.x - at.x, lips.y - at.y);
         m = new V2(m.x * c + m.y * n, m.y * c - m.x * n); float side = ch > 0 ? -1 : 1;                            // from here on, seen from the glass. Down, the straw leans on its rim
         V2 tip = new V2(m.x + (6.5f * side - m.x) * low, m.y + (21 - m.y) * low), foot = new V2(-2.5f * side, -7);
         V2 Out(V2 q) => new V2(at.x + (q.x * c - q.y * n) * k, at.y + (q.x * n + q.y * c) * k);
@@ -327,7 +331,7 @@ sealed class Rig
     bool drawn, bull; float layer;        // bones with the same layer are one shape, and higher layers are painted later
     float Depth(V3 p) => Proj(World(p)).z;
     void Over(V3 at, V3 middle, float k) => layer = Depth(at) > Depth(middle) ? k : -k;
-    void Stroke(V3 a, V3 b, float r) => Add(a, r, b, r, Part.line, 0);
+    void Stroke(V3 a, V3 b, float r) { if (!folded) Add(a, r, b, r, Part.line, 0); }
     float tongue;       // how far it is out
     V3 dripL, dripR;    // the ends of a bulldog's jowls, where its drool hangs
     float gape;         // how far the mouth is open. A bulldog always grins a little, unless it sleeps, is bored, or has a straw in its mouth
@@ -368,7 +372,7 @@ sealed class Rig
         void Limb(V3 root, V3 paw, bool fore, float side)
         {
             // Near legs go over the body, far ones behind it.
-            float far = max(0, -side * left), slim = 1 - 0.45f * far;
+            legs++; float far = max(0, -side * left), slim = 1 - 0.45f * far;
             V3 way = paw - V3.Mix(hip, chest, 0.5f), knee = V3.Mix(root, paw, 0.5f) + new V3(fore ? 0 : 2, 0, 0), foot = paw + new V3(4, 0, 0);
             bool near = way.x * front * (0.4f + 1.4f * up) + way.y * left * 1.6f + way.z * high * 0.25f > 0;
             layer = (near ? 2 : -4) + (fore == front > 0 ? 0.5f : 0) + (side * left > 0 ? 0.2f : 0);
@@ -406,15 +410,15 @@ sealed class Rig
         // Ears: flaps that fold over at the corners of the head
         foreach (float y in new[] { 1f, -1f })
         {
-            float e = s.ears * min(1, 1 + 0.65f * y * ear), back = pose.earBack, x = -1 - 8 * y * ear * clamp(face * 2, -1, 1);      // the far one looks smaller
-            layer = head + (y * ear + 0.6f * face > -0.1f ? s.bull && face > 0 ? 3.35f : 1 : -1) + y * 0.1f;      // a bulldog's hang in front of its cheeks
+            float e = s.ears * min(1, 1 + 0.65f * y * ear), back = pose.earBack, x = folded ? 4 : -1 - 8 * y * ear * clamp(face * 2, -1, 1);      // the far one looks smaller
+            flap = y > 0 ? 6 : 7; layer = head + (y * ear + 0.6f * face > (folded ? 0.2f : -0.1f) ? s.bull && face > 0 ? 3.35f : 1 : -1) + y * 0.1f;      // a bulldog's hang in front of its cheeks
             float wide = bull ? 16.8f : 16.5f, top = bull ? 13 : 14.5f;
             V3 a = H(x, y * wide, top), b = H(x - 1 - 6 * back, y * (wide + 11.5f * e), top - 5 * e + 4 * back), c = H(x + 1 - 7 * back, y * (wide + 8.5f * e), top - 11.5f * e + 5 * back), m = (a + b + c) * (1 / 3f);
             Add(a, 3 * hs, b, 3.8f * hs, Part.ear, 0, F); Add(a, 3 * hs, c, 3.6f * hs, Part.ear, 3, F); Add(b, 3.8f * hs, c, 3.6f * hs, Part.ear, 3, F); Add(m, 6.2f * e * hs, m, 6.2f * e * hs, Part.ear, 3, F);
         }
 
         // Face: eyes like marbles, and a flat snout between them
-        if (!dark) foreach (float y in new[] { 1f, -1f })      // dark glasses hide them
+        if (!dark && !folded) foreach (float y in new[] { 1f, -1f })      // dark glasses hide them. The shader draws those of a pug with folds, and its nose
         {
             V3 n = F * 0.92f + L * (y * 0.39f), at = bull ? H(11.5f, y * 11.2f, 5.2f) : H(10, y * 12.4f, 1); float seen = ViewDir(n).z;
             layer = head + (face < 0 ? 0.5f : Depth(at) > Depth(H(14, 0, -4)) + 3 ? 4 : s.bull ? 3.45f : 2) + y * 0.1f;      // from behind, the ears are in front of them. A bulldog's sit on top of its cheeks
@@ -423,6 +427,12 @@ sealed class Rig
         bool there = face > -0.2f;
         layer = head + (there ? 3 : -3);
         if (s.bull) Jowls(there, head);
+        else if (folded)
+        {   // a wide mask, with cheeks that hang over the chin, and the nose high up
+            float open = 4 * pose.mouth; Add(H(14, 1.8f, -2.4f), 4.9f * hs, H(14, -1.8f, -2.4f), 4.9f * hs, Part.muzzle, 0, U);
+            foreach (float y in new[] { 1f, -1f }) Add(H(13.5f, y * 4, -6.5f), 5.8f * hs, H(12.5f, y * 6.6f, -10.5f), 6 * hs, Part.muzzle, 3, U);
+            Add(H(12.5f, 2, -12.6f - open), 4.9f * hs, H(12.5f, -2, -12.6f - open), 4.9f * hs, Part.muzzle, 3, U);
+        }
         else
         {
             Add(H(12.5f, 5.4f, -8.5f), 6.2f * hs, H(12.5f, -5.4f, -8.5f), 6.2f * hs, Part.muzzle, 0, U);
@@ -431,15 +441,15 @@ sealed class Rig
         }
         layer = head + (there ? dark || s.accessory == Accessory.glasses ? 4.5f : 3.6f : -3.6f);       // glasses sit behind the nose
         float rise = bull ? 4.5f : 0, tip = bull ? 13 : 17;       // a bulldog's nose lies flat between its eyes, so that it stays there when the head turns
-        Add(H(tip, 1.7f, rise - 1.5f), 2.4f * hs, H(tip, -1.7f, rise - 1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(tip, 0, rise - 1.8f), 2.8f * hs, H(tip, 0, rise - 3), 2.3f * hs, Part.nose, 2, U);
+        if (!folded) { Add(H(tip, 1.7f, rise - 1.5f), 2.4f * hs, H(tip, -1.7f, rise - 1.5f), 2.4f * hs, Part.nose, 0, U); Add(H(tip, 0, rise - 1.8f), 2.8f * hs, H(tip, 0, rise - 3), 2.3f * hs, Part.nose, 2, U); }
         layer = head + (there ? s.bull ? 2.95f : 3.5f : -3.5f);
-        if (tongue > 0.05f) Add(H(bull ? 13.5f : 18, 0, bull ? -11.7f : -11), 2.7f * hs, H(bull ? 14 : 18.5f, 0, (bull ? -10.2f : -11) - 6 * tongue), 2.9f * hs, Part.tongue, 0, U);
+        if (tongue > 0.05f) Add(H(bull ? 13.5f : folded ? 21 : 18, 0, bull ? -11.7f : folded ? -9 : -11), 2.7f * hs, H(bull ? 14 : folded ? 21.5f : 18.5f, 0, (bull ? -10.2f : -11) - 6 * tongue), 2.9f * hs, Part.tongue, 0, U);
         // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end. At its longest it hangs three quarters of the way down. A bulldog's hangs from its jowls
         if (s.bull) { if (there && !rolling) Slobber(head, ear, time); }
         else if (pose.drool > 0.02f)
         {
             float d = min(pose.drool, 1), corner = 4.3f * clamp(ear * 4, -1, 1) * (1 - 0.6f * pose.slurp), thread = 1.5f - 0.7f * d;
-            V3 lip = H(17, corner, -12), sway = new V3(cos(time * 2.1f), sin(time * 2.7f) * 1.5f, sin(time * 7) * 0.8f) * d, end = lip + new V3(0, 0, (5.5f - lip.z) * 0.75f * d) + sway;
+            V3 lip = folded ? H(20.5f, corner * 1.1f, -12) : H(17, corner, -12), sway = new V3(cos(time * 2.1f), sin(time * 2.7f) * 1.5f, sin(time * 7) * 0.8f) * d, end = lip + new V3(0, 0, (5.5f - lip.z) * 0.75f * d) + sway;
             V3 above = V3.Mix(end, lip, min(0.5f, 7 / max(1, (lip - end).Length)));
             layer = there ? head + 3.55f : -13.55f;         // seen from behind, everything hides it
             Add(lip, thread + 0.6f, above, thread, Part.drool, 0); Add(above, thread, end, 2.1f + 0.9f * d, Part.drool, 2);

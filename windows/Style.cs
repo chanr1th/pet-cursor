@@ -29,9 +29,11 @@ sealed class Style
     public string word = "MEOW!", emoji = "\u26C4", imageFile = null;
     public bool flat = false;       // a pug's face, for dogs
     public bool bull = false;       // and with it, a bulldog's broad jaw
+    public bool folds = false;      // or the folds and the dark mask of a real one. It is round, where the other two are flat like stickers
     public bool panda = false;      // dark legs, shoulders, ears and eye patches, for bears with dark points
     public string top = "DE2430", bottom = "5A3527", belt = "F5A81C";      // the clothes of a person. Skin and hair are fur and fur2
     public bool Pug => flat && animal == Animal.dog;
+    public bool Folded => Pug && folds && !bull;
     public bool Panda => panda && animal == Animal.bear;
     public bool Human => animal == Animal.person;
     /// What is said about this character. People do some things in their own way, so some texts have a second one that ends in ".person".
@@ -55,8 +57,9 @@ sealed class Style
         new Style { id = "bunny", name = "Bunny", animal = Animal.bunny, fur = "FFF9F3", fur2 = "F3DCD3", eye = "3A2B2B", pupil = "241919", pupilSize = 0.9f, outline = "D9C6BF", inner = "F6B8BE", nose = true, accent = "F08CA0", word = "SQUEAK!" },
         new Style { id = "bear", name = "Bear", animal = Animal.bear, fur = "8A5A3A", fur2 = "D9B48C", eye = "20130C", pupil = "160C07", pupilSize = 0.9f, eyeSize = 0.8f, inner = "D9B48C", nose = true, chub = 1.18f, word = "ROAR!" },
         new Style { id = "panda", name = "Panda", animal = Animal.bear, pattern = Pattern.points, fur = "FBF8F1", fur2 = "26262C", eye = "FFFFFF", pupil = "17130F", pupilSize = 0.82f, eyeSize = 0.72f, outline = "CFC9BC", inner = "3B3B44", nose = true, chub = 1.34f, head = 1.12f, ears = 0.95f, word = "ROAR!", panda = true },
-        new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
-        new Style { id = "pug", name = "Pug", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "FFFFFF", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true },
+        new Style { id = "puppy", name = "Pointer", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
+        new Style { id = "pug", name = "Puppy", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "FFFFFF", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true },      // it was called Pug before there was one with folds, and the one above was the Puppy. They keep their ids for the people who chose them
+        new Style { id = "foldedpug", name = "Pug", animal = Animal.dog, fur = "F1D1A0", fur2 = "60422D", eye = "784A29", pupil = "1D1410", pupilSize = 0.65f, eyeSize = 1.1f, inner = "60422D", nose = true, chub = 1.32f, head = 1.12f, word = "WOOF!", flat = true, folds = true },
         new Style { id = "bulldog", name = "Luiz", animal = Animal.dog, pattern = Pattern.patches, fur = "F0E7E1", fur2 = "A84C22", eye = "FFFFFF", pupil = "4A2817", pupilSize = 0.7f, eyeSize = 0.95f, inner = "A84C22", nose = true, chub = 1.4f, head = 1.16f, ears = 0.68f, tail = 0.6f, word = "WOOF!", flat = true, bull = true },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "BRRR!" },      // a snowman. It was a frog once, and keeps the id for the people who chose it

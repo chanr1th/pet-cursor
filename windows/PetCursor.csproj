@@ -27,6 +27,7 @@
     <EmbeddedResource Include="$(IntermediateOutputPath)cat.vs" LogicalName="cat.vs" />
     <EmbeddedResource Include="$(IntermediateOutputPath)cat.fs" LogicalName="cat.fs" />
     <EmbeddedResource Include="$(IntermediateOutputPath)cat.pug" LogicalName="cat.pug" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)cat.pugFolds" LogicalName="cat.pugFolds" />
     <EmbeddedResource Include="$(IntermediateOutputPath)person.fs" LogicalName="person.fs" />
     <EmbeddedResource Include="..\Languages\*.json" LogicalName="lang.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\Sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
@@ -34,8 +35,8 @@
   </ItemGroup>
 
   <!-- The drawing programs are compiled here, with the compiler that is part of Windows. That takes several seconds, so the app shouldn't do it at every start. -->
-  <Target Name="CompileShaders" BeforeTargets="PrepareResources" Inputs="cat.hlsl;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)cat.vs;$(IntermediateOutputPath)cat.fs;$(IntermediateOutputPath)cat.pug">
-    <CompileShaders File="$(MSBuildProjectDirectory)\cat.hlsl" Parts="vs;fs;pug" Folder="$(IntermediateOutputPath)" />
+  <Target Name="CompileShaders" BeforeTargets="PrepareResources" Inputs="cat.hlsl;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)cat.vs;$(IntermediateOutputPath)cat.fs;$(IntermediateOutputPath)cat.pug;$(IntermediateOutputPath)cat.pugFolds">
+    <CompileShaders File="$(MSBuildProjectDirectory)\cat.hlsl" Parts="vs;fs;pug;pugFolds" Folder="$(IntermediateOutputPath)" />
   </Target>
   <Target Name="CompilePerson" BeforeTargets="PrepareResources" Inputs="person.hlsl;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)person.fs">
     <CompileShaders File="$(MSBuildProjectDirectory)\person.hlsl" Parts="fs" Folder="$(IntermediateOutputPath)" />

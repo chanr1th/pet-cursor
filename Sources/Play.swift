@@ -100,13 +100,13 @@ enum Bit {
     private static func shape(_ p: [(CGFloat, CGFloat)]) -> Path { Path { q in q.addLines(p.map { CGPoint(x: $0.0, y: $0.1) }); q.closeSubpath() } }
     private static func flip(_ p: Path, _ middle: CGFloat = 0) -> Path { p.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 2 * middle, ty: 0)) }
     /// Whose head it is. Dogs with a flat face, and the panda, don't look like the others of their kind.
-    static func kind(_ s: Style) -> String { s.isPug ? (s.bull == true ? "bulldog" : "pug") : s.isPanda ? "panda" : s.animal.rawValue }
+    static func kind(_ s: Style) -> String { s.isPug ? (s.bull == true ? "bulldog" : s.folds == true ? "folds" : "pug") : s.isPanda ? "panda" : s.animal.rawValue }
     private static func earColour(_ s: Style) -> Color { .hex(s.isPug || s.isPanda || s.animal == .dog && s.pattern == .patches ? s.fur2 : s.fur) }
     private static func leftEar(_ kind: String) -> Path {
         switch kind {
         case "bunny": return egg(-6, -12, 3.6, 10, -8)
         case "bear", "panda": return egg(-12.5, -11, 5, 5)
-        case "pug": return shape([(-7, -14), (-17.5, -11.5), (-15.5, -2)])
+        case "pug", "folds": return shape([(-7, -14), (-17.5, -11.5), (-15.5, -2)])
         case "bulldog": return shape([(-9, -14), (-18, -12.5), (-17, -5)])
         case "dog": return Path { p in
             p.move(to: CGPoint(x: -8, y: -13)); p.addCurve(to: CGPoint(x: -19.5, y: -2), control1: CGPoint(x: -13, y: -16.5), control2: CGPoint(x: -19.5, y: -11))
@@ -126,7 +126,7 @@ enum Bit {
         case "bear", "panda": ear = egg(14, 40 - r, r, r); if k == "bear" { hole = egg(14, 40 - r, r * 0.55, r * 0.55) }
         case "bunny": let l = 9 + 11 * f; ear = egg(15, 45 - l, 5.5, l, -5); hole = egg(15, 45 - l, 2.6, l * 0.72, -5)
         case "dog": let l = 10 + 9 * f; ear = egg(13, 8 + l, 6.5, l, 12)
-        case "pug", "bulldog": ear = shape([(23, 14), (5, 15), (9, 24 + 18 * f)])      // they fold down
+        case "pug", "folds", "bulldog": ear = shape([(23, 14), (5, 15), (9, 24 + 18 * f)])      // they fold down
         default: ear = shape([(5, 42), (14, t), (23, 42)]); hole = shape([(10, 40), (14, t + 10), (18, 40)])
         }
         for e in [ear, flip(ear, 26)] {
@@ -160,6 +160,9 @@ enum Bit {
         case "panda": both(egg(-7.8, -0.5, 5.4, 6.8, 28), two)
         case "bear": h.fill(egg(0, 7.5, 7.8, 5.8), with: .color(two))
         case "pug": h.fill(egg(0, 8, 10.5, 9), with: .color(two)); h.stroke(bow((-4.5, -7.5), (0, -10.5), (4.5, -7.5)), with: .color(two), lineWidth: 1.4)
+        case "folds":
+            let mask = Color.hex("3F2A1E"); both(egg(-8.6, -1, 5.6, 5.4), mask); h.fill(egg(0, 8.4, 9.5, 8), with: .color(mask))
+            for y in [CGFloat(-7.5), -10.3] { h.stroke(bow((-4, y), (0, y - 2.4), (4, y)), with: .color(shade), lineWidth: 1.2) }
         case "bulldog": both(egg(-14, -6, 10.5, 12), two)
         case "dog": if s.pattern == .patches { h.fill(egg(8.5, -3, 8.5, 9), with: .color(two)) }; h.fill(egg(0, 8, 8, 6.5), with: .color(fur))
         default: break
@@ -172,6 +175,7 @@ enum Bit {
         case "panda": eyes(7.4, -1, 3.3); nose(6, 3, black)
         case "dog": eyes(7.2, -2.5, 4.2); nose(4.6, 3.7, black)
         case "pug": eyes(8.6, -1.5, 5); nose(4.4, 3.5, black, mouth: false)
+        case "folds": eyes(8.3, -1.5, 4.1); nose(3.6, 3.5, black, mouth: false)
         case "bulldog": eyes(8, -3, 4.3); both(egg(-4.9, 8.8, 5.8, 5), fur); rim(egg(-4.9, 8.8, 5.8, 5), shade, 1); nose(4, 4, black, mouth: false)
         default: eyes(7.5, 0, 4.5)
         }

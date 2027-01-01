@@ -63,9 +63,11 @@ struct Style: Codable, Identifiable, Equatable {
     var hero: Power? = nil          // optional, so styles saved before heroes existed still open
     var flat: Bool? = nil           // a pug's face, for dogs; optional for the same reason
     var bull: Bool? = nil           // and with it, a bulldog's broad jaw
+    var folds: Bool? = nil          // or the folds and the dark mask of a real one. It is round, where the other two are flat like stickers
     var panda: Bool? = nil          // dark legs, shoulders, ears and eye patches, for bears with dark points
     var top: String? = nil, bottom: String? = nil, belt: String? = nil      // the clothes of a person. Skin and hair are fur and fur2
     var isPug: Bool { flat == true && animal == .dog }
+    var isFolded: Bool { isPug && folds == true && bull != true }
     var isPanda: Bool { panda == true && animal == .bear }
     var isHuman: Bool { animal == .person }
     var vest: String { get { top ?? "DE2430" } set { top = newValue } }
@@ -89,8 +91,9 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bunny", name: "Bunny", animal: .bunny, pattern: .solid, fur: "FFF9F3", fur2: "F3DCD3", eye: "3A2B2B", pupil: "241919", pupilSize: 0.9, outline: "D9C6BF", inner: "F6B8BE", nose: true, accent: "F08CA0", word: "SQUEAK!"),
         Style(id: "bear", name: "Bear", animal: .bear, pattern: .solid, fur: "8A5A3A", fur2: "D9B48C", eye: "20130C", pupil: "160C07", pupilSize: 0.9, eyeSize: 0.8, inner: "D9B48C", nose: true, chub: 1.18, word: "ROAR!"),
         Style(id: "panda", name: "Panda", animal: .bear, pattern: .points, fur: "FBF8F1", fur2: "26262C", eye: "FFFFFF", pupil: "17130F", pupilSize: 0.82, eyeSize: 0.72, outline: "CFC9BC", inner: "3B3B44", nose: true, chub: 1.34, head: 1.12, ears: 0.95, word: "ROAR!", panda: true),
-        Style(id: "puppy", name: "Puppy", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
-        Style(id: "pug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),
+        Style(id: "puppy", name: "Pointer", animal: .dog, pattern: .patches, fur: "FFF4E2", fur2: "A86A3D", eye: "2A1B12", pupil: "1B110B", pupilSize: 0.9, outline: "CDB79C", inner: "A86A3D", nose: true, accessory: .collar, accessoryColor: "3E8EDE", word: "WOOF!"),
+        Style(id: "pug", name: "Puppy", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "FFFFFF", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true),      // it was called Pug before there was one with folds, and the one above was the Puppy. They keep their ids for the people who chose them
+        Style(id: "foldedpug", name: "Pug", animal: .dog, fur: "F1D1A0", fur2: "60422D", eye: "784A29", pupil: "1D1410", pupilSize: 0.65, eyeSize: 1.1, inner: "60422D", nose: true, chub: 1.32, head: 1.12, word: "WOOF!", flat: true, folds: true),
         Style(id: "bulldog", name: "Luiz", animal: .dog, pattern: .patches, fur: "F0E7E1", fur2: "A84C22", eye: "FFFFFF", pupil: "4A2817", pupilSize: 0.7, eyeSize: 0.95, inner: "A84C22", nose: true, chub: 1.4, head: 1.16, ears: 0.68, tail: 0.6, word: "WOOF!", flat: true, bull: true),
         Style(id: "santa", name: "Santa Paws", fur: "050505", accessory: .santa),
         Style(id: "frog", name: "Emoji", animal: .picture, word: "BRRR!", emoji: "⛄"),      // a snowman. It was a frog once, and keeps the id for the people who chose it

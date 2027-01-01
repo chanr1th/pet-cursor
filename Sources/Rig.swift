@@ -20,7 +20,7 @@ struct Uniforms {
     var line = SIMD4<Float>(), inner = SIMD4<Float>(), acc = SIMD4<Float>()
     var p1 = SIMD4<Float>()         // pattern, outline width, eye mode, eye open
     var p2 = SIMD4<Float>()         // mouth, spinner (-1 = none), nose, eye size
-    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug, 3 = as a bulldog
+    var p3 = SIMD4<Float>()         // shadow alpha, pupil size, animal, 2 = drawn as a pug, 3 = as a bulldog, 4 = as a pug with folds
 }
 enum Part: Float { case body = 0, neck, head, foreleg, forelow, hindleg, hindlow, paw, ear, tail, acc, white, muzzle, tongue, eye, line, nose, drool, glass, hat, trim, ribbon, straw, jowl, chin, slobber }
 
@@ -66,6 +66,22 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     let rolling = abs(pose.rollX) > 0.01 || abs(pose.rollY) > 0.01
     var dripL = V3(), dripR = V3()  // the ends of a bulldog's jowls, where its drool hangs
     var layer: Float = 0            // a pug's shapes are painted from the lowest to the highest
+    let folded = s.isFolded
+    var legs: Float = 0, flap: Float = 6
+    /// Which part of a pug with folds a bone belongs to. The shader lays whole parts over each other, so it gets this number together with the layer.
+    func order(_ part: Part) -> Float {
+        guard folded else { return layer }
+        let place: Float = (layer + 20) / 64
+        switch part {
+        case .body, .neck: return place
+        case .foreleg, .forelow, .hindleg, .hindlow, .paw: return legs + place
+        case .head: return 5 + place
+        case .ear: return flap + place
+        case .tail: return 8 + place
+        case .muzzle: return 9 + place
+        default: return layer
+        }
+    }
 
     func rot(_ v: V3) -> V3 {
         guard rolling else { return v }
@@ -88,7 +104,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     func add(_ a: V3, _ ra: Float, _ b: V3, _ rb: Float, _ part: Part, k: Float, up: V3 = V3(0, 0, 1), t0: Float = 0, t1: Float = 1, side: Float = 0, near: Float = 0) {
         let wa = world(a), wb = world(b), nearer = V3(0, 0, near), pa = proj(wa) + nearer, pb = proj(wb) + nearer        // `near` wins from what is just in front of it
         let ga = ground(wa), gb = ground(wb), u = viewDir(up)
-        out.prims.append(Prim(a: SIMD4(pa, ra), b: SIMD4(pb, rb), sh: SIMD4(ga.x, ga.y, gb.x, gb.y), up: SIMD4(u, k), info: SIMD4(part.rawValue, t0, t1, pug ? layer : side)))
+        out.prims.append(Prim(a: SIMD4(pa, ra), b: SIMD4(pb, rb), sh: SIMD4(ga.x, ga.y, gb.x, gb.y), up: SIMD4(u, k), info: SIMD4(part.rawValue, t0, t1, pug ? order(part) : side)))
     }
 
     // A panda is as round as it can be. It needs room for its tummy, so it stands a little higher and wider, on thick legs.
@@ -205,7 +221,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
 
     func depth(_ p: V3) -> Float { proj(world(p)).z }
     func over(_ at: V3, _ middle: V3, _ k: Float) { layer = depth(at) > depth(middle) ? k : -k }
-    func stroke(_ a: V3, _ b: V3, _ r: Float) { add(a, r, b, r, .line, k: 0) }
+    func stroke(_ a: V3, _ b: V3, _ r: Float) { if !folded { add(a, r, b, r, .line, k: 0) } }
 
     /// The pug: flat shapes in layers, the way a sticker is drawn.
     func drawPug() {
@@ -220,6 +236,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
 
         func limb(_ root: V3, _ paw: V3, fore: Bool, side: Float) {
             // Near legs go over the body, far ones behind it.
+            legs += 1
             let far: Float = max(0, -side * left), slim: Float = 1 - 0.45 * far
             let way = paw - simd_mix(hip, chest, V3(repeating: 0.5)), foot = paw + V3(4, 0, 0)
             var knee = simd_mix(root, paw, V3(repeating: 0.5))
@@ -275,10 +292,11 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         // Ears: flaps that fold over at the corners of the head
         for y in [Float(1), -1] {
             let turned: Float = y * ear, e: Float = s.ears * min(1, 1 + 0.65 * turned), back = pose.earBack   // the far one looks smaller
-            let toward: Float = min(max(face * 2, -1), 1), x: Float = -1 - 8 * turned * toward
+            let toward: Float = min(max(face * 2, -1), 1), x: Float = folded ? 4 : -1 - 8 * turned * toward, edge: Float = folded ? 0.2 : -0.1
+            flap = y > 0 ? 6 : 7
             layer = head + y * 0.1
             let over: Float = bull && face > 0 ? 3.35 : 1                                                     // a bulldog's hang in front of its cheeks
-            layer += turned + 0.6 * face > -0.1 ? over : -1
+            layer += turned + 0.6 * face > edge ? over : -1
             let wide: Float = bull ? 16.8 : 16.5, top: Float = bull ? 13 : 14.5
             let bf: Float = x - 1 - 6 * back, bl: Float = y * (wide + 11.5 * e), bu: Float = top - 5 * e + 4 * back
             let cf: Float = x + 1 - 7 * back, cl: Float = y * (wide + 8.5 * e), cu: Float = top - 11.5 * e + 5 * back
@@ -289,7 +307,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         }
 
         // Face: eyes like marbles, and a flat snout between them
-        for y in [Float(1), -1] where !dark {                                                                 // dark glasses hide them
+        for y in [Float(1), -1] where !dark && !folded {                                                      // dark glasses hide them. The shader draws those of a pug with folds, and its nose
             let n: V3 = F * 0.92 + L * (y * 0.39), at: V3 = bull ? H(11.5, y * 11.2, 5.2) : H(10, y * 12.4, 1), seen = viewDir(n).z
             var above: Float = bull ? 3.45 : 2                                             // a bulldog's sit on top of its cheeks
             if depth(at) > depth(H(14, 0, -4)) + 3 { above = 4 }
@@ -300,7 +318,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         }
         let there: Float = face > -0.2 ? 1 : -1, lips: Float = -10.8 - 4 * pose.mouth
         layer = head + there * 3
-        if bull { jowls(there, head) } else {
+        if bull { jowls(there, head) } else if folded {                                                       // a wide mask, with cheeks that hang over the chin, and the nose high up
+            let chin: Float = -12.6 - 4 * pose.mouth
+            add(H(14, 1.8, -2.4), 4.9 * hs, H(14, -1.8, -2.4), 4.9 * hs, .muzzle, k: 0, up: U)
+            for y in [Float(1), -1] { add(H(13.5, y * 4, -6.5), 5.8 * hs, H(12.5, y * 6.6, -10.5), 6 * hs, .muzzle, k: 3, up: U) }
+            add(H(12.5, 2, chin), 4.9 * hs, H(12.5, -2, chin), 4.9 * hs, .muzzle, k: 3, up: U)
+        } else {
             add(H(12.5, 5.4, -8.5), 6.2 * hs, H(12.5, -5.4, -8.5), 6.2 * hs, .muzzle, k: 0, up: U)
             add(H(12.5, 0.4, -1.8), 5.6 * hs, H(12.5, -0.4, -1.8), 5.6 * hs, .muzzle, k: 4, up: U)
             add(H(11.5, 0.8, lips), 7 * hs, H(11.5, -0.8, lips), 7 * hs, .muzzle, k: 4, up: U)
@@ -308,17 +331,19 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let over: Float = dark || s.accessory == .glasses ? 4.5 : 3.6
         layer = head + (there > 0 ? over : -3.6)                                                              // glasses sit behind the nose
         let rise: Float = bull ? 4.5 : 0, tip: Float = bull ? 13 : 17       // a bulldog's nose lies flat between its eyes, so that it stays there when the head turns
-        add(H(tip, 1.7, rise - 1.5), 2.4 * hs, H(tip, -1.7, rise - 1.5), 2.4 * hs, .nose, k: 0, up: U)
-        add(H(tip, 0, rise - 1.8), 2.8 * hs, H(tip, 0, rise - 3), 2.3 * hs, .nose, k: 2, up: U)
+        if !folded {
+            add(H(tip, 1.7, rise - 1.5), 2.4 * hs, H(tip, -1.7, rise - 1.5), 2.4 * hs, .nose, k: 0, up: U)
+            add(H(tip, 0, rise - 1.8), 2.8 * hs, H(tip, 0, rise - 3), 2.3 * hs, .nose, k: 2, up: U)
+        }
         layer = head + (bull && there > 0 ? 2.95 : there * 3.5)
-        let tongueRoot: Float = bull ? -11.7 : -11, tongueEnd: Float = (bull ? -10.2 : -11) - 6 * tongue, tongueOut: Float = bull ? 13.5 : 18
+        let tongueRoot: Float = bull ? -11.7 : folded ? -9 : -11, tongueEnd: Float = (bull ? -10.2 : -11) - 6 * tongue, tongueOut: Float = bull ? 13.5 : folded ? 21 : 18
         if tongue > 0.05 { add(H(tongueOut, 0, tongueRoot), 2.7 * hs, H(tongueOut + 0.5, 0, tongueEnd), 2.9 * hs, .tongue, k: 0, up: U) }
         // Drool: a sticky thread from the corner of the mouth, thin in the middle, with a heavy drop at its end. At its longest it hangs three quarters of the way down. A bulldog's hangs from its jowls
         if bull {
             if there > 0 && !rolling { slobber(head, ear, time) }
         } else if pose.drool > 0.02 {
             let d: Float = min(pose.drool, 1), thread: Float = 1.5 - 0.7 * d, drop: Float = 2.1 + 0.9 * d
-            let corner: Float = 4.3 * min(max(ear * 4, -1), 1) * (1 - 0.6 * pose.slurp), lip = H(17, corner, -12)
+            let corner: Float = 4.3 * min(max(ear * 4, -1), 1) * (1 - 0.6 * pose.slurp), lip = folded ? H(20.5, corner * 1.1, -12) : H(17, corner, -12)
             let dx: Float = cos(time * 2.1) * d, dy: Float = sin(time * 2.7) * 1.5 * d, dz: Float = sin(time * 7) * 0.8 * d
             let fall: Float = (5.5 - lip.z) * 0.75, end = lip + V3(dx, dy, fall * d + dz)
             let share: Float = min(0.5, 7 / max(1, simd_length(lip - end))), above = simd_mix(end, lip, V3(repeating: share))
@@ -425,7 +450,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     func glasses(_ dark: Bool, _ frame: Part, _ k: Float) {
         let f = viewDir(F), l = viewDir(L), u = viewDir(U), head: Float = depth(pose.head) > depth(pose.chest) ? 10 : -10
         let small: Float = (dark ? 2.6 : 2.4) + 4.9 * s.eyeSize, large: Float = 2.6 + 6.5 * s.eyeSize
-        let r: Float = (pug ? min(10.2, large) : min(7.7, small)) * k, wide: Float = bull ? 11.2 : pug ? 12.4 : 8.2, high: Float = bull ? 5 : 1
+        let r: Float = (pug ? min(10.2, large) : min(7.7, small)) * k, wide: Float = bull ? 11.2 : folded ? 11.6 : pug ? 12.4 : 8.2, high: Float = bull ? 5 : folded ? 1.7 : 1
         let snout: Float = s.animal == .fox ? 23 : s.animal == .dog ? 19 : s.animal == .bear ? 15 : 0
         for y in [Float(1), -1] {
             let at = pug ? H(11.5, y * wide, high) : H(19.6, y * wide, 0.6), seen: Float = f.z * 0.92 + l.z * y * 0.39
@@ -454,7 +479,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             let shown: Float = l.z * y + f.z * 0.3
             layer = head + (shown > 0 ? 0.3 : -0.3)
             if pug {
-                add(H(9, y * (wide + r * 0.8), high + 1 + r * 0.25), hs, H(-4, y * 24, high + 5), hs, frame, k: 0, t0: 2)
+                add(H(9, y * (wide + r * 0.8), high + 1 + r * 0.25), hs, folded ? H(3, y * 21, high + 5) : H(-4, y * 24, high + 5), hs, frame, k: 0, t0: 2)
             } else if shown > 0 {
                 add(H(17.5 - r * 0.4, y * (wide + r * 0.9), 0.6 + r * 0.3), 1.1, H(1, y * 19.4, 3), 1.1, frame, k: 0)
             }
@@ -473,7 +498,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         let low: Float = lowered(pose), up: Float = 1 - low, tilt: Float = max(-0.3, min(0.3, (pose.fl.z - pose.fr.z) / 19))
         let lean: Float = sh < 0 ? tilt : -tilt, c: Float = cos(lean), n: Float = sin(lean), side: Float = ch > 0 ? -1 : 1
         let cheek: Float = 2.4 * max(-1, min(1, viewDir(L).x * (at.x - out.mouth.x)))                         // a pug holds it under the cheek next to the glass
-        let lips = s.animal == .picture ? out.mouth : flat(bull ? H(13.5, cheek, -5) : pug ? H(18.5, cheek, -8) : panda ? H(20.5, 0, -9) : H(17.4, 0, -7.4))
+        let lips = s.animal == .picture ? out.mouth : flat(bull ? H(13.5, cheek, -5) : folded ? H(21, cheek, -7.4) : pug ? H(18.5, cheek, -8) : panda ? H(20.5, 0, -9) : H(17.4, 0, -7.4))
         // From here on, seen from the glass. Down, the straw leans on its rim.
         let dx: Float = lips.x - at.x, dy: Float = lips.y - at.y, mx: Float = dx * c + dy * n, my: Float = dy * c - dx * n
         let tip = V2(mx + (6.5 * side - mx) * low, my + (21 - my) * low), foot = V2(-2.5 * side, -7)
@@ -571,16 +596,18 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         for i in 1...10 { let g = Float(i) / 10 * 2 * .pi, q = o + (fw * cos(g) * deep + V3(0, 1, 0) * sin(g)) * r; over(q, o, 5.3); add(prev, 2.8, q, 2.8, .acc, k: 0); prev = q }
     case .santa:
         let tilt: Float = sin(time * 2) * 2
-        if pug { softHat(tilt); break }
-        let peak = H(-5, 4, 33); var prev = H(1, 12.5, 14.5)
-        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 - 10 * sin(a), 12.5 * cos(a), 14.5); add(prev, 3.6, q, 3.6, .white, k: 0); prev = q }
-        add(H(0, 0, 17), 11.5, peak, 5.5, .acc, k: 0); add(peak, 5.5, H(-12, 14 + tilt, 34), 2.6, .acc, k: 1)
-        add(H(-13, 18 + tilt, 30), 4.8, H(-13, 18 + tilt, 30.1), 4.8, .white, k: 0)
+        if pug && !folded { softHat(tilt); break }
+        let on: Float = folded ? 2.6 : 0, near: Float = folded ? 9 * clamp01(-viewDir(F).z * 2) : 0
+        layer = (depth(pose.head) > depth(pose.chest) ? 10 : -10) + 0.35                                      // a pug's ears hang over it
+        let peak = H(-5, 4, 33 + on); var prev = H(1, 12.5, 14.5 + on)
+        for i in 1...10 { let a = Float(i) / 10 * 2 * .pi, q = H(1 - 10 * sin(a), 12.5 * cos(a), 14.5 + on); add(prev, 3.6, q, 3.6, .white, k: 0, near: near); prev = q }
+        add(H(0, 0, 17 + on), 11.5, peak, 5.5, .acc, k: 0); add(peak, 5.5, H(-12, 14 + tilt, 34 + on), 2.6, .acc, k: 1)
+        add(H(-13, 18 + tilt, 30 + on), 4.8, H(-13, 18 + tilt, 30.1 + on), 4.8, .white, k: 0)
     }
 
     let snouty = s.animal == .fox || s.animal == .dog
-    out.nose = flat(bull ? H(13, 0, 5.4) : pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : panda ? H(22.5, 0, -4.4) : H(20, 0, -3))
-    out.mouth = flat(bull ? H(13.5, 0, -7) : pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : panda ? H(21.5, 0, -10) : H(18.4, 0, -8))
+    out.nose = flat(bull ? H(13, 0, 5.4) : folded ? H(22, 0, 1) : pug ? H(17, 0, 1) : snouty ? H(26, 0, -2.5) : panda ? H(22.5, 0, -4.4) : H(20, 0, -3))
+    out.mouth = flat(bull ? H(13.5, 0, -7) : folded ? H(21, 0, -10) : pug ? H(17.5, 0, -10) : snouty ? H(24, 0, -9) : panda ? H(21.5, 0, -10) : H(18.4, 0, -8))
     if s.animal == .picture { let ahead: Float = ch > 0 ? 1 : -1; out.nose = V2(120 + 2 * ahead, 100); out.mouth = V2(120 + 12 * ahead, 80) }      // where an emoji has them
     if pose.straw > 0.02 { juice(pose.straw) }
 
@@ -596,11 +623,11 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     out.u.line = SIMD4(lum < 0.25 ? l3 + (V3(repeating: 1) - l3) * 0.26 : l3 * 0.72, 1)
     out.u.p1 = SIMD4(Float(s.pattern.rawValue), 3.4 * s.outlineWidth, eyes.rawValue, pose.eyeOpen)
     out.u.p2 = SIMD4(gape, spinner, s.nose ? 1 : 0, s.eyeSize)
-    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), bull ? 3 : pug ? 2 : 0)
+    out.u.p3 = SIMD4(0.17 * shadow, s.pupilSize, Float(Animal.allCases.firstIndex(of: s.animal)!), bull ? 3 : folded ? 4 : pug ? 2 : 0)
     if pug {
         let snout = proj(world(H(12.5, 0, bull ? -4.5 : -7.5)))
         out.u.headF.w = snout.x - hc.x; out.u.headL.w = snout.y - hc.y
-        out.prims = out.prims.enumerated().sorted { ($0.element.info.w, $0.offset) < ($1.element.info.w, $1.offset) }.map { $0.element }
+        if !folded { out.prims = out.prims.enumerated().sorted { ($0.element.info.w, $0.offset) < ($1.element.info.w, $1.offset) }.map { $0.element } }
     }
     out.u.view.z = Float(out.prims.count); out.u.view.w = time
     out.head = V2(hc.x, hc.y)
