@@ -109,6 +109,20 @@ sealed unsafe class Renderer
         float wide = more + (cone ? new V3(q.b.x - x, q.b.y - y, 0).Length + Math.Max(q.a.w, q.b.w) : q.b.w < -1.5f ? b + q.a.w : Math.Max(Math.Max(b, up), q.a.w));
         return new V4(x, y, wide * wide, 0);
     }
+    /// Only for the tests: draws the empty part around a person as well.
+    public bool whole;
+    /// The part of the picture that a person fills, with the wheels, their flames and the shadow. The rest is empty, and looking for shapes there would take a sixth of the time.
+    static Viewport Filled(ref Look l, V4* re, int n, float scale, int w, int h)
+    {
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        void Add(float x, float y, float rx, float ry) { x0 = Math.Min(x0, x - rx); x1 = Math.Max(x1, x + rx); y0 = Math.Min(y0, y - ry); y1 = Math.Max(y1, y + ry); }
+        for (int i = 0; i < n; i++) { float r = (float)Math.Sqrt(re[i].z); Add(re[i].x, re[i].y, r, r); }
+        foreach (var (ring, a) in new[] { (l.ring, l.ringA), (l.wheel, l.wheelA) }) if (ring.w >= 0.02f) { float r = (float)Math.Sqrt(a.x * a.x + a.y * a.y) + 24; Add(ring.x, ring.y, r, r); }      // as far as burn() in person.hlsl looks
+        if (l.extra.w > 0) Add(l.wind.z, l.wind.w, 25.3f, 11);      // the shadow on the ground
+        float left = Math.Max(0, (float)Math.Floor(x0 * scale) - 1), top = Math.Max(0, (float)Math.Floor(h - y1 * scale) - 1), right = Math.Min(w, (float)Math.Ceiling(x1 * scale) + 1), low = Math.Min(h, (float)Math.Ceiling(h - y0 * scale) + 1);
+        left -= left % 2; top -= top % 2;      // the shader compares pixels in pairs: start with a whole one
+        return new Viewport { x = left, y = top, w = Math.Max(1, right - left), h = Math.Max(1, low - top), max = 1 };
+    }
     bool Try(RigFrame f, Surface to, float scale, float ox, float oy)
     {
         var u = f.u; var l = f.look; int n = Math.Min(f.person ? Most : 100, f.prims.Count);
@@ -126,6 +140,7 @@ sealed unsafe class Renderer
         if (f.person) { update(ctx, cbL, 0, IntPtr.Zero, &l, 0, 0); update(ctx, cbR, 0, IntPtr.Zero, re, 0, 0); } else update(ctx, cbU, 0, IntPtr.Zero, &u, 0, 0); update(ctx, cbP, 0, IntPtr.Zero, pr, 0, 0);
         IntPtr rtv = t.rtv; IntPtr* cbs = stackalloc IntPtr[3]; cbs[0] = f.person ? cbL : cbU; cbs[1] = cbP; cbs[2] = cbR;
         var v = new Viewport { w = to.w, h = to.h, max = 1 };
+        if (f.person && !whole) { v = Filled(ref l, re, n, scale, to.w, to.h); V4 none = default; ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, float*, void>)Fn(ctx, 50))(ctx, t.rtv, (float*)&none); }
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, IntPtr, void>)Fn(ctx, 33))(ctx, 1, &rtv, IntPtr.Zero);
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, Viewport*, void>)Fn(ctx, 44))(ctx, 1, &v);
         ((delegate* unmanaged[Stdcall]<IntPtr, int, void>)Fn(ctx, 24))(ctx, 4);

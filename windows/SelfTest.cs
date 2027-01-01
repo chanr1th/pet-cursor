@@ -355,6 +355,19 @@ static class SelfTest
         Check("the Qiankun Ring is for people only", Style.Wears(Animal.person).Contains(Accessory.ring) && !Style.Wears(Animal.cat).Contains(Accessory.ring) && Enumerable.Range(0, 300).All(_ => Style.Surprise(Animal.cat).accessory != Accessory.ring) && Posed(Act.idle, 0.1f, -1.57f, Plaything.shuttlecock, Accessory.ring).prims.Count > Posed(Act.idle, 0.1f, -1.57f).prims.Count);
         // Windows adds a soft edge to what is behind it. A colour brighter than its edge allows runs over, and skin gets a turquoise line.
         using (var to = new Surface(240, 220)) { int bright = 0; foreach (Act act in new[] { Act.idle, Act.run, Act.sit, Act.roll }) { Renderer.Shared.Draw(Posed(act, 0.4f, -1.9f), to, 1); var b = new byte[240 * 220 * 4]; System.Runtime.InteropServices.Marshal.Copy(to.bits, b, 0, b.Length); for (int i = 0; i < b.Length; i += 4) if (Math.Max(b[i], Math.Max(b[i + 1], b[i + 2])) > b[i + 3] + 1) bright++; } Check("no colour is brighter than its edge allows", bright == 0, bright); }
+        // Only the part of the picture that he fills is drawn. Nothing of him may be missing, and nothing of the picture before may stay.
+        {
+            int differ = 0, most = 0, drawn = 0; var r = Renderer.Shared; byte[] Bytes(RigFrame q, float z, float low) { using (var to = new Surface((int)(240 * z), (int)(220 * z))) { r.Draw(q, to, z, 0, low); var b = new byte[to.w * to.h * 4]; System.Runtime.InteropServices.Marshal.Copy(to.bits, b, 0, b.Length); return b; } }
+            void Same(RigFrame q) { foreach (var (z, low) in new[] { (0.72f, 0f), (1.8167f, 27f) }) { r.whole = true; var all = Bytes(q, z, low); r.whole = false; var part = Bytes(q, z, low); drawn++; for (int i = 0; i < all.Length; i++) if (all[i] != part[i]) { differ++; most = Math.Max(most, Math.Abs(all[i] - part[i])); } } }
+            try
+            {
+                foreach (Act act in Enum.GetValues(typeof(Act))) if (act != Act.play) foreach (float h in new[] { -2f, 0.4f }) Same(Posed(act, 0.6f, h));
+                foreach (var toy in Toys.Of(nezha)) foreach (float sec in new[] { 1.3f, 5.2f }) Same(Posed(Act.play, sec, -1.9f, toy)); Same(Posed(Act.run, 1, -0.3f, Plaything.shuttlecock, Accessory.silk)); Same(Posed(Act.idle, 1, -2, Plaything.shuttlecock, Accessory.silk));
+            }
+            finally { r.whole = false; }
+            Check("drawing only the part he fills gives the same picture", differ == 0, differ + " of " + drawn + " pictures, most " + most);
+        }
+        Check("a picture that takes 11 of 16.7 ms doesn't hold up the next one in the settings window, and a slow one leaves time for the buttons", !Studio.Early(1000 / 60.0 - 11, 11) && Studio.Early(10, 40));
         crowd = 0; float left3 = 999, right3 = 0, top3 = 0, low3 = 999; string widest = ""; int seen = 0, missed = 0; void Measure(RigFrame r, string what)
         {
             foreach (var q in r.prims)       // points all around the shape: the shader must not pass over any of them

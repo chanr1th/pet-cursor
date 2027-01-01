@@ -212,10 +212,11 @@ sealed class Studio : Window
     void Tab(int i) { tab = i; form = ""; Fill(); panel.ScrollToTop(); }
 
     readonly System.Diagnostics.Stopwatch busy = new System.Diagnostics.Stopwatch(); TimeSpan cost;
-    /// Drawing never takes more than half the time, or a slow graphics card would leave none for the buttons.
+    /// Whether it is too early for the next picture, `since` the last one was finished. Drawing never takes more than two thirds of the time, or a slow graphics card would leave none for the buttons. With only half of it, a flying pig missed every second picture.
+    public static bool Early(double since, double cost) => since < cost / 2;
     void Tick(object o, EventArgs e)
     {
-        var now = ((RenderingEventArgs)e).RenderingTime; if (now == last || busy.IsRunning && busy.Elapsed < cost || WindowState == WindowState.Minimized) return;
+        var now = ((RenderingEventArgs)e).RenderingTime; if (now == last || busy.IsRunning && Early(busy.Elapsed.TotalMilliseconds, cost.TotalMilliseconds) || WindowState == WindowState.Minimized) return;
         float dt = last == TimeSpan.Zero ? 1 / 60f : M.clamp((float)(now - last).TotalSeconds, 0.001f, 0.1f); last = now; var clock = System.Diagnostics.Stopwatch.StartNew();
         anim.gait = act == Act.run ? 2.7f : 1.5f; float ate = anim.t; anim.step(dt); if (act == Act.treat && Toys.Crunch(ate, anim.t)) model.Sound(act);
         if (act.Duration() != null && anim.finished) { act = Act.idle; Colours(); anim.play(act); }
