@@ -527,7 +527,7 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     switch s.accessory {
     case .none, .glasses, .sunglasses: break
     case .birthday: if !tied { partyHat() }
-    case .ring: break       // for people only
+    case .ring, .silk: break       // for people only
     case .santa where tied: break
     case .collar, .bow:
         let n = simd_mix(pose.chest, pose.head, V3(repeating: pug ? 0 : panda ? 0.26 : 0.42)), f = simd_normalize(pose.head - pose.chest)      // a pug has no neck to speak of

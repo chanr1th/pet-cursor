@@ -56,6 +56,7 @@ static class Still
     public static Bitmap Thing(Plaything what, Style s, int px)
     {
         if (what == Plaything.bored) return Face(s, px, 84, what);
+        if (what == Plaything.opera) return Image(s, Act.play, 8.6f, -1.72f, px / 104f + 0.0001f, new RectangleF(68, 46, 104, 104), 0, false, p => { p.eyeOpen = 1; return p; }, what);       // no thing at all, but himself in the last pose
         using (var to = new Surface(px, px)) { Renderer.Shared.Draw(Person.Alone(what, s), to, px / 38f); return new Bitmap(to.bmp); }
     }
 

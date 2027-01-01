@@ -133,7 +133,8 @@ sealed class Follower
         else if (toy != Plaything.none && calm > playFrom)
         {
             anim.toys = toy;
-            if (calm < playFrom + playFor) anim.play(Act.play); else { playFrom = calm + random(8, 14); playFor = random(14, 20); anim.play(Act.sit); }
+            float whole = anim.toy == Plaything.opera ? Moves.Stage : anim.toy == Plaything.soup ? Moves.Meal : 0; bool show = act == Act.play && whole > 0 && anim.t % whole < whole - 0.1f;      // nobody leaves the stage in the middle of a show, or the table with a full stomach
+            if (calm < playFrom + playFor || show) anim.play(Act.play); else { playFrom = calm + random(8, 14); playFor = random(14, 20); anim.play(Act.sit); }
         }
         else if (idle > 6) { if (idle > nextStretch) { nextStretch = idle + random(14, 24); anim.play(Act.stretch, true); } else anim.play(Act.sit); }
         else anim.play(Act.idle);

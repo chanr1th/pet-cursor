@@ -1,14 +1,17 @@
 using System;
 using static M;
 
-/// What a person does just for fun while nothing happens, one after the other.
-enum Fun { none, laugh, silly, puff, heart, cool, thanks, wave, cry }
+/// What it does while nothing happens. A person does something funny, one after the other up to shy. The rest is for pets, which do it when they feel like it.
+enum Fun { none, laugh, silly, puff, heart, cool, thanks, wave, cry, shy, drool, pant, ears, blink }
 
 /// How a person moves. The same as Moves.swift on the Mac. Animals have their poses in Pose.cs and Toys.cs.
 static class Moves
 {
     public static readonly Pose Stand = new Pose { hip = new V3(-1, 0, 25), chest = new V3(0.5f, 0, 42), head = new V3(1, 0, 75.5f), fl = new V3(3, 15, 30), fr = new V3(3, -15, 30), hl = new V3(0, 7.5f, 3), hr = new V3(0, -7.5f, 3), lift = 1, eyeOpen = 1 };
-    public static float Length(this Fun f) { switch (f) { case Fun.wave: return 3; case Fun.cool: case Fun.cry: return 4.6f; default: return 3.8f; } }
+    public static float Length(this Fun f) { switch (f) { case Fun.wave: return 3; case Fun.cool: case Fun.cry: return 4.6f; case Fun.drool: return 4.9f; case Fun.pant: return 4.3f; case Fun.ears: return 0.25f; case Fun.blink: return 0.16f; default: return 3.8f; } }
+    static readonly Fun[] Funny = { Fun.laugh, Fun.silly, Fun.puff, Fun.heart, Fun.cool, Fun.thanks, Fun.wave, Fun.cry, Fun.shy }, Flat = { Fun.drool, Fun.pant, Fun.ears, Fun.blink }, Furry = { Fun.ears, Fun.blink }, Still = { };
+    /// The idle actions of this character. An emoji or a picture has none.
+    public static Fun[] Idle(Style s) => s.Human ? Funny : s.Pug ? Flat : s.animal == Animal.picture ? Still : Furry;
 
     /// 1 between two moments, 0 outside, with soft ends.
     static float During(float x, float from, float to, float soft = 0.25f) => smooth((x - from) / soft) * (1 - smooth((x - to) / soft));
@@ -49,7 +52,7 @@ static class Moves
             case Act.roll:              // a somersault, wheels and all
                 p.hip = new V3(-5, 0, 21); p.chest = new V3(3, 0, 36); p.head = new V3(9, 0, 60); p.hl = new V3(7, 7, 6); p.hr = new V3(7, -7, 6); p.fl = new V3(16, 10, 19); p.fr = new V3(16, -10, 19); p.headPitch = -0.35f; p.rollY = a.rollAngle; p.lift = 22;
                 m.gripL = m.gripR = 0.8f; m.wind = 0.5f; m.fire = 1.5f; Laugh(ref m, now, 0.5f); break;
-            case Act.play: Play(a.toy, a.t, now, ref p, ref m); break;
+            case Act.play: Play(a.toy, a.t, now, Aside(a.heading), ref p, ref m); break;
             case Act.treat: Dine(ref p, ref m, t, now); break;
         }
         if (a.fun != Fun.none) Show(a.fun, a.funTime, now, ref p, ref m);
@@ -62,7 +65,7 @@ static class Moves
         }
         if (a.act == Act.play && a.toy == Plaything.pee)        // it is always the left hand that he spreads out, pointing to 8 o'clock on the screen
         {
-            Pee(t, out float away, out _, out _, out _, out _); turn *= 1 - away; float wag = sin(t * 2.6f); p.fl = V3.Mix(p.fl, new V3(-10, 25, 32 + 1.5f * wag), away); m.gripL += (0 - m.gripL) * away; m.palmL += (1.2f - m.palmL) * away; m.tipL += (0.35f - m.tipL) * away;
+            var l = Pee(t); float o = l.spread; turn *= 1 - l.away; p.fl = V3.Mix(p.fl, new V3(12, 25, 32 + sin(t * 2.6f)), o); m.gripL += (0 - m.gripL) * o; m.palmL += (1.2f - m.palmL) * o; m.tipL += (0.35f - m.tipL) * o;
         }
         p.headYaw += clamp(look, -turn, turn) * (1 - smooth((abs(look) - 2) / 0.7f));       // and he looks at us, except when he flies away
         if (a.act == Act.idle || a.act == Act.walk || a.act == Act.run)
@@ -144,7 +147,7 @@ static class Moves
     /// The hand is beside the face, where the head doesn't hide it.
     static void Wave(ref Pose p, ref Mood m, float t, float k) { p.fr = V3.Mix(p.fr, p.chest + new V3(13, -22 - 2.4f * sin(t * 13), 15), k); m.gripR += (0 - m.gripR) * k; m.palmR += (1.55f - m.palmR) * k; m.tipR = 0.9f * k; }
 
-    /// Six of the funniest and cutest faces of his stickers, and two more. They look good standing and sitting.
+    /// The funniest and cutest faces of his stickers, and two more. All of them look good standing and sitting.
     static void Show(Fun f, float t, float now, ref Pose p, ref Mood m)
     {
         float n = f.Length(), k = smooth(t / 0.3f) * (1 - smooth((t - n + 0.35f) / 0.35f)); V3 c = p.chest, h = p.head; void Hands(ref Pose q, V3 l, V3 r) { q.fl = V3.Mix(q.fl, l, k); q.fr = V3.Mix(q.fr, r, k); }
@@ -160,10 +163,10 @@ static class Moves
                 m.eyeL = To(1, 1.24f); m.eyeR = To(1, 0.82f); m.iris = To(m.iris, 0.72f); m.lidL = m.lidR = To(m.lidL, 1); m.cross = To(0, -0.75f); m.lookY = 0.3f * w * k; m.low = To(m.low, 0); m.open = To(0, 0.42f); m.teeth = 2; m.wide = To(m.wide, 8); m.smile = To(m.smile, 2.4f); m.smirk = 0; m.tongue = During(t, 1.7f, 3); m.browL = To(0, 1.5f); m.browR = To(0, 0.2f);
                 p.headRoll += 0.24f * sin(now * 3.2f) * k; break;
             }
-            case Fun.puff:              // eyes wide open and cheeks full of air, until he can't any more
+            case Fun.puff:              // a wide-eyed stare, a small pinched mouth and cheeks full of air, until he can't any more
             {
-                float full = During(t, 0.25f, 2.7f, 0.3f), late = smooth((t - 1.2f) / 1.4f) * full, out1 = During(t, 2.8f, 3.4f, 0.15f); m.puff = full; m.lidL = m.lidR = To(m.lidL, 1); m.low = To(m.low, 0); m.eyeL = m.eyeR = To(1, 1.08f); m.iris = To(m.iris, 0.7f); m.cross = 0.15f * k; m.wide = To(m.wide, 3.4f); m.smile = To(m.smile, -0.7f); m.smirk = To(m.smirk, 0.5f); m.shift = 0.35f * full; m.blush = 0.7f + 0.9f * late; m.browL = m.browR = 1.1f * k; m.frownL = m.frownR = -0.35f * k; m.open = 0.55f * out1;
-                Hands(ref p, c + new V3(9, 9.5f, -13), c + new V3(9, -9.5f, -13)); m.gripL = m.gripR = To(m.gripL, 1); p.head += new V3(0, sin(now * 45) * 0.8f, 1.2f) * late; p.head.z -= 2 * out1; break;
+                float full = During(t, 0.25f, 2.7f, 0.3f), late = smooth((t - 1.2f) / 1.4f) * full, out1 = During(t, 2.8f, 3.4f, 0.15f); m.puff = full; m.lidL = m.lidR = To(m.lidL, 1); m.low = To(m.low, 0); m.eyeL = m.eyeR = 1; m.iris = To(m.iris, 0.74f); m.cross = 0.78f * k; m.lookX = -0.1f * k; m.lookY = -0.55f * k; m.wide = To(m.wide, 3); m.smile = To(m.smile, -0.35f); m.smirk = To(m.smirk, 0.2f); m.shift = 0.1f * full; m.blush = 0.6f + 0.2f * late; m.browL = m.browR = 1.5f * k; m.frownL = m.frownR = -0.7f * k; m.open = 0.55f * out1;
+                Hands(ref p, c + new V3(9, 9.5f, -13), c + new V3(9, -9.5f, -13)); m.gripL = m.gripR = To(m.gripL, 1); p.head += new V3(0, sin(now * 45) * 0.4f, 0.8f) * late; p.head.z -= 2 * out1; break;
             }
             case Fun.heart:             // a heart, just for you
             {
@@ -179,14 +182,37 @@ static class Moves
                 m.lidL = m.lidR = To(m.lidL, 0.85f) * (1 - bow); m.arch = 1; m.low = To(m.low, 0.2f); m.smile = To(m.smile, 2); m.wide = To(m.wide, 6.2f); m.browL = m.browR = 0.6f * k; m.blush = To(m.blush, 1.1f); break;
             }
             case Fun.wave:              // hello, you there!
-                Wave(ref p, ref m, t, k); m.lidL = m.lidR = To(m.lidL, 0.88f); m.smile = To(m.smile, 2.2f); m.open = To(0, 0.6f); m.teeth = 1; m.wide = To(m.wide, 6.2f); m.browL = m.browR = 1.1f * k; m.blush = To(m.blush, 1); p.headRoll += (0.14f + 0.05f * sin(t * 13)) * k; p.head.z += abs(sin(t * 6.5f)) * k; break;
+                Wave(ref p, ref m, t, k); m.lidL = m.lidR = To(m.lidL, 0.88f); m.smile = To(m.smile, 1); m.smirk = To(m.smirk, 0.2f); m.open = To(0, 0.38f); m.teeth = 4; m.wide = To(m.wide, 7.6f); m.browL = m.browR = 1.1f * k; m.blush = To(m.blush, 1); p.headRoll += (0.14f + 0.05f * sin(t * 13)) * k; p.head.z += abs(sin(t * 6.5f)) * k; break;
             case Fun.cry:               // cries a river, and then peeks if anybody noticed
             {
                 float peek = During(t, 2.9f, 4.1f, 0.2f), sad = k * (1 - peek); m.tears = sad; m.lidL = To(m.lidL, 0.95f); m.lidR = To(m.lidR, 0.95f - 0.5f * peek); m.lookX = 0.6f * peek; m.lookY = 0.15f * sad; m.iris = To(m.iris, 0.85f); m.low = To(m.low, 0.02f); m.open = (0.95f + 0.10f * sin(now * 20)) * sad; m.teeth = 3; m.wide = 5.6f + 2.2f * sad; m.smile = 1.3f - 3.7f * sad; m.smirk = 0.25f + peek; m.browL = 0.9f * sad + 1.3f * peek; m.browR = 0.9f * sad; m.frownL = m.frownR = -1.3f * sad; m.blush = To(m.blush, 1.2f);
                 Hands(ref p, c + new V3(11, 9, -6), c + new V3(11, -9, -6)); m.gripL = m.gripR = To(m.gripL, 0.95f); p.head += new V3(1.5f, sin(now * 22) * 0.5f * sad, -1.5f + 0.8f * abs(sin(now * 8))) * k; p.headRoll += 0.12f * sin(now * 4) * sad + 0.16f * peek; break;
             }
+            case Fun.shy:               // oops! He scratches his head, with warm cheeks and a grin that says sorry
+            {
+                float rub = During(t, 0.5f, 1.5f, 0.15f) + During(t, 1.9f, 3.1f, 0.15f), w = sin(t * 19) * rub, aside = During(t, 1.5f, 2.5f); Hands(ref p, c + new V3(3, 14, -14), h + new V3(13, -17.5f + 1.6f * w, 10 + 0.9f * w) + new V3(5, -12, 0) * sin(PI * k)); m.gripL = To(m.gripL, 0.6f); m.gripR = To(m.gripR, 0.20f + 0.16f * w); m.palmR = -0.9f * k; m.stare = k;
+                m.iris = To(m.iris, 0.8f); m.lidL = m.lidR = To(m.lidL, 1); m.low = To(m.low, 0); m.cross = 0.6f * k * (1 - aside); m.lookX = -0.75f * aside; m.lookY = -0.1f * k; m.open = To(0, 0.62f + 0.03f * sin(now * 20)); m.teeth = 4; m.wide = To(m.wide, 8.8f); m.smile = To(m.smile, 1); m.smirk = To(m.smirk, 0); m.browL = m.browR = 1.1f * k; m.frownL = m.frownR = -0.6f * k; m.blush = To(m.blush, 1.7f);
+                p.headRoll += (0.19f + 0.02f * w) * k; p.headPitch -= 0.03f * k; p.chest += new V3(0, -1, 2.5f) * k; p.head += new V3(0, 0, -1.5f) * k; break;
+            }
         }
     }
+    /// Kung fu as in a Chinese opera: he snaps from one pose into the next and holds it, whirls around once, and freezes in the last one.
+    static void Opera(float t, ref Pose p, ref Mood m)
+    {
+        t %= Stage; void Strike(ref Pose q, ref Mood o, V3 hip, V3 chest, V3 head, V3 fl, V3 fr, V3 hl, V3 hr, float kneeL, float kneeR) { q.hip = hip; q.chest = chest; q.head = head; q.fl = fl; q.fr = fr; q.hl = hl; q.hr = hr; o.kneeL = kneeL; o.kneeR = kneeR; }
+        p.lift = 1; m.flat = 0; m.frownL = m.frownR = 1; m.browL = m.browR = -0.5f; m.lidL = m.lidR = 0.9f; m.low = 0.06f; m.smile = -0.4f; m.smirk = 0; m.wide = 6; m.teeth = 2; m.blush = 0.8f; m.palmL = m.palmR = 0; m.wind = 0.15f;
+        if (t < 1.1f) { Strike(ref p, ref m, new V3(-1, 0, 25), new V3(-0.5f, 0, 42.5f), new V3(-1, 0, 76), new V3(9.5f, -4.5f, 37.5f), new V3(10.5f, 5, 39.5f), new V3(0, 4, 3), new V3(0, -4, 3), 0, 0); m.gripL = 0.6f; m.gripR = 0.6f; m.open = 0.1f; m.teeth = 1; m.smile = -1.2f; m.wide = 4.6f; }      // arms crossed, feet together, and a look that says: watch
+        else if (t < 2.2f) { Strike(ref p, ref m, new V3(-1, 2, 26), new V3(0, 2, 43), new V3(0, 3, 76), new V3(3, 31, 52), new V3(5, -30, 54), new V3(0, 2, 3), new V3(13, -9, 18), 0, 0.5f); m.gripL = 0; m.gripR = 0; m.palmL = 1.3f; m.palmR = 1.3f; m.tipL = 0.9f; m.tipR = 0.9f; m.open = 0.3f; p.headYaw = -0.5f; m.lookX = -0.7f; }      // on one leg like a crane, the palms far out, and a glance to the side
+        else if (t < 3) { Strike(ref p, ref m, new V3(-1, 0, 15), new V3(1, 0, 32), new V3(3, 0, 65), new V3(17, -9, 34), new V3(18, 9, 30), new V3(3, 16, 3), new V3(3, -16, 3), 1, 1); m.gripL = 1; m.gripR = 1; m.open = 0.12f; m.teeth = 1; m.smile = -1; m.wide = 4.8f; }      // down into the horse stance, with the forearms crossed
+        else if (t < 3.9f) { Strike(ref p, ref m, new V3(-1, 0, 14), new V3(-1, 0, 31), new V3(1, 0, 64.5f), new V3(6, 27, 36), new V3(6, -27, 30), new V3(3, 17, 3), new V3(3, -17, 3), 1, 1); m.gripL = 0; m.gripR = 0; m.palmL = 0.9f; m.palmR = 0.9f; m.tipL = 0.5f; m.tipR = 0.5f; m.open = 0.85f; m.wide = 6.6f; m.smile = 0.2f; m.wind = 0.5f; }      // and they fly apart, with a shout
+        else if (t < 4.95f) { Strike(ref p, ref m, new V3(0, -1, 26), new V3(2, -1, 43), new V3(3, -1, 76), new V3(5, 23, 44), new V3(5, -23, 37), new V3(-13, 13, 15), new V3(1, -1, 3), 0, 0); m.gripL = 0.1f; m.gripR = 0.1f; m.palmL = 0.5f; m.palmR = 0.5f; m.open = 0.4f; m.wind = 0.9f; p.lift = 3; }      // whirls around on one leg, and the other one flies behind
+        else if (t < 6.3f) { Strike(ref p, ref m, new V3(-1, -2, 26), new V3(0, -2, 43), new V3(-1, -3, 76), new V3(10, 31, 47), new V3(7, -32, 69), new V3(13, 9, 18), new V3(0, -2, 3), 0.5f, 0); m.gripL = 0; m.gripR = 0.1f; m.palmL = 1; m.palmR = 1.5f; m.tipL = 1; m.tipR = 0.9f; m.open = 0.42f; p.headYaw = 0.3f; m.lookX = 0.7f; }      // one hand pushes the air away, the other one is above his head, and a knee is up
+        else if (t < 6.9f) { Strike(ref p, ref m, new V3(-2, 0, 20), new V3(-1, 0, 36.5f), new V3(0, 0, 69.5f), new V3(5, 14, 27), new V3(5, -14, 27), new V3(1, 7, 3), new V3(1, -7, 3), 0.3f, 0.3f); m.gripL = 1; m.gripR = 1; m.lidL = 0; m.lidR = 0; m.arch = -1; m.open = 0.1f; m.teeth = 1; m.smile = -0.8f; m.wide = 4.2f; }      // gathers all his strength, with the fists at his waist
+        else { Strike(ref p, ref m, new V3(-1, -5, 14), new V3(2, -3, 30.5f), new V3(4, -2, 63.5f), new V3(16, 25, 39), new V3(-2, -35, 54), new V3(5, 27, 3), new V3(3, -13, 3), 0.15f, 1); m.gripL = 0.9f; m.pointL = 1; m.tipL = 0.9f; m.palmL = 0.3f; m.gripR = 1; m.open = 0.46f; m.wide = 7; m.eyeL = 1.1f; m.eyeR = 1.1f; m.iris = 0.78f; m.lidL = 1; m.lidR = 1; float d = t - 6.9f, shake = sin(d * 17) * (1 - smooth((d - 0.35f) / 0.5f)); p.headYaw = 0.22f * shake; p.headRoll = -0.06f * smooth(d / 0.9f); p.fl.x += 2 * smooth((d - 0.8f) / 0.1f) * (1 - smooth((d - 0.95f) / 0.2f)); }      // and the last pose: low down, one leg far out, one finger up, the other fist high. He shakes his head into it, and glares
+    }
+    /// How long the show takes, and how far he has whirled around in between: once, from 0 to a full circle.
+    public const float Stage = 9.4f;
+    public static float Whirl(float t) => 2 * PI * smooth((t % Stage - 3.9f) / 1.05f);
 
     // ---- his own games
     const float Up = 0.92f, Lead = 0.03f;       // from one kick to the next, and how much earlier the leg starts, because it needs a moment
@@ -202,16 +228,20 @@ static class Moves
         at.x += 23 * ahead * smooth((at.z - 32) / 22);
         float tilt = (n % 2 == 0 ? 0.35f : -0.35f) * sin(q * 2 * PI); if (s < 1.5f) up = new V3(0.1f, tilt, 1).Unit;
     }
-    static void Play(Plaything toy, float t, float now, ref Pose p, ref Mood m)
+    static void Play(Plaything toy, float t, float now, float aside, ref Pose p, ref Mood m)
     {
         switch (toy)
         {
-            case Plaything.pee:         // turns his back on us, and is in front of a jade pot. He looks up, whistles, checks over his shoulder that nobody watches, shivers, and comes back very pleased with himself
+            case Plaything.opera: Opera(t, ref p, ref m); break;
+            case Plaything.soup: Feast(t, now, aside, ref p, ref m); break;
+            case Plaything.club: Smash(t, now, ref p, ref m); break;
+            case Plaything.pee:
             {
-                Pee(t, out float away, out _, out float flow, out float peek, out float shiver); float easy = flow * (1 - peek), shake = sin(t * 48) * shiver, w = sin(t * 1.9f); Smile(ref m);
-                p.fl = V3.Mix(new V3(2, 14.5f, 29), new V3(10.5f, 3.4f, 27), away); p.fr = V3.Mix(new V3(2, -14.5f, 29), new V3(10.5f, -3.4f, 27), away); m.gripL = m.gripR = 0.75f; p.hip += new V3(2.5f * away, 0.5f * shake, 0); p.chest += new V3(-1.5f * away, 0.9f * shake + 0.6f * w * away, 0); p.head += new V3(-3 * away, 1.2f * shake + 1.2f * w * easy, 0.8f * shiver);
-                p.hl += new V3(0, 2.5f, 0) * away; p.hr += new V3(0, -2.5f, 0) * away; p.headPitch = 0.24f * easy; p.headRoll = 0.07f * w * easy; p.headYaw = 1.45f * peek;
-                if (away > 0.5f) { m.lookY = 0.6f * easy; if (peek > 0.4f) { m.lookX = 0.5f; m.browL = m.browR = 0.8f; } else if (shiver > 0.3f) { m.lidL = m.lidR = 0; m.arch = 1; } else { m.wide = 2.2f; m.open = 0.22f; m.teeth = 0; m.smirk = 0; m.lidL = m.lidR = 0.6f; } } else { m.lidL = m.lidR = 0.85f; m.browL = m.browR = 0.8f; p.headPitch = 0.10f; } break;
+                var l = Pee(t); float step = sin(t * 11) * l.trot, still = l.away * (1 - l.trot), w = sin(t * 1.9f) * still; Smile(ref m); m.lidL = m.lidR = 0.6f; m.browL = m.browR = 0.5f;
+                // Off he trots with his back to us, rocking from side to side, and then he stands in front of the pot with both hands at his sash
+                p.hl += new V3(5 * step, 2 * still, 5 * max(0, step)); p.hr += new V3(-5 * step, -2 * still, 5 * max(0, -step)); p.hip.y += 1.5f * step; p.chest.y += 2.2f * step; p.head.y += 3.5f * step; p.headRoll += 0.12f * step;
+                p.fl = V3.Mix(p.fl, new V3(10.5f, 3.4f, 28), l.away); p.fr = V3.Mix(p.fr, new V3(10.5f, -3.4f, 28), l.away); m.gripL = m.gripR = 0.75f; p.hip.x += 2 * still; p.chest += new V3(-1.5f * still, 0.5f * w, 0); p.head += new V3(-2 * still, w, 0); p.headPitch += 0.06f * still; p.headRoll += 0.05f * w;
+                V3 back = new V3(-12 * (1 - l.near) * l.away, -12 * (1 - l.away) * l.pot, 0); p.hip += back; p.chest += back; p.head += back; p.fl += back; p.fr += back; p.hl += back; p.hr += back; break;      // he walks up to it, and never hides it
             }
             case Plaything.juice:
             {
@@ -232,11 +262,6 @@ static class Moves
                 p.fr = at + way * (4 + twirl - 17 * hero); p.fl = at - way * (11 - 6 * twirl - 24 * hero); m.palmL = m.palmR = 0.3f;
                 p.hl = V3.Mix(new V3(-3, 15, 3), p.hl, twirl); p.hr = V3.Mix(new V3(5, -15, 3), p.hr, twirl); p.hip = V3.Mix(new V3(-2, -3 * hit, 19), p.hip, twirl); p.chest = V3.Mix(new V3(1, -7 * hit, 35.5f), p.chest, twirl); p.head = V3.Mix(new V3(3, -8 * hit, 68.5f), p.head, twirl); p.rollX = 0.08f * hit;
                 m.frownL = m.frownR = 0.8f * (1 - wink); m.browL = m.browR = -0.6f + 1.4f * wink; m.lidL = m.lidR = 0.6f; m.low = 0.15f; m.smile = 0.6f + 1.4f * twirl - 1.1f * hero * (1 - wink) + wink; m.open = 0.7f * hit + 0.15f * twirl; m.teeth = 2; m.wide = 5.6f; m.wind = 0.15f + 0.3f * hit; if (wink > 0.5f) { m.lidL = 0; m.arch = 1; m.smirk = 1.2f; } p.headRoll = 0.12f * wink; break;
-            }
-            case Plaything.silk:        // whirls the ribbon beside him, writes an eight into the air, and then it dances around him on its own
-            {
-                float u = t % 9.8f, own = smooth((u - 6.1f) / 0.5f) * (1 - smooth((u - 9.3f) / 0.5f)), w = sin(t * 4.2f); p.fr = V3.Mix(Silk(t, 0), new V3(6, -19, 60 + 2 * w), own); p.fl = V3.Mix(new V3(-1, 22, 44 + 4 * w), new V3(6, 19, 60 - 2 * w), own); m.gripR = 1 - own; m.gripL = 0.1f; m.palmL = 0.8f; m.palmR = 1.4f * own; m.tipL = m.tipR = own;
-                p.hip.y = 2 * w; p.chest.y = 3 * w; p.head += new V3(0, 3 * w, abs(w)); p.headRoll = 0.10f * w; p.hl += new V3(-6 * max(0, w), 2, 5 * max(0, w)); p.hr += new V3(-6 * max(0, -w), -2, 5 * max(0, -w)); m.lidL = m.lidR = 0.85f; m.smile = 2; m.wide = 6; m.open = 0.25f + 0.2f * own; m.teeth = 1; m.browL = m.browR = 0.7f; m.blush = 1.1f; m.lookX = -0.6f * (1 - own); m.lookY = 0.3f; m.wind = 0.25f; if (own > 0.5f) Laugh(ref m, now, 0.35f); break;
             }
             case Plaything.pig:         // rides on the flying pig, one arm in the air. It is a very bumpy ride, so the pig gets a pat at the end
             {
@@ -263,18 +288,84 @@ static class Moves
         float u = t % 9.6f, a = u * 8.5f + 0.7f, k = smooth((u - 2.9f) / 0.35f), n = clamp01((u - 3.3f) / 2.7f) * 3, q = frac(n), stab = u < 3.3f || u > 6 ? 0 : smooth(q / 0.16f) * (1 - smooth((q - 0.45f) / 0.45f)), hero = smooth((u - 6) / 0.4f) * (1 - smooth((u - 9.3f) / 0.3f)); if (u > 9.3f) k *= 1 - smooth((u - 9.3f) / 0.3f);
         V3 twirl = new V3(0.15f, cos(a), sin(a)); at = V3.Mix(new V3(17, -4, 38), new V3(10, -4 - 15 * stab, 35), k); way = V3.Mix(twirl, new V3(0.25f, -0.95f, 0.14f), k).Unit; hot = max(stab, 0.55f * hero); at = V3.Mix(at, new V3(9, 8, 35), hero); way = V3.Mix(way, new V3(0.1f, 0.80f, 0.60f), hero); way = way.Length < 0.05f ? new V3(0, 0, 1) : way.Unit;
     }
-    /// The silk: where the part `k` of it is, 0 in his hand and 1 at the loose end. First circles, then a lying eight, and then a spiral around him.
-    public static V3 Silk(float t, float k)
+    /// A pee break, as in the film: he turns round and trots off with his back to us, stands in front of a big pot that isn't his, spreads out his left hand, and the water runs into it. It shows children what not to do in another home, and nothing else. He is always dressed.
+    public const float PotAt = PI - 0.62f, PotFar = 34;       // the way from him to the pot, on the left of the screen. It stays there when he turns around
+    public struct Break { public float trot, near, pot, away, spread, flow; }
+    public static Break Pee(float t)
     {
-        float u = t % 9.8f, s = t - k * 1.05f, a = s * 6.4f, eight = smooth((u - 3.2f - k * 0.4f) / 0.5f), own = smooth((u - 6.1f - k * 0.3f) / 0.6f) * (1 - smooth((u - 9.3f + 0.2f * k) / 0.45f)), w = 8 + 13 * k;
-        V3 round = new V3(11 + 3 * sin(a * 0.5f), -20 - 17 * k + w * cos(a), 47 + w * sin(a)), lying = new V3(15 + 3 * k, -15 - 14 * k + (10 + 14 * k) * sin(s * 4.2f), 48 + (5 + 8 * k) * sin(s * 8.4f)), spiral = new V3((21 + 2 * sin(u * 3)) * cos(k * 11 - t * 5), (24 + 2 * sin(u * 3)) * sin(k * 11 - t * 5), 8 + 42 * k);
-        return V3.Mix(V3.Mix(round, lying, eight), spiral, own);
+        float u = t % 7.2f, gone = 1 - smooth((u - 6) / 0.35f); return new Break
+        {
+            trot = During(u, 0.3f, 1, 0.2f), near = smooth((u - 0.4f) / 0.7f), pot = smooth(u / 0.4f) * gone, away = smooth((u - 0.1f) / 0.55f) * (1 - smooth((u - 5.8f) / 0.6f)),
+            spread = During(u, 1.6f, 5.4f, 0.35f), flow = smooth((u - 2.3f) / 0.25f) * (1 - smooth((u - 4.9f) / 0.3f)),
+        };
     }
-    /// A pee break: how far he has turned his back on us, how big the pot is, how much runs, whether he looks over his shoulder, and the shiver at the end.
-    public static void Pee(float t, out float away, out float pot, out float flow, out float peek, out float shiver)
+    // ---- a whole pot of soup, as in the second film
+    public const float Meal = 10, Kettle = 17.5f;       // how long it takes, and half the width of the pot
+    /// How far he is: the pot is there, both hands are on it, it is up at his mouth, how far it is tipped, one gulp, how full his stomach is, how far the empty pot has flown, and then he wipes his mouth, pats his stomach, and burps.
+    public struct Supper { public float pot, grab, lift, tip, gulp, full, toss, wipe, pat, burp; }
+    public static Supper Soup(float t)
     {
-        float u = t % 11; away = smooth((u - 0.1f) / 0.6f) * (1 - smooth((u - 8.9f) / 0.6f)); pot = smooth((u - 0.6f) / 0.35f) * (1 - smooth((u - 8.5f) / 0.35f)); shiver = During(u, 7.5f, 8.2f, 0.15f);
-        flow = max(smooth((u - 1.6f) / 0.25f) * (1 - smooth((u - 5.9f) / 0.8f)), 0.6f * max(During(u, 6.8f, 6.95f, 0.1f), During(u, 7.2f, 7.35f, 0.1f))); peek = During(u, 3.5f, 5.3f, 0.3f);
+        float u = t % Meal, gulp = 0, full = 0; for (int n = 0; n < 4; n++) { float q = (u - 2.15f - 0.62f * n) / 0.55f; gulp += sin(clamp01(q) * PI); full += smooth(q - 0.3f) / 4; }
+        return new Supper
+        {
+            pot = smooth(u / 0.35f), grab = smooth((u - 1.05f) / 0.3f) * (1 - smooth((u - 4.85f) / 0.15f)), lift = smooth((u - 1.45f) / 0.5f), tip = 0.5f * smooth((u - 1.5f) / 0.5f) + 1.2f * clamp01((u - 2.1f) / 2.3f), gulp = gulp,
+            full = full * (1 - smooth((u - 8.75f) / 0.8f)), toss = clamp01((u - 4.8f) / 0.8f), wipe = During(u, 5.45f, 6.2f, 0.2f), pat = During(u, 6.4f, 8.4f), burp = During(u, 8.55f, 9.1f, 0.12f),
+        };
+    }
+    /// How far his face is turned to the side to look at us, before he is mirrored.
+    public static float Aside(float heading) { float look = abs(wrapAngle(-PI / 2 - heading)); return min(look, 0.55f) * (1 - smooth((look - 2) / 0.7f)); }
+    static V3 Yaw(V3 v, float a) => new V3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z);
+    /// Where the pot is, and where its opening points: on the ground, at his mouth, and then far over his shoulder.
+    public static void Pan(Supper s, V3 head, float aside, out V3 at, out V3 up)
+    {
+        float c = cos(s.tip), n = sin(s.tip); up = new V3(-n, 0, c); V3 near = new V3(-c, 0, -n); at = V3.Mix(new V3(31, 0, 14.5f), head + Yaw(new V3(22, 0, -9) - up * (0.72f * Kettle) - near * (0.8f * Kettle), 0.6f * aside), s.lift); up = Yaw(up, 0.6f * aside * s.lift);
+        if (s.toss > 0) { float q = s.toss, a = s.tip + 5 * q; at += new V3(-75 * q, -22 * q, 34 * 4 * q * (1 - q) - 25 * q); up = new V3(-sin(a), 0, cos(a)); }
+    }
+    /// Where his hands are on the pot, seen from its middle: at its sides, a little below the handles.
+    public static V3 Hold(V3 up) => up * (0.32f * Kettle) - new V3(0, 0, 0.22f * Kettle);
+    /// Smells the soup, lifts the whole pot, drinks it empty and throws it over his shoulder. Then there is not much room left in his vest.
+    static void Feast(float t, float now, float aside, ref Pose p, ref Mood m)
+    {
+        var s = Soup(t); float u = t % Meal, smell = During(u, 0.35f, 1.15f), drink = s.lift * (1 - smooth((u - 4.8f) / 0.3f)), low = (1 - s.lift) * (1 - smooth((u - 4.7f) / 0.2f)), fat = s.full, shake = sin(t * 13) * s.pat; Smile(ref m);
+        m.belly = fat * (1 + 0.05f * shake + 0.05f * s.gulp); m.lidL = m.lidR = 0.95f; m.browL = m.browR = 0.6f; m.frownL = m.frownR = -0.4f;
+        p.hip += new V3(1.5f * fat, 0, 0); p.hip.z -= 4 * low; p.chest += new V3(10 * low + 1.5f * drink - 2 * fat, 0, -6.5f * low + 1.5f * drink); p.head += new V3(13 * low - 4 * drink - 2 * fat, 1.5f * sin(t * 5) * smell, -8 * low - 2.5f * drink - 1.2f * s.gulp); p.headPitch = -0.1f * low + 0.34f * drink + 0.03f * fat; p.hl += new V3(0, 1.5f + 2 * fat, 0); p.hr -= new V3(0, 1.5f + 2 * fat, 0); p.squash = -0.03f * s.gulp;
+        var held = s; held.toss = 0; Pan(held, p.head, aside, out V3 at, out V3 open); at += Hold(open);
+        p.fl = V3.Mix(p.fl + new V3(10, 3, 12) * low, at + new V3(0, 1.06f * Kettle, 0), s.grab); p.fr = V3.Mix(p.fr + new V3(10, -3, 12) * low, at - new V3(0, 1.06f * Kettle, 0), s.grab); m.gripL = m.gripR = 0.45f + 0.35f * s.grab;
+        m.open = 0.3f * low * (1 - smell); m.teeth = 2; m.smile = 2; m.smirk = 0.2f; if (smell > 0.5f || drink > 0.5f) { m.lidL = m.lidR = 0; m.arch = 1; } m.puff = 0.5f * s.gulp;
+        if (s.toss > 0 && s.toss < 1) { float fling = During(u, 4.8f, 5.2f, 0.15f); p.fr = V3.Mix(p.fr, p.head + new V3(3, -24, -3), fling); p.fl = V3.Mix(p.fl, p.chest + new V3(6, 20, 2), fling); m.gripL = m.gripR = 0.1f; m.open = 0.35f * fling; }
+        if (fat > 0.05f && s.grab < 0.5f)       // both hands on that big round thing
+        {
+            V3 tum = p.hip + new V3(17, 0, 10); p.fl = V3.Mix(p.fl, tum + new V3(2 * max(0, shake), 17 + 3 * max(0, shake), 0), fat * smooth((u - 5.2f) / 0.3f)); p.fr = V3.Mix(p.fr, tum + new V3(2 * max(0, -shake), -17 - 3 * max(0, -shake), 0), fat * smooth((u - 5.2f) / 0.3f)); m.gripL = m.gripR = 0.15f;
+        }
+        p.fr = V3.Mix(p.fr, p.head + Yaw(new V3(25, -11 + 15 * smooth((u - 5.65f) / 0.45f), -7), aside), s.wipe); m.gripR += (0.8f - m.gripR) * s.wipe; p.headRoll += 0.08f * s.wipe;
+        if (s.pat > 0.5f) { Laugh(ref m, now, 0.4f); p.head.z += abs(sin(t * 13)) * 0.8f; p.headRoll += 0.06f * sin(t * 3); }
+        if (s.burp > 0) { p.fr = V3.Mix(p.fr, p.head + Yaw(new V3(25, -9, -8), aside), s.burp); m.gripR = 0.3f; m.lidL = m.lidR = 1; m.eyeL = m.eyeR = 1.08f; m.iris = 0.8f; m.low = 0; m.browL = m.browR = 1.4f; m.wide = 3.2f; m.open = 0.75f * s.burp; m.teeth = 0; m.smile = 0; m.smirk = 0; m.blush = 1.5f; p.head.z += 2 * s.burp; }
+    }
+
+    // ---- the big wooden club: on his shoulder, twice on the ground, and then he leans on it
+    public const float Tip = 70;       // from the place where he holds it to its end
+    static float Phase(float u, float from, float to) => smooth((u - from) / (to - from));
+    /// How far he is with it: up beside his head, on the ground, and upright beside him. He heaves it up three times: for two blows, and to put it back on his shoulder.
+    static void Swing(float u, out float raise, out float down, out float stand)
+    {
+        float up = Phase(u, 4.15f, 4.7f) - Phase(u, 4.9f, 5.03f) - Phase(u, 3.5f, 3.63f), rise = Phase(u, 5.6f, 6.2f), last = Phase(u, 8.6f, 9.1f); raise = clamp01(Phase(u, 2.5f, 3.1f) + up + last - Phase(u, 9.1f, 9.6f)); down = clamp01(-up - rise); stand = rise - last;
+    }
+    /// Where his hand is, which way its thick end points, how far his hand slides towards it, and the time since it hit the ground, or below 0.
+    public static void Club(float t, out V3 at, out V3 way, out float slide, out float hit)
+    {
+        float u = t % 9.8f, last = Phase(u, 8.6f, 9.1f), back = Phase(u, 9.1f, 9.6f), rest = 1 - Phase(u, 2.5f, 3.1f) + back; Swing(u, out float raise, out float down, out float stand);      // rest: how far it lies on his shoulder. It goes there around the back of his head, and never in front of his face
+        float a = (132 + 28 * sin(PI * rest) - 14 * (1 - rest + back) + 136 * (Phase(u, 4.15f, 4.7f) - Phase(u, 3.5f, 3.63f) - Phase(u, 4.9f, 5.03f)) - 72 * Phase(u, 5.6f, 6.2f) + 208 * last + 14 * back) * PI / 180, y = 0.82f * rest - 0.38f * raise - 0.75f * sin(PI * last), c = (float)Math.Sqrt(1 - y * y); way = new V3(cos(a) * c, y, sin(a) * c);
+        at = new V3(11, -17, 45 + 0.6f * sin(t * 4)) * rest + new V3(12, -20, 56) * raise - new V3(0, 11 * sin(PI * raise), 0) + new V3(17, 0, 30) * down + new V3(14, -28, 57) * stand + new V3(0, 0, 11 * sin(PI * stand)); slide = 13 * stand; hit = u > 3.6f && u < 4.5f ? u - 3.6f : u > 5 && u < 5.9f ? u - 5 : -1;
+    }
+    static void Smash(float t, float now, ref Pose p, ref Mood m)
+    {
+        Club(t, out V3 at, out V3 way, out _, out float hit); float u = t % 9.8f; Swing(u, out float raise, out float down, out float stand); float both = clamp01(raise + down), heavy = sin(t * 9) * raise, wink = During(u, 7.1f, 8, 0.15f);
+        m.frownL = m.frownR = 0.95f; m.browL = m.browR = -0.55f; m.lidL = m.lidR = 0.68f; m.low = 0.2f; m.open = 0.32f; m.teeth = 3; m.wide = 8.6f; m.smile = 2; m.smirk = 0.5f; m.blush = 0.9f; m.gripR = 1; m.gripL = 0.9f; m.palmR = 0.3f;
+        p.fr = at; p.fl = V3.Mix(p.chest + new V3(3, 14, -14), at - way * 5.5f, both); p.headRoll = -0.08f * (1 - both) * (1 - stand);
+        p.hl += new V3(-1, 4, 0); p.hr += new V3(2, -4, 0); p.hip += new V3(-1 * raise - 1 * down, 1.5f * heavy, -1.5f - 6 * down - 3.5f * raise); p.chest += new V3(-2 * raise + 7 * down, 2 * heavy - 3 * raise, -1 - 8.5f * down - 3.5f * raise); p.head += new V3(-4 * raise + 13 * down, 3.5f * heavy, -1 - 11 * down - 4.5f * raise); p.headPitch = 0.16f * raise - 0.1f * down; p.rollX = 0.04f * heavy;
+        if (raise > 0.5f) { m.lidL = m.lidR = 1; m.low = 0; m.iris = 0.78f; m.lookY = 0.6f; m.browL = m.browR = 0.6f; m.frownL = m.frownR = -0.2f; m.wide = 5.6f; m.open = 0.3f; m.smile = -0.3f; m.teeth = 2; }      // it is a little too heavy for him
+        if (down > 0.5f) { m.open = hit >= 0 ? 0.95f : 0.4f; m.wide = 7.4f; m.smile = 0.8f; m.wind = 0.4f; if (hit >= 0) { float q = clamp01(hit / 0.5f); p.lift += 9 * sin(q * PI) * (1 - q); p.squash = -0.09f * (1 - q); } }
+        if (stand > 0.01f) { p.hip.y -= 2 * stand; p.chest.y -= 5 * stand; p.head.y -= 7 * stand; p.headRoll -= 0.13f * stand; p.hl = V3.Mix(p.hl, new V3(4, -13, 3), stand); p.fl = V3.Mix(p.fl, new V3(5, 13.5f, 29), stand); m.palmR += (0 - m.palmR) * stand; if (wink > 0.5f) { m.lidL = 0; m.arch = 1; m.smirk = 1.1f; } }
     }
     /// The ride: how high the pig jumps, how its ears beat, how it leans, and how glad it is about being patted.
     public static void Ride(float t, out float hop, out float flap, out float tilt, out float glad)
@@ -291,7 +382,7 @@ static class Moves
     static void Dine(ref Pose p, ref Mood m, float t, float now)
     {
         Toys.Eat(t, out float bite, out float left); float chew = sin(t * 17), full = During(t, 4.3f, 5.4f), up = 1 - smooth((t - 0.85f) / 0.2f);
-        if (t < 1.35f) { p.fr = new V3(9, -13, 60 - 6 * smooth((t - 0.95f) / 0.2f)); p.headPitch = 0.3f * up; m.lookY = up; m.lidL = m.lidR = 0.95f; m.open = 0.55f; m.smile = 2; m.teeth = 1; m.browL = m.browR = 1.3f; m.gripR = t < 0.93f ? 0 : 0.95f; p.squash = -0.06f * During(t, 0.95f, 1.1f, 0.1f); return; }
+        if (t < 1.35f) { p.fr = p.chest + new V3(17, -9, 6 - 4 * smooth((t - 0.95f) / 0.2f)); p.fl = p.chest + new V3(15, 9, -3); p.headPitch = 0.3f * up; m.lookY = up; m.lidL = m.lidR = 0.95f; m.open = 0.55f; m.smile = 2; m.teeth = 1; m.browL = m.browR = 1.3f; m.gripR = t < 0.93f ? 0 : 0.95f; m.gripL = 0; p.squash = -0.06f * During(t, 0.95f, 1.1f, 0.1f); return; }
         p.fr = p.chest + new V3(14, -6, 2.5f); p.fl = p.chest + new V3(9, 8, -11); m.gripR = 0.95f; m.gripL = 0.4f; p.headRoll = 0.05f * sin(t * 1.9f) + 0.1f * full; p.head += new V3(1.5f * bite, -1.2f * bite, -1.2f * bite + 0.5f * chew * (bite + full));
         m.open = 0.62f * bite * bite + 0.05f * full; m.teeth = 2; m.wide = 5.2f; m.smile = 1.2f + 1.2f * full; m.puff = 0.45f * clamp01((t - 2.3f) * 3) * (1 - full) * (0.7f + 0.3f * chew); m.blush = 1 + 0.6f * full; m.browL = m.browR = 0.6f; m.lidL = m.lidR = full > 0.5f || t > 2.4f && bite < 0.3f && left > 0.02f ? 0 : 0.85f; m.arch = 1; m.low = 0.15f;
         if (full > 0) { p.fr = V3.Mix(p.fr, new V3(9, -15, 58), full); p.fl = V3.Mix(p.fl, new V3(9, 15, 58), full); m.gripL = 0.9f; p.lift += 4 * full * abs(sin(t * 7)); if (full > 0.5f) Laugh(ref m, t, 0.45f); else m.open = 0.45f * full; }

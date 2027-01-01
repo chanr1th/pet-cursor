@@ -38,9 +38,9 @@ More: [Characters](docs/features/characters.md)
 
 ### And one human: NeZha
 
-![Nezha's eight funny faces, with their numbers](docs/nezha.png)
+![Nezha's nine funny faces, with their numbers](docs/nezha.png)
 
-He flies after your mouse on two burning wheels, and makes funny faces when there is nothing to do. While you are away he kicks a shuttlecock, twirls his spear or rides on a flying pig. His treat is a stick of candied haws. You find him in the list **Other**.
+He flies after your mouse on two burning wheels, and makes funny faces when there is nothing to do. While you are away he kicks a shuttlecock, twirls his spear, swings a big wooden club, rides on a flying pig, or drinks a whole pot of soup until his stomach is round. His treat is a stick of candied haws. You find him in the list **Other**.
 
 More: [Human characters](docs/features/human-characters.md)
 

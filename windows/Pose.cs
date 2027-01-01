@@ -91,8 +91,9 @@ sealed class Animator
     bool human; public Mood mood = Mood.Rest; Mood feel, wish;      // people have a face and hands, which change like joints do
     /// People don't move like animals. Whoever comes next begins at rest.
     public bool person { get => human; set { if (human == value) return; human = value; pose = human ? Moves.Stand : Pose.Rest; motion = default; mood = Mood.Rest; feel = default; fun = Fun.none; } }
-    public Fun fun = Fun.none, only = Fun.none; public float funTime; Fun lastFun; float nextFun = 3;      // what a person does to pass the time
-    public bool blink => time > blinkAt;
+    public Fun fun = Fun.none, only = Fun.none; public float funTime; Fun lastFun; float nextFun = 3;      // what it does to pass the time. Only people take turns with it, and pets when somebody asks
+    bool posing => !human && only != Fun.none;      // a pet shows one idle action, and leaves out the others
+    public bool blink => posing ? fun == Fun.blink : time > blinkAt;
     public Prop prop => new Prop { what = toy, t = toyTime, show = toyShow, fed = fed };
 
     public bool finished => act.Duration() is float d && t >= d;
@@ -107,14 +108,16 @@ sealed class Animator
         else if (a == Act.meow || a == Act.purr) motion.squash += 1.8f;
         else if (a == Act.bothPaws) motion.squash += 2.4f;
         else if (a == Act.stretch || a == Act.wake) motion.squash += 1;
-        act = a; t = 0; only = Fun.none;
+        act = a; t = 0; only = Fun.none; if (!human) fun = Fun.none;
         if (a == Act.roll) rollAngle = 0;
         if (a == Act.play) { toy = toys.Pick(suits); fed = false; } else if (a == Act.treat) { fed = true; toyShow = 0; }
         if (human && a == Act.idle && restart) { fun = Fun.none; nextFun = 0; }       // asked for in the settings: the next one, right away
     }
-    /// Does one of his idle actions again and again, until he is asked for something else.
-    public void show(Fun f) { play(Act.idle, true); only = f; }
-    public void seek(float x) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); mood = wish; motion = default; feel = default; fun = Fun.none; flapL = flapR = default; back = behind; spun = spin; }
+    /// Does one of its idle actions again and again, until it is asked for something else.
+    public void show(Fun f) { play(Act.idle, true); only = f; nextFun = 0; }
+    public void seek(float x) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); mood = wish; motion = default; feel = default; fun = Fun.none; flapL = flapR = default; back = stage ? wrapAngle(Moves.Whirl(x)) : behind; spun = spin; }
+    /// His kung fu show, while somebody is away.
+    bool stage => human && act == Act.play && toy == Plaything.opera;
 
     public void step(float dt)
     {
@@ -123,8 +126,8 @@ sealed class Animator
         if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws) && t > 0.16f) t = 0.16f; else t += dt;
         if (act.Duration() is float d && t > d) t = d;
         if (busy) toyTime = t;
-        rest = resting ? rest + dt : 0; if (human) amuse(dt);
-        back += (behind - back) * (1 - (float)Math.Exp(-10 * dt));
+        rest = resting ? rest + dt : 0; if (human || posing) amuse(dt);
+        float whirl = stage ? Moves.Whirl(t) : 0; if (whirl > 0 && whirl < 2 * PI) back = wrapAngle(whirl); else back += (behind - back) * (1 - (float)Math.Exp(-10 * dt));       // when something stops him halfway, he turns back
         toyShow += ((busy ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(busy ? 9 : 16) * dt));
         phase = frac(phase + gait * dt);
         if (act == Act.roll) rollAngle += rollSpeed * dt;
@@ -138,6 +141,7 @@ sealed class Animator
             case Act.sleep: case Act.sit: case Act.loading: rate = 11; break;
             case Act.play: case Act.treat: rate = 24; break;
         }
+        if (stage) rate = 19;       // snappy, but not hasty
         // Whole-body rotations wrap, so unwind them before blending back.
         if (act != Act.roll && abs(pose.rollY) > PI) { pose.rollY = wrapAngle(pose.rollY); motion.rollY = 0; }
         var goal = target();
@@ -154,7 +158,7 @@ sealed class Animator
         if (!resting) { fun = Fun.none; nextFun = 3; return; }
         if (fun != Fun.none) { funTime += dt; if (funTime < fun.Length()) return; fun = Fun.none; nextFun = rest + (only != Fun.none ? 0.9f : (float)random(3, 6)); }
         if (rest < nextFun) return;
-        fun = lastFun = only != Fun.none ? only : (Fun)((int)lastFun % (Enum.GetValues(typeof(Fun)).Length - 1) + 1); funTime = 0; nextFun = float.MaxValue;
+        fun = lastFun = only != Fun.none ? only : (Fun)((int)lastFun % (int)Fun.shy + 1); funTime = 0; nextFun = float.MaxValue;
     }
 
     /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
@@ -191,7 +195,7 @@ sealed class Animator
     /// Extra turn on top of the heading (spinning, turning while purring).
     public float spin => act == Act.purr ? smooth(t / 2) * 2 * PI : act == Act.fall ? smooth(t / 0.8f) * 4 * PI : back;
     /// How far he turns away for something that is nobody's business: until we see him from behind and a little from the side, with his left arm free.
-    float behind { get { if (!human || act != Act.play || toy != Plaything.pee) return 0; Moves.Pee(t, out float away, out _, out _, out _, out _); return wrapAngle(0.62f - heading) * away; } }
+    float behind { get { if (!human || act != Act.play || toy != Plaything.pee) return 0; return wrapAngle(Moves.PotAt - heading) * Moves.Pee(t).away; } }
     float viewSide => cos(heading) <= 0 ? 1 : -1;
 
     V3 foot(float p, float amp, float lift) {
@@ -290,8 +294,8 @@ sealed class Animator
             p.headYaw += bend * 0.35f; p.headRoll -= bend * 0.16f; p.head.y += bend * 3; p.hip.y -= bend * 2;
         }
         if (act == Act.idle || act == Act.sit || act == Act.walk || act == Act.loading || act == Act.play) {
-            if (time > blinkAt) { p.eyeOpen = 0; }
-            if (time > twitchAt) { p.earBack += 0.3f; }
+            if (blink) { p.eyeOpen = 0; }
+            if (posing ? fun == Fun.ears : time > twitchAt) { p.earBack += 0.3f; }
         }
         if (resting) linger(ref p); else if (act == Act.walk || act == Act.run) p.pant = during(time % 9, 7, 8.1f);
         return p;
@@ -300,7 +304,7 @@ sealed class Animator
     static float during(float x, float from, float to) => smooth((x - from) / 0.15f) * (1 - smooth((x - to) / 0.15f));
     /// What a pug does when nothing happens: a sticky thread of drool sinks towards the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
     void linger(ref Pose p) {
-        float r = rest % 12.5f, sink = clamp01((r - 1.4f) / 2.9f), left = 1;
+        float r = !posing ? rest % 12.5f : fun == Fun.drool ? 0.9f + funTime : fun == Fun.pant ? 5.9f + funTime : 0, sink = clamp01((r - 1.4f) / 2.9f), left = 1;
         for (int n = 0; n < 3; n++) { float q = (r - 4.6f) / 0.38f - n; left -= 0.34f * smooth(q * 1.5f); if (q > 0 && q < 1) p.slurp = sin(q * PI); }
         p.drool = (0.07f * smooth((r - 0.9f) / 0.5f) + 0.93f * sink * (0.35f + 0.65f * sink)) * max(0, left);
         p.pant = during(r, 6, 6.4f) + during(r, 7.4f, 10);

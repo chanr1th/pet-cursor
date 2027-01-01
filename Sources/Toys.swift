@@ -3,7 +3,7 @@ import simd
 
 /// What the character plays with when it is left alone.
 enum Plaything: String, CaseIterable, Identifiable {
-    case none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, silk, pig, pee
+    case none, any, yarn, mouse, feather, laser, fish, bone, bamboo, ball, juice, bored, shuttlecock, spear, pig, pee, opera, soup, club
     var id: String { rawValue }
     var label: String { L("toy.\(rawValue)") }
     /// Everything that pets have. People have their own games.
@@ -17,7 +17,7 @@ enum Plaything: String, CaseIterable, Identifiable {
         case .bunny: return [.ball, .yarn, .juice, .bored]
         case .bear: return [.fish, .ball, .juice, .bored]
         case .picture: return real
-        case .person: return [.shuttlecock, .spear, .silk, .pig, .pee, .juice, .bored]
+        case .person: return [.shuttlecock, .spear, .club, .pig, .soup, .opera, .pee, .juice, .bored]
         }
     }
     /// What suits one character: a panda is a bear, but it would rather have bamboo.

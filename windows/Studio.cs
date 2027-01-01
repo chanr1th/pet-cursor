@@ -60,7 +60,7 @@ sealed class Studio : Window
     readonly ScrollViewer shelf = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled }, panel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     readonly PlaySwitch power; readonly Button bone, delete; readonly Button[] tabs = new Button[Tabs.Length]; readonly Border card; readonly Popup talk = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; DateTime hushed; readonly Popup more = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, Placement = PlacementMode.Bottom }; readonly Button other; readonly TextBlock chosen; readonly Border rest; DateTime folded; readonly List<Button> looks = new List<Button>(), kinds = new List<Button>();
     static readonly string[,] Names = { { "edit.coat", "coat" }, { "edit.face", "pupilSize" }, { "edit.shape", "ears" }, { "edit.extras", "extras" }, { "edit.sticker", "edge" }, { "tab.cursor", "size" } }; static readonly int[] Tabs = { 0, 1, 2, 3, 4, 5 };
-    readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>(); readonly Dictionary<Fun, Button> funs = new Dictionary<Fun, Button>(); readonly TextBlock funTitle = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }; readonly StackPanel idles = new StackPanel { Margin = new Thickness(0, 6, 0, 0) }; readonly Ellipse floor; readonly Grid top; bool? human;
+    readonly Dictionary<Act, Button> moves = new Dictionary<Act, Button>(); readonly Ellipse floor; bool? human;
     WriteableBitmap frame; Surface canvas; TimeSpan last; string shown = "", listed = "", form = "", hello = ""; Button globe; readonly DispatcherTimer sign = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) }; readonly TextBlock turn; readonly List<Button> pills = new List<Button>(); readonly List<Action> words = new List<Action>();
 
     public Studio(Model m, int firstTab = 0)
@@ -111,13 +111,10 @@ sealed class Studio : Window
         bone = Pill("stage.bones", () => { bones = !bones; Colours(); });
         var corner = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
         turn = new TextBlock { FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }; words.Add(() => turn.Text = L("stage.turn")); corner.Children.Add(turn); corner.Children.Add(bone);
-        top = new Grid { Height = 326 }; view.VerticalAlignment = VerticalAlignment.Bottom; top.Children.Add(view); top.Children.Add(corner);
+        var top = new Grid { Height = 326 }; view.VerticalAlignment = VerticalAlignment.Bottom; top.Children.Add(view); top.Children.Add(corner);
         var wrap = new Rows { Margin = new Thickness(0, 12, 0, 0) };
         foreach (Act a in Enum.GetValues(typeof(Act))) { var b = Pill("", () => { Play(a); if (a != Act.treat) model.Sound(a); }); b.Margin = new Thickness(3); moves[a] = b; pills.Add(b); wrap.Children.Add(b); }
         var left = new StackPanel(); left.Children.Add(top); left.Children.Add(wrap);
-        // What a person does while nothing happens, each one on its own. The numbers are those of the picture in the docs
-        var own = new Rows { Margin = new Thickness(0, 2, 0, 0) }; idles.Children.Add(funTitle); idles.Children.Add(own); left.Children.Add(idles);
-        foreach (Fun f in Enum.GetValues(typeof(Fun))) if (f != Fun.none) { var b = Pill("", () => { act = Act.idle; anim.show(f); Colours(); }); b.Margin = new Thickness(3); funs[f] = b; pills.Add(b); own.Children.Add(b); }
 
         // Style and cursor settings
         var row = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 0, -3, 8) };
@@ -205,12 +202,12 @@ sealed class Studio : Window
         var d = new Microsoft.Win32.SaveFileDialog { FileName = "my-language.json", Filter = "JSON|*.json" }; if (d.ShowDialog(this) != true) return;
         Try(() => { System.IO.File.WriteAllText(d.FileName, Lang.Template()); System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + d.FileName + "\""); Tell(L("language.created")); });
     }
-    public void Play(Act a) { act = a; if (a == Act.play) { anim.suits = Toys.Of(model.Current); anim.toys = model.Game; } anim.play(a, true); Colours(); }
+    public void Play(Act a) { act = a; if (a == Act.play) { anim.suits = Toys.Of(model.Current); anim.toys = model.Game; } anim.play(a, true); Colours(); if (tab == 5 && updates.Count > 0) Fill(); }
     /// The chosen design colours the whole window.
     void Colours()
     {
-        Background = Page; turn.Foreground = funTitle.Foreground = Soft;
-        foreach (var p in pills) { bool on = p == (anim.only == Fun.none ? moves[act] : funs[anim.only]) || bones && p == bone; p.Background = on ? Gold : Card; p.Foreground = on ? Ink : Dark; }
+        Background = Page; turn.Foreground = Soft;
+        foreach (var p in pills) { bool on = anim.only == Fun.none && p == moves[act] || bones && p == bone; p.Background = on ? Gold : Card; p.Foreground = on ? Ink : Dark; }
     }
     void Tab(int i) { tab = i; form = ""; Fill(); panel.ScrollToTop(); }
 
@@ -232,8 +229,9 @@ sealed class Studio : Window
     const float Raise = 27;
     void Stand()
     {
-        bool h = model.Current.Human; if (human == h) return; human = anim.person = h; top.Height = h ? 312 : 326;      // room for the idle actions below
-        if (anim.only != Fun.none) Play(Act.idle); anim.heading = h ? -2 : -2.3f; if (act != Act.idle) Play(act);
+        if (anim.only != Fun.none && !Moves.Idle(model.Current).Contains(anim.only)) Play(Act.idle);      // somebody else, who does not do that
+        bool h = model.Current.Human; if (human == h) return; human = anim.person = h;
+        anim.heading = h ? -2 : -2.3f; if (act != Act.idle) Play(act);
         floor.Width = h ? 180 : 300; floor.Height = h ? 75 : 126; Canvas.SetLeft(floor, h ? 128 : 68); Canvas.SetTop(floor, h ? 249 : 174);
     }
 
@@ -268,7 +266,7 @@ sealed class Studio : Window
 
     void Refresh()
     {
-        var s = model.Current; Stand(); foreach (var m in moves) m.Value.Content = s.Text("move." + m.Key); foreach (var f in funs) f.Value.Content = (int)f.Key + ". " + L("fun." + f.Key); funTitle.Text = L("fun.title"); idles.Visibility = s.Human ? Visibility.Visible : Visibility.Collapsed; power.IsChecked = model.set.enabled; power.Words.Text = L(model.set.enabled ? "state.on" : "state.off"); power.Redraw();
+        var s = model.Current; Stand(); foreach (var m in moves) m.Value.Content = s.Text("move." + m.Key); power.IsChecked = model.set.enabled; power.Words.Text = L(model.set.enabled ? "state.on" : "state.off"); power.Redraw();
         foreach (var b in looks) { bool on = (string)b.Tag == "yarn" == Toy.Yarn(model); var f = (Border)b.Content; f.Background = on ? Brushes.White : Brushes.Transparent; f.Child.InvalidateVisual(); AutomationProperties.SetName(b, L("look.title") + ": " + L("look." + b.Tag)); AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); }
         foreach (var b in kinds) { Mark(b, false); AutomationProperties.SetItemStatus(b, (Animal)b.Tag == s.animal ? L("state.on") : ""); }
         string hi = s.Greets(Lang.Now); if (hello != hi) { hello = hi; globe.Content = Hello(hi, Lang.Now.name); }
@@ -304,7 +302,7 @@ sealed class Studio : Window
         var s = model.Current;
         bool pic = s.animal == Animal.picture; int open = pic && tab > 0 && tab < 4 ? 0 : tab; card.Background = Toy.B(Toy.Card(model));
         for (int i = 0; i < tabs.Length; i++) { var b = (Border)tabs[i].Content; b.Background = Toy.B(i == open ? Toy.Accent(model) : Toy.Card(model)); b.Child.InvalidateVisual(); tabs[i].Visibility = pic && i > 0 && i < 4 ? Visibility.Collapsed : Visibility.Visible; string name = s.Text(Names[i, 0]); tabs[i].ToolTip = name; AutomationProperties.SetName(tabs[i], name); AutomationProperties.SetItemStatus(tabs[i], i == open ? L("state.on") : ""); }
-        string need = open == 5 ? $"cursor {model.set.look} {s.animal} {s.Panda} {(s.Human ? s.Key : "")}" : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
+        string need = open == 5 ? $"cursor {model.set.look} {s.animal} {s.Panda} {s.Pug} {(s.Human ? s.Key : "")}" : $"{open} {model.set.look} {s.animal} {s.pattern == Pattern.solid} {s.accessory == Accessory.none}";
         if (need != form)
         {
             string was = Keyboard.FocusedElement is FrameworkElement k && side.IsAncestorOf(k) ? AutomationProperties.GetName(k) : ""; form = need; side.Children.Clear(); updates.Clear();
@@ -408,7 +406,7 @@ sealed class Studio : Window
         else if (open == 3)
         {
             var wears = Skin.Wears(s.animal); Pick(L("edit.wearing"), wears.Select(x => L("wear." + x)).ToArray(), x => Array.IndexOf(wears, x.accessory), (x, i) => x.accessory = wears[i]);
-            if (s.accessory != Accessory.none && s.accessory != Accessory.ring) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
+            if (s.accessory != Accessory.none && s.accessory != Accessory.ring && s.accessory != Accessory.silk) Tint(L("edit.itsColour"), x => x.accessoryColor, (x, v) => x.accessoryColor = v);
         }
         else
         {
@@ -440,7 +438,7 @@ sealed class Studio : Window
         var c = model.set; PlaySlider vol = null; var kinds = new List<PlaySwitch>(); PlaySwitch dot = null; FrameworkElement kind = null; void Dots() { dot.IsEnabled = c.hidePointer; kind.IsEnabled = c.hidePointer && c.showDot; kind.Opacity = kind.IsEnabled ? 1 : 0.45; }
         PlaySlider Level(string t, string bit, double lo, double hi, Func<double> get, Action<double> put) => Slide(t, bit, lo, hi, s => get(), v => { put(v); model.SaveSoon(); });
         void Line() => side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 4, 0, 12) });
-        Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Line(); ToyTiles(); Line();
+        Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Line(); ToyTiles(); IdleTiles(); Line();
         Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; Dots(); model.SaveSoon(); });
         dot = Check(L("cursor.dot"), () => c.showDot, v => { c.showDot = v; Dots(); model.SaveSoon(); }); kind = DotTiles(); updates.Add(s => Dots());
         Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
@@ -458,10 +456,11 @@ sealed class Studio : Window
     }
 
     /// One choice with a picture above its name.
+    /// Without a picture it is only a word.
     void Tile(Panel grid, string title, string name, System.Drawing.Bitmap pic, Func<bool> chosen, Action a)
     {
-        var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); p.Children.Add(new Image { Source = Source(pic), Width = 46, Height = 46 }); p.Children.Add(l);
-        var f = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(3, 4, 3, 5), Child = p }; var b = Bare(f, () => { a(); Fill(); }); b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, title + ": " + name); grid.Children.Add(b);
+        var l = new TextBlock { Text = name, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }; var p = new StackPanel(); if (pic != null) p.Children.Add(new Image { Source = Source(pic), Width = 46, Height = 46 }); else { l.FontSize = 11.5; p.VerticalAlignment = VerticalAlignment.Center; }
+        p.Children.Add(l); var f = new Border { CornerRadius = new CornerRadius(10), Padding = pic != null ? new Thickness(3, 4, 3, 5) : new Thickness(4, 8, 4, 9), Child = p }; var b = Bare(f, () => { a(); Fill(); }); b.Tag = "tile"; b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, title + ": " + name); grid.Children.Add(b);
         updates.Add(s => { bool on = chosen(); f.Background = Toy.B(on ? Toy.Accent(model) : Toy.Tile(model)); l.Foreground = on ? Ink : Dark; l.FontWeight = on ? FontWeights.Bold : FontWeights.Normal; AutomationProperties.SetItemStatus(b, on ? L("state.on") : ""); });
     }
     /// What marks the place where you click: a dark dot, or the light of a laser. A person has the tip of a spear instead.
@@ -480,6 +479,13 @@ sealed class Studio : Window
         var grid = new UniformGrid { Columns = 3 }; var s = model.Current; string title = s.Text("toy.title");
         foreach (var k in new[] { Plaything.none, Plaything.any }.Concat(Toys.Of(s))) Tile(grid, title, L("toy." + k), Toys.Picture(k, 92, s), () => model.Game == k, () => { model.Game = k; if (k != Plaything.none) Play(Act.play); });     // show it at once
         Row(title, grid); grid.Margin = new Thickness(0, 0, -6, 6); Note(L("toy.note"));
+    }
+    /// What it does by itself while nothing happens. A click shows one of them in the preview. The numbers of a person are those of the picture in the docs.
+    void IdleTiles()
+    {
+        var all = Moves.Idle(model.Current); if (all.Length == 0) return; var grid = new UniformGrid { Columns = 3 }; string title = L("fun.title");
+        for (int i = 0; i < all.Length; i++) { var f = all[i]; Tile(grid, title, i + 1 + ". " + L("fun." + f), null, () => anim.only == f, () => { act = Act.idle; anim.show(f); Colours(); }); }
+        Row(title, grid); grid.Margin = new Thickness(0, 0, -6, 6);
     }
 
     /// For the tests: a picture of the window's contents.
@@ -524,13 +530,20 @@ sealed class Studio : Window
         foreach (var x in all.OfType<Button>()) if ((x.Tag as string) == "tile") { x.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); n++; }
         return n;
     }
-    /// Whether the last button of the idle actions is inside the space above the styles.
-    public bool IdleFits { get { var box = (FrameworkElement)((FrameworkElement)idles.Parent).Parent; return funs.Values.All(b => b.TranslatePoint(new Point(0, b.ActualHeight), box).Y <= box.ActualHeight + 0.5); } }
-    public int PressIdle() { int n = 0; foreach (var f in funs) { f.Value.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); if (f.Value.IsVisible && anim.only == f.Key) n++; } return n; }
+    Button[] IdleButtons() { if (tab != 5) Tab(5); UpdateLayout(); return Inside(side).OfType<Button>().Where(b => AutomationProperties.GetName(b).StartsWith(L("fun.title") + ": ")).ToArray(); }
+    /// For the tests: shows the idle actions in the last tab, presses them all, and counts those that are shown, chosen and without a picture.
+    public int PressIdle()
+    {
+        int n = 0; var all = IdleButtons(); var own = Moves.Idle(model.Current); if (all.Length != own.Length) return -all.Length;
+        for (int i = 0; i < all.Length; i++) { all[i].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); if (anim.only == own[i] && all.Count(b => AutomationProperties.GetItemStatus(b) != "") == 1 && !Inside(all[i]).OfType<Image>().Any()) n++; }
+        if (all.Length > 0) { panel.UpdateLayout(); panel.ScrollToVerticalOffset(panel.VerticalOffset + all[0].TranslatePoint(new Point(0, -60), panel).Y); } return n;
+    }
+    /// Whether every word on them is as wide as its tile, or less.
+    public bool IdleFits => IdleButtons().All(b => { var l = Inside(b).OfType<TextBlock>().First(); var w = new TextBlock { Text = l.Text, FontSize = l.FontSize, FontFamily = l.FontFamily, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap }; w.Measure(new Size(l.ActualWidth, 999)); return l.ActualWidth > 0 && w.DesiredSize.Height < 54 && l.Text.Split(' ').All(x => { var o = new TextBlock { Text = x, FontSize = l.FontSize, FontFamily = l.FontFamily, FontWeight = FontWeights.Bold }; o.Measure(new Size(999, 999)); return Lang.Now.id == "km" || Lang.Now.id == "zh-Hans" || o.DesiredSize.Width <= ((FrameworkElement)l.Parent).ActualWidth + 1; }); });
     public IEnumerable<string> ClickEverything()     // for the tests: presses every move, tab, kind of pet and style
     {
         void Press(Button b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        foreach (var m in moves) { Press(m.Value); yield return "move " + m.Key; } if (model.Current.Human) foreach (var f in funs) { Press(f.Value); yield return "fun " + f.Key; }
+        foreach (var m in moves) { Press(m.Value); yield return "move " + m.Key; }
         for (int i = 0; i < tabs.Length; i++) { Press(tabs[i]); yield return i == 5 ? "cursor tab" : "tab " + i; } foreach (var b in looks) { Press(b); yield return "look " + b.Tag; } Press(looks[0]); Press(tabs[0]); Press(bone); yield return "bones on"; Press(bone); yield return "bones off";
         Press(moves[Act.play]); foreach (var k in kinds) { Press(k); yield return "kind " + k.Tag; for (int i = 0; i < gallery.Children.Count; i++) { Press((Button)gallery.Children[i]); yield return "style " + model.Current.name; } }
     }

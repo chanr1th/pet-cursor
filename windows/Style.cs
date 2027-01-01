@@ -8,7 +8,7 @@ using System.Reflection;
 enum Animal { cat, fox, bunny, bear, dog, picture, person }
 enum Pattern { solid, tabby, tuxedo, patches, points, spots }
 /// `ring`, the Qiankun Ring, is only for people. It stays at the end, so that the lists of the pets can leave it out.
-enum Accessory { none, collar, bow, santa, glasses, sunglasses, birthday, ring }
+enum Accessory { none, collar, bow, santa, glasses, sunglasses, birthday, ring, silk }
 
 /// Everything that makes one character look different from another. Colours are "RRGGBB".
 sealed class Style
@@ -41,7 +41,7 @@ sealed class Style
 
     public static string[] PatternLabels => Enum.GetNames(typeof(Pattern)).Select(n => Lang.L("pattern." + n)).ToArray();
     /// What this kind of character can wear. A collar with a bell and a bow are for pets, and the Qiankun Ring is for people.
-    public static Accessory[] Wears(Animal a) => ((Accessory[])Enum.GetValues(typeof(Accessory))).Where(x => a == Animal.person ? x != Accessory.collar && x != Accessory.bow : x != Accessory.ring).ToArray();
+    public static Accessory[] Wears(Animal a) => ((Accessory[])Enum.GetValues(typeof(Accessory))).Where(x => a == Animal.person ? x != Accessory.collar && x != Accessory.bow : x != Accessory.ring && x != Accessory.silk).ToArray();
     public static string Word(Animal a) => new[] { "MEOW!", "YIP!", "SQUEAK!", "ROAR!", "WOOF!", "HEY!", "HELLO!" }[(int)a];
 
     public static readonly Style[] Builtins = {

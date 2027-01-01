@@ -378,7 +378,7 @@ enum SelfTest {
             if fun != .none { a.fun = fun; for i in 0..<90 { a.funTime = Float(i) / 60; a.step(1 / 60) } }
             return seen(a, c, heading)
         }
-        check("people have their own games, and pets don't get them", games == [.shuttlecock, .spear, .silk, .pig, .pee, .juice, .bored] && Animal.allCases.allSatisfy { $0 == .person || Set(Plaything.of($0)).isDisjoint(with: [.shuttlecock, .spear, .silk, .pig]) } && Plaything.yarn.fit(games) == .shuttlecock)
+        check("people have their own games, and pets don't get them", games == [.shuttlecock, .spear, .club, .pig, .soup, .opera, .pee, .juice, .bored] && Animal.allCases.allSatisfy { $0 == .person || Set(Plaything.of($0)).isDisjoint(with: [.shuttlecock, .spear, .pig]) } && Plaything.yarn.fit(games) == .shuttlecock)
         if ProcessInfo.processInfo.environment["PETCURSOR_DIR"] != nil {
             let l = Model(), had = l.selected; l.selected = "midnight"; l.pastime = .mouse; l.selected = "nezha"; let own = l.pastime == .shuttlecock; l.pastime = .bored; l.selected = "midnight"; let kept = l.pastime == .mouse
             let m = Model(); m.selected = "nezha"; check("and what you choose for them leaves the pets' toy alone", own && kept && m.pastime == .bored && m.toy == .mouse); m.toy = .yarn; m.game = .shuttlecock; m.selected = had
@@ -404,15 +404,105 @@ enum SelfTest {
             let hand = seen(a, nezha, h).paw - originU, dot = projectGround(cos(h) * 33, sin(h) * 33), off = hypot(hand.x - Float(dot.x), hand.y - Float(dot.y)); check("punches the pointer: \(act.rawValue) at \(h)", off < 13, "\(off)")
         } }
         // Nobody is asked to be funny while there is work to do.
-        let a = flyer(-2), all = Array(Fun.allCases.dropFirst()); var shown: [Fun] = [], calm: Float = 99, faults = 0
-        for i in 0..<60 * 75 { a.step(1 / 60); if a.fun != .none, shown.last != a.fun { shown.append(a.fun) }; if shown.isEmpty { calm = Float(i) / 60 } }
+        let a = flyer(-2), all = Fun.of(nezha); var shown: [Fun] = [], calm: Float = 99, faults = 0
+        for i in 0..<60 * 90 { a.step(1 / 60); if a.fun != .none, shown.last != a.fun { shown.append(a.fun) }; if shown.isEmpty { calm = Float(i) / 60 } }
         a.play(.run); for _ in 0..<300 { a.step(1 / 60); if a.fun != .none { faults += 1 } }
         check("makes one funny face after the other while nothing happens, and none on the go", Array(shown.prefix(all.count)) == all && calm > 2 && faults == 0, "\(shown)")
         let cat = Animator(); cat.heading = -2; for _ in 0..<1200 { cat.step(1 / 60) }; check("pets don't", cat.fun == .none)
         let single = Animator(); single.person = true; single.show(.heart); var others = false, repeats = 0, earlier = Fun.none
         for _ in 0..<1200 { single.step(1 / 60); if single.fun != .none && single.fun != .heart { others = true }; if single.fun != earlier && single.fun == .heart { repeats += 1 }; earlier = single.fun }
         single.play(.idle, restart: true); check("an idle action that somebody wants to see repeats, until something else is chosen", !others && repeats >= 4 && single.only == .none, "\(repeats)")
-        let show = Animator(); show.person = true; var asked: [Fun] = []; for _ in 1..<Fun.allCases.count { show.play(.idle, restart: true); show.step(1 / 60); asked.append(show.fun) }; check("asking for one shows the next one right away", asked == Array(Fun.allCases.dropFirst()), "\(asked)")
+        let show = Animator(); show.person = true; var asked: [Fun] = []; for _ in all { show.play(.idle, restart: true); show.step(1 / 60); asked.append(show.fun) }; check("asking for one shows the next one right away", asked == all, "\(asked)")
+        // A pet shows its own idle actions when somebody asks, one at a time.
+        for who in Style.builtins where !who.isHuman && !Fun.of(who).isEmpty {
+            let b = Animator(), does = Fun.of(who); b.heading = -2; var odd = ""
+            for f in does {
+                b.show(f); var wet: Float = 0, puffs: Float = 0, ear: Float = 0, lids: Float = 1, turns = 0, was = false
+                for i in 0..<60 * 13 {
+                    b.step(1 / 60); if i == 30 { wet = 0; puffs = 0; ear = 0; lids = 1 }       // the one before has faded by now
+                    wet = max(wet, b.pose.drool); puffs = max(puffs, b.pose.pant); ear = max(ear, b.pose.earBack); lids = min(lids, b.pose.eyeOpen)
+                    if b.fun == f && !was { turns += 1 }; was = b.fun == f
+                }
+                let right = [(wet > 0.9) == (f == .drool), (puffs > 0.9) == (f == .pant), (ear > 0.2) == (f == .ears), (lids < 0.3) == (f == .blink)]
+                if turns < 2 || right.contains(false) { odd += "\(f) \(turns) \(wet) \(puffs) \(ear) \(lids); " }
+            }
+            b.play(.idle, restart: true); var later: Float = 0; for _ in 0..<300 { b.step(1 / 60); later = max(later, b.pose.drool) }
+            check("\(who.id) shows each idle action on its own, and then goes on as always", odd.isEmpty && later > 0.9 && b.fun == .none && does.contains(.drool) == who.isPug, odd)
+        }
+        // A whole pot of soup: the pot is in his hands while he drinks, his stomach gets round, and later it is gone again.
+        let bronze = NSColorCache.rgba("94805A")
+        for pan: Float in [-2, -1.14] {
+            let who = flyer(pan); who.toys = .soup; who.play(.play); var before: Float = 0, round: Float = 0, after: Float = 9, loose: Float = 0, bare: Float = 99
+            for _ in 0..<597 {
+                who.step(1 / 60); let u: Float = who.t, q = who.pose, r = seen(who, nezha, pan); after = who.mood.belly
+                if u < 2 { before = max(before, after) }
+                if u > 5 && u < 8.5 { round = max(round, after) }
+                if u > 1.6 && u < 4.7 {
+                    let ball = r.prims.first { $0.info.x == Stuff.paint.rawValue && $0.b.w == -1 && abs($0.sh.y - bronze.x) + abs($0.sh.z - bronze.y) < 0.01 }!, mid: V3 = Person.spot(q, nezha, pan, mix(q.fl, q.fr, 0.5))
+                    loose = max(loose, hypot(ball.a.x - mid.x, ball.a.y - mid.y))
+                }
+                if u > 6.6 && u < 8.3 {
+                    let skin = r.prims.filter { $0.info.x == Stuff.skin.rawValue && $0.b.w == -1 }.max { $0.a.w < $1.a.w }!, vest = r.prims.first { $0.info.x == Stuff.vest.rawValue }!
+                    let wide: Float = simd_length(V3(vest.up.x, vest.up.y, vest.up.z)), tummy: Float = simd_length(V3(skin.up.x, skin.up.y, skin.up.z)); bare = min(bare, wide - tummy)
+                }
+            }
+            check("he holds the pot with both hands while he drinks, at \(pan)", loose < 6, "\(loose)"); check("his stomach gets round, and is flat again when the next pot comes", before < 0.05 && round > 0.95 && after < 0.06, "\(before) \(round) \(after)"); check("and his vest still goes around it", bare > 2, "\(bare)")
+        }
+        let eater = flying(); eater.toy = .soup; var leftover: Float = -1, meals = 0, ate = false
+        for _ in 0..<60 * 78 {
+            let t = eater.anim.t; eater.step(1 / 60, at(500, 500)); let now = eater.anim.act == .play
+            if ate && !now { meals += 1; leftover = max(leftover, Moves.meal - fmod(t, Moves.meal)) }; ate = now
+        }
+        check("nobody takes the soup away before he has finished", meals > 0 && leftover < 0.15, "\(meals) \(leftover)")
+        // The big club: it lands on the ground twice, rests on his shoulder behind his head, and never goes through the floor.
+        var blows = 0, deep: Float = 99, landed: Float = 0, behind: Float = 99, hitting = false
+        for i in 0..<588 {
+            let u: Float = Float(i) / 60, c = Moves.club(u), end: V3 = c.at + c.way * (Moves.tip - 11.5 - c.slide); deep = min(deep, end.z); if c.hit >= 0 && !hitting { blows += 1 }; hitting = c.hit >= 0
+            if c.hit > 0.05 && c.hit < 0.4 { landed = max(landed, end.z) }; if u < 2.4 { behind = min(behind, -end.x) }; if abs(simd_length(c.way) - 1) > 0.01 { blows = 99 }
+        }
+        check("the club lands on the ground twice, and rests behind his head", blows == 2 && deep > 10.5 && landed < 18 && behind > 5, "\(blows) \(deep) \(landed) \(behind)")
+        // Arms that fit him: he never has to reach far, and an arm that does is neither thin nor fat. The club goes around his head, not through his face.
+        func armReach(_ a: Animator) -> Float { let mid: V3 = a.pose.chest + V3(-0.3, 0, 3), out = V3(0, 8.2, 0); return max(simd_length(a.pose.fl - mid - out), simd_length(a.pose.fr - mid + out)) }
+        func arms(_ a: Animator) -> (thin: Float, fat: Float) {
+            let all = seen(a, nezha, -2).prims; var thin: Float = 9, fat: Float = 0
+            for i in 0..<all.count - 1 {
+                let q = all[i], n = all[i + 1], skin = Stuff.skin.rawValue; guard q.info.x == skin, n.info.x == skin, q.b.w > 0, n.a.w == q.b.w, q.a.w / q.b.w > 1.2, q.a.w / q.b.w < 1.23 else { continue }
+                let upper = V3(q.a.x - q.b.x, q.a.y - q.b.y, q.a.z - q.b.z), lower = V3(n.a.x - n.b.x, n.a.y - n.b.y, n.a.z - n.b.z); thin = min(thin, q.a.w / (simd_length(upper) + simd_length(lower))); fat = max(fat, q.a.w / 3.4)
+            }
+            return (thin, fat)
+        }
+        for (toy, fun, sec) in [(Plaything.soup, Fun.none, Float(9.9)), (.club, .none, 9.7), (.none, .shy, 3.8)] {
+            let a = flyer(-2); if fun == .none { a.toys = toy; a.play(.play) } else { a.show(fun) }
+            var far: Float = 0, thin: Float = 9, fat: Float = 0, face: Float = 99
+            for _ in 0..<Int(60 * sec) {
+                a.step(1 / 60); far = max(far, armReach(a)); let arm = arms(a); thin = min(thin, arm.thin); fat = max(fat, arm.fat); if toy != .club { continue }
+                let c = Moves.club(a.t)
+                for i in 0..<23 { let d: Float = 14 + 2 * Float(i), near: V3 = a.pose.fr + c.way * (d - c.slide) - a.pose.head, thick: Float = d < 46 ? 4 + 8 * clamp01((d - 26) / 20) : 12; if near.x > 8 { face = min(face, simd_length(near) - 20 - thick) } }
+            }
+            check("his arms fit his body: \(fun == .none ? "\(toy)" : "\(fun)")", far < 45 && thin > 0.085 && fat < 1.25, "\(far) \(thin) \(fat)"); if toy == .club { check("and the club never goes through his face", face > -2, "\(face)") }
+        }
+        // His kung fu: one whirl, without a jump, always on a foot, and back to where he stood. It is for when somebody is away, and no idle action.
+        for h: Float in [-2, -1.14] {
+            let op = flyer(h); op.toys = .opera; op.play(.play); var was: Float = 0, jump: Float = 0, sum: Float = 0, high: Float = 0, reach: Float = 0, low: Float = 99, top: Float = 0
+            for _ in 0..<558 {
+                op.step(1 / 60); let by = wrapAngle(op.spin - was); was = op.spin; jump = max(jump, abs(by)); sum += by
+                let q = op.pose; high = max(high, min(q.hl.z, q.hr.z)); low = min(low, q.hip.z); top = max(top, max(q.fl.z, q.fr.z))
+                reach = max(reach, max(max(simd_length(q.fl - q.chest), simd_length(q.fr - q.chest)), max(simd_length(q.hl - q.hip), simd_length(q.hr - q.hip))))
+            }
+            let once = abs(sum - 2 * .pi) < 0.05 && jump < 0.25 && abs(wrapAngle(op.spin)) < 0.02
+            check("kung fu: one whirl, always on a foot, high and low at \(h)", once && high < 6 && reach < 46 && low < 15.5 && top > 50, "\(sum) \(jump) \(high) \(reach) \(low) \(top)")
+        }
+        let actor = flying(); actor.toy = .opera; var cutShort: Float = -1, showsSeen = 0, on = false
+        for _ in 0..<60 * 78 {
+            let t = actor.anim.t; actor.step(1 / 60, at(500, 500)); let now = actor.anim.act == .play
+            if on && !now { showsSeen += 1; cutShort = max(cutShort, Moves.stage - fmod(t, Moves.stage)) }; on = now
+        }
+        check("he shows his kung fu while you are away, and always to the end", showsSeen > 0 && cutShort < 0.15 && !Fun.of(nezha).contains { "\($0)" == "opera" }, "\(showsSeen) \(cutShort)")
+        let halted = flyer(-2); halted.toys = .opera; halted.play(.play); for _ in 0..<264 { halted.step(1 / 60) }
+        var turnedTo = halted.spin, snapBack: Float = 0; let gone = abs(turnedTo); halted.play(.walk)
+        for _ in 0..<90 { halted.step(1 / 60); snapBack = max(snapBack, abs(wrapAngle(halted.spin - turnedTo))); turnedTo = halted.spin }
+        check("and turns back smoothly when he is stopped halfway", gone > 1.5 && snapBack < 0.6 && abs(halted.spin) < 0.01, "\(gone) \(snapBack)")
+        check("a picture has no idle actions", Style.builtins.filter { $0.animal == .picture }.allSatisfy { Fun.of($0).isEmpty })
         // His games
         let around = flyer(-2); around.toys = .shuttlecock; around.play(.play); var close: Float = 99
         for _ in 0..<1110 { around.step(1 / 60); let k = Moves.kick(around.t); for i in 0..<5 { let part: V3 = k.at + k.up * (4 * Float(i)); close = min(close, simd_length(part - around.pose.head)) } }
@@ -452,32 +542,98 @@ enum SelfTest {
         check("his normal face has round eyes and a crooked smile with teeth", [Act.idle, .walk, .sit].allSatisfy { let q = still($0, 0.6).mood; return q.wide > 8 && q.open > 0.1 && q.teeth == 1 && q.lidL > 0.9 && abs(q.smirk) > 0.7 })
         let glee = still(.purr, 0.6).mood
         check("he laughs with his eyes shut and a wide grin of pointed teeth", glee.lidL < 0.1 && glee.lidR < 0.1 && glee.teeth > 2.7 && glee.wide > 9 && glee.smile > 2.2, "\(glee.wide)")
+        let bashful = face(.shy, 1), hello = face(.wave, 1.2)
+        check("he says hello and smiles shyly with round teeth, and only the shy one stares", bashful.teeth > 3.9 && hello.teeth > 3.9 && hello.open < 0.45 && bashful.open > 0.5 && bashful.stare > 0.9 && hello.stare < 0.05 && bashful.blush > 1.4)
+        for h: Float in [-2, -1.14] {
+            let a = still(.idle, 0.1); a.heading = h; a.show(.shy); for _ in 0..<80 { a.step(1 / 60) }
+            let hand: V3 = Person.spot(a.pose, nezha, h, h < -1.6 ? a.pose.fr : a.pose.fl), c = seen(a, nezha, h).look.headC, x: Float = hand.x - c.x, y: Float = hand.y - c.y, z: Float = hand.z - c.z
+            check("he scratches his head where the hair is, at \(h)", y > 7 && y < 24 && abs(x) < 23 && z > 7, "\(x) \(y) \(z)")
+        }
         let funny = face(.laugh, 1), full = face(.puff, 2.3), cool = face(.cool, 2.5), cry = face(.cry, 2)
-        check("his funny laugh is the one from ear to ear, and he holds his breath with round eyes", funny.wide > 10 && funny.teeth > 2.5 && funny.lidL > 0.85 && full.puff > 0.8 && full.lidL > 0.85 && full.wide < 4)
+        check("his funny laugh is the one from ear to ear, and he holds his breath with a small mouth and worried brows", funny.wide > 10 && funny.teeth > 2.5 && funny.lidL > 0.85 && full.puff > 0.8 && full.lidL > 0.85 && full.wide < 3.3 && full.cross > 0.6 && full.frownL < -0.5 && full.browL > 1.2)
+        func faceSize(_ f: Fun) -> SIMD2<Float> {
+            let r = posed(.idle, 0.5, -1.57, .shuttlecock, .none, f), c = r.look.headC; var size = SIMD2<Float>(0, 0)
+            for q in r.prims where q.info.x == Stuff.face.rawValue && q.b.w == -1 { size.x = max(size.x, abs(q.a.x - c.x) + abs(q.up.x)); size.y = max(size.y, c.y - q.a.y + q.a.w) }
+            return size
+        }
+        let plainFace = faceSize(.none), fullFace = faceSize(.puff)
+        check("full cheeks hang lower, but are no wider than his face", fullFace.x < plainFace.x * 1.02 && fullFace.y > plainFace.y + 0.5, "\(plainFace) \(fullFace)")
         check("he cries with open eyes, and grins below the sunglasses", cry.tears > 0.8 && cry.lidL > 0.8 && cry.smile < -1.5 && cry.open > 0.6 && cool.teeth > 2.5 && cool.frownL > 0.7 && cool.lidL > 0.8)
         var turned = true, wet = 0
         for h in [Float(-2), -1.14, 0, 1, 3] {
-            let a = flyer(h); a.toys = .pee; a.play(.play); a.seek(2.5); if sin(h + a.spin) <= 0.5 { turned = false }
+            let a = flyer(h); a.toys = .pee; a.play(.play); a.seek(4); if sin(h + a.spin) <= 0.5 { turned = false }
             let dry = Person.build(a.pose, a.mood, style: nezha, heading: h + a.spin).prims.count
             if Person.build(a.pose, a.mood, style: nezha, heading: h + a.spin, prop: a.prop).prims.count > dry + 15 { wet += 1 }
-            a.seek(10.3); if abs(a.spin) >= 0.01 { turned = false }
+            a.seek(7.1); if abs(a.spin) >= 0.02 { turned = false }
         }
         check("for a pee break he turns his back on us, and comes back", turned); check("and it goes into the pot", wet == 5, "\(wet)")
+        // As in the film, one thing after the other: off he trots, his hand, the water. Nothing is shown that isn't there, and the pot stays where it is.
+        func since(_ what: (Moves.Break) -> Float) -> Float { for i in 0..<360 where what(Moves.pee(Float(i) * 0.02)) > 0.5 { return Float(i) * 0.02 }; return 99 }
+        let trotAt = since { $0.trot }, handAt = since { $0.spread }, wetAt = since { $0.flow }
+        check("he trots off at once, spreads out his hand, and then the water runs", trotAt < 0.6 && trotAt < handAt && handAt < 2 && handAt < wetAt && wetAt < 3, "\(trotAt) \(handAt) \(wetAt)")
+        func partsIn(_ r: RigFrame, _ hex: String) -> [V3] {
+            let dye = NSColorCache.rgba(hex)
+            return r.prims.filter { abs($0.sh.y - dye.x) + abs($0.sh.z - dye.y) + abs($0.sh.w - dye.z) < 1e-3 }.map { V3($0.a.x, $0.a.y, $0.a.z) }
+        }
+        func peeAt(_ sec: Float) -> (r: RigFrame, p: Pose) { let a = flyer(-2); a.toys = .pee; a.play(.play); a.seek(sec); return (Person.build(a.pose, a.mood, style: nezha, heading: -2 + a.spin, time: a.time, prop: a.prop), a.pose) }
+        func potIn(_ sec: Float) -> V3 { partsIn(peeAt(sec).r, "16804A").first ?? V3(99, 99, sec) }
+        let wide = peeAt(4), slid = max(simd_length(potIn(0.8) - potIn(4)), simd_length(potIn(5.7) - potIn(4)))
+        check("the pot is on the left, and stays where it is when he turns around", slid < 0.1 && potIn(4).x < wide.r.look.headC.x - 15, "\(slid)")
+        let facing: Float = -2 + wrapAngle(Moves.potAt + 2), arm: V3 = wide.p.fl - wide.p.chest, across: Float = arm.x * cos(facing) - arm.y * sin(facing)
+        check("his left hand is spread out to the left, and not raised", across < -18 && arm.z < -5, "\(across) \(arm.z)")
+        // His treat falls in front of his face, never into his cheek
+        var inside: Float = 99, fruits = 0
+        for h in [Float(-2.6), -2, -1.57, -1.14, -0.6] { for i in 1..<40 {
+            let a = flyer(h); a.play(.treat); a.seek(Float(i) * 0.1); let r = Person.build(a.pose, a.mood, style: nezha, heading: h, time: a.time, prop: a.prop)
+            for q in partsIn(r, "D81E2C") { inside = min(inside, (q.z - r.look.headC.z) / r.look.headC.w); fruits += 1 }
+        } }
+        check("his treat falls in front of his cheeks, not into them", inside > 29 && fruits > 200, "\(inside) \(fruits)")
         let shy = flyer(-2); shy.toys = .pee; shy.play(.play); var jump2: Float = 0, was2: Float = 0
         for i in 0..<400 { if i == 180 { shy.play(.idle) }; shy.step(1 / 60); jump2 = max(jump2, abs(shy.spin - was2)); was2 = shy.spin }
         check("and turns smoothly, also when somebody comes back too early", jump2 < 0.5 && abs(shy.spin) < 0.01, "\(jump2)")
         check("without them he is on the ground", [Act.idle, .sit, .loading, .sleep].allSatisfy { still($0, 2).pose.lift < 1.5 })
         let busy = still(.loading, 1); check("sparks go round while the computer is busy", Person.build(busy.pose, busy.mood, style: nezha, heading: -2, spinner: 0.3).prims.count == Person.build(busy.pose, busy.mood, style: nezha, heading: -2).prims.count + 8)
         check("and they are always behind him", [Act.walk, .run, .drag].allSatisfy { x in [Float(-2), -0.4, 1.57].allSatisfy { isBehind(x, $0) } })
-        var grip: Float = 0, held: Float = 0, seat: Float = 0
+        var grip: Float = 0, seat: Float = 0
         for i in 0..<200 {
             let t = Float(i) * 0.05, k = Moves.spear(t), a = still(.play, t, .spear)
             for h in [a.pose.fl, a.pose.fr] { let near = [Float(1), -1].map { simd_length(simd_cross(V3(h.x, h.y * $0, h.z) - k.at, k.way)) }; grip = max(grip, near.min()!) }
-            if t < 5.8 { let b = still(.play, t, .silk).pose, end = Moves.silk(t, 0), near = [b.fl, b.fr].map { simd_length(V3($0.x - end.x, abs($0.y) - abs(end.y), $0.z - end.z)) }; held = max(held, near.min()!) }
             let c = still(.play, t, .pig); seat = max(seat, c.mood.wheel != 0 ? 99 : abs(c.pose.hip.z - 42))
         }
-        check("he holds the spear with both hands, and the silk with one", grip < 1 && held < 1, "\(grip) \(held)"); check("and the pig carries him without his wheels", seat < 1, "\(seat)")
+        check("he holds the spear with both hands", grip < 1, "\(grip)"); check("and the pig carries him without his wheels", seat < 1, "\(seat)")
         check("and a bell and a bow are for pets only", [Accessory.collar, .bow].allSatisfy { x in !Accessory.of(.person).contains(x) && Accessory.of(.cat).contains(x) && (0..<200).allSatisfy { _ in Style.random(.person).accessory != x } })
+        // The Huntian Ling: a wide arch on both sides, never in front of his face, and no second red scarf while he flies
+        func cloth(_ q: Prim) -> Bool { q.info.x == Stuff.red.rawValue && q.info.y == 12 }
+        func scarf(_ q: Prim) -> Bool { q.info.x == Stuff.red.rawValue && q.b.w == -2 && q.a.w > 1.9 }
+        do {
+            let surprises: [Accessory] = (0..<300).map { _ in Style.random(.cat).accessory }, bare = posed(.idle, 1, -2, .shuttlecock)
+            check("the Huntian Ling is for people only", Accessory.of(.person).contains(.silk) && !Accessory.of(.cat).contains(.silk) && !surprises.contains(.silk) && !bare.prims.contains(where: cloth))
+            var leftArch: Float = 0, rightArch: Float = 0, covered: Float = 99
+            for h in [Float(-2.3), -2, -1.57, -1.14, -0.85] { for act in [Act.idle, .walk, .run, .sit] { for n in 0..<7 {
+                let r = posed(act, 0.2 + 0.4 * Float(n), h, .shuttlecock, .silk), c = r.look.headC, fx: Float = r.look.headF.x * 8, fy: Float = r.look.headF.y * 8
+                for q in r.prims where cloth(q) {
+                    if act == .idle { leftArch = max(leftArch, c.x - q.a.x); rightArch = max(rightArch, q.a.x - c.x) }
+                    if q.a.z > c.z { let dx: Float = q.a.x - c.x - fx, dy: Float = (q.a.y - c.y + 8 - fy) * 1.1; covered = min(covered, hypot(dx, dy) - q.a.w) }
+                }
+            } } }
+            check("it floats in a wide arch on both sides", leftArch > 32 && rightArch > 32, "\(leftArch) \(rightArch)"); check("and never in front of his face", covered > 12, "\(covered)")
+            let band: Float = posed(.idle, 1, -2, .shuttlecock, .silk).prims.filter(cloth).map { $0.a.w }.max() ?? 0; check("it is a thin ribbon", band > 1.4 && band < 1.8, "\(band)")
+            var bends = 99, flips = 99
+            for n in 0..<8 {
+                let l = posed(.idle, 0.3 + 0.5 * Float(n), -1.57, .shuttlecock, .silk).prims.filter(cloth), half = l.count / 2
+                for part in 0..<2 {
+                    var bend = 0, flip = 0, last: Float = 0
+                    for i in (part * half + 1)..<((part + 1) * half) {
+                        let q = l[i - 1], n = l[i], ax: Float = q.b.x - q.a.x, ay: Float = q.b.y - q.a.y, bx: Float = n.b.x - n.a.x, by: Float = n.b.y - n.a.y, turn: Float = ax * by - ay * bx
+                        if abs(turn) > 0.05 { if turn * last < 0 { bend += 1 }; last = turn }
+                        if (n.up.x > 0.66) != (q.up.x > 0.66) { flip += 1 }
+                    }
+                    bends = min(bends, bend); flips = min(flips, flip)
+                }
+            }
+            check("and it snakes and turns over", bends >= 3 && flips >= 4, "\(bends) \(flips)")
+            check("and then he flies without the other scarf", posed(.run, 1, -2, .shuttlecock).prims.contains(where: scarf) && !posed(.run, 1, -2, .shuttlecock, .silk).prims.contains(where: scarf))
+        }
         check("the Qiankun Ring is for people only", Accessory.of(.person).contains(.ring) && !Accessory.of(.cat).contains(.ring) && (0..<300).allSatisfy { _ in Style.random(.cat).accessory != .ring } && posed(.idle, 0.1, -1.57, .shuttlecock, .ring).prims.count > posed(.idle, 0.1, -1.57).prims.count)
         // Everything he can be and wear, from all sides
         var crowd = 0, left: Float = 999, right: Float = 0, top: Float = 0, low: Float = 999, widest = "", seen = 0, missed = 0
@@ -500,6 +656,7 @@ enum SelfTest {
             for act in Act.allCases where act != .play { for sec in [Float(0.15), 1.4] where act != .treat || sec > 1 { measure(posed(act, sec, h, .shuttlecock, w), "\(act) \(w)") } }
             for toy in games { for sec in [Float(0.7), 1.5, 3.6, 5.35, 6.6, 8.6] { measure(posed(.play, sec, h, toy, w), "\(toy) \(w)") } }
         } }
+        for toy in [Plaything.club, .soup] { for h in [Float(-2.6), -2, -1.14, -0.5] { for i in 0..<66 { let sec: Float = 0.1 + 0.15 * Float(i); measure(posed(.play, sec, h, toy), "\(toy) \(sec)") } } }      // the longest swings
         for fun in Fun.allCases { for w in [Accessory.none, .santa, .glasses] { measure(posed(.idle, 0.1, -2, .shuttlecock, w, fun), "\(fun) \(w)") } }
         check("a person never has too many parts", crowd > 60 && crowd <= Renderer.most, "\(crowd)"); check("the shader knows how far each of them reaches", seen > 100000 && missed == 0, "\(missed) of \(seen)"); check("and is never cut off at the edge", left > 0 && right < canvasW && low > 0 && top < canvasH, "\(left) to \(right), \(low) to \(top) (\(widest))")
         check("his things have no wheels and no shadow", (games.filter { $0 != .bored } + [.none]).allSatisfy { let r = Person.alone($0, nezha); return r.person && r.look.ring.w == 0 && r.look.wheel.w == 0 && r.look.extra.w == 0 && r.prims.count > 2 && r.prims.count < 60 })

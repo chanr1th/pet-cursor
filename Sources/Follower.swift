@@ -130,7 +130,8 @@ final class Follower {
         else if idle > (toy == .none ? 40 : 80), allowSleep { anim.play(.sleep) }
         else if toy != .none, calm > playFrom {
             anim.toys = toy
-            if calm < playFrom + playFor { anim.play(.play) } else { playFrom = calm + .random(in: 8...14); playFor = .random(in: 14...20); anim.play(.sit) }
+            let whole: Float = anim.toy == .opera ? Moves.stage : anim.toy == .soup ? Moves.meal : 0, show = act == .play && whole > 0 && fmod(anim.t, whole) < whole - 0.1       // nobody leaves the stage in the middle of a show, or the table with a full stomach
+            if calm < playFrom + playFor || show { anim.play(.play) } else { playFrom = calm + .random(in: 8...14); playFor = .random(in: 14...20); anim.play(.sit) }
         }
         else if idle > 6 { if idle > nextStretch { nextStretch = idle + .random(in: 14...24); anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }

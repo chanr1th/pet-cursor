@@ -30,8 +30,8 @@ sealed unsafe class Renderer
     static Renderer shared; static readonly object gate = new object();
     public static Renderer Shared { get { lock (gate) return shared ?? (shared = new Renderer()); } }
     public bool Software { get; private set; }
-    /// As many shapes as a person can have, together with a flying pig. Animals have at most 100.
-    public const int Most = 140;
+    /// As many shapes as a person can have, together with a flying pig and a long silk. Animals have at most 100.
+    public const int Most = 230;
 
     IntPtr dev, ctx, vs, ps, pug, person, cbU, cbP, cbL, cbR;
     sealed class Target { public int w, h; public IntPtr tex, rtv, staging; public long used; }

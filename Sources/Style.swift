@@ -26,11 +26,11 @@ enum Pattern: Int, Codable, CaseIterable, Identifiable {
 
 /// `ring`, the Qiankun Ring, is only for people. A collar with a bell, a bow and a cape are only for pets.
 enum Accessory: String, Codable, CaseIterable, Identifiable {
-    case none, collar, bow, santa, cape, glasses, sunglasses, birthday, ring
+    case none, collar, bow, santa, cape, glasses, sunglasses, birthday, ring, silk
     var id: String { rawValue }
     var label: String { L("wear.\(rawValue)") }
     /// What this kind of character can wear.
-    static func of(_ a: Animal) -> [Accessory] { allCases.filter { a == .person ? ![.collar, .bow, .cape].contains($0) : $0 != .ring } }
+    static func of(_ a: Animal) -> [Accessory] { allCases.filter { a == .person ? ![.collar, .bow, .cape].contains($0) : $0 != .ring && $0 != .silk } }
 }
 
 /// Everything that makes one character look different from another. Colours are "RRGGBB".

@@ -16,7 +16,7 @@ struct Pill: ButtonStyle {
 final class Stage: ObservableObject {
     let anim = Animator()
     @Published var act = Act.idle
-    @Published var only = Fun.none          // one of the idle actions of a person
+    @Published var only = Fun.none          // one of its idle actions
     @Published var bones = false
     var cue: Act?, again = false          // again: the move repeats, and is quiet from now on
     var toys = Plaything.yarn
@@ -43,7 +43,8 @@ struct StageView: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
         @objc func tick(_ l: CADisplayLink) {
             let dt = last == 0 ? 1 / 60.0 : min(0.05, l.timestamp - last), human = model.current.isHuman; last = l.timestamp
-            if stage.anim.person != human { stage.anim.person = human; stage.anim.heading = human ? -2 : -2.3; if stage.only != .none { let s = stage!; DispatchQueue.main.async { s.play(.idle) } } }      // somebody else, who looks best from another side
+            if stage.anim.person != human { stage.anim.person = human; stage.anim.heading = human ? -2 : -2.3 }      // somebody else, who looks best from another side
+            if stage.only != .none, !Fun.of(model.current).contains(stage.only) { let s = stage!; DispatchQueue.main.async { s.play(.idle) } }      // and who does not do that
             stage.anim.gait = stage.gait
             if stage.anim.finished { stage.anim.play(stage.act, restart: true); stage.again = true }
             let ate = stage.anim.t
@@ -122,25 +123,21 @@ struct Studio: View {
                         ZStack {
                             Ellipse().fill(Color.black.opacity(0.055)).frame(width: human ? 180 : 300, height: human ? 75 : 126).offset(y: human ? 123.5 : 74)
                             StageView(stage: stage, model: model).frame(width: 436, height: 400).offset(y: human ? 29 : -20)
-                        }.frame(maxWidth: .infinity).frame(height: human ? 312 : 326, alignment: .bottom).clipped()
+                        }.frame(maxWidth: .infinity).frame(height: 326, alignment: .bottom).clipped()
                         HStack(spacing: 6) {
                             Text(L("stage.turn")).font(.app(size: 11)).foregroundStyle(model.look.soft)
                             Button(L("stage.bones")) { stage.bones.toggle() }.buttonStyle(Pill(look: model.look, on: stage.bones)).disabled(model.current.animal == .picture)
                         }
                     }
                     Flow { ForEach(Act.allCases) { a in Button(model.current.text("move.\(a.rawValue)")) { play(a); if a != .treat { model.sound(a) } }.buttonStyle(Pill(look: model.look, on: stage.act == a && stage.only == .none)) } }
-                    if human {      // what a person does while nothing happens, each one on its own. The numbers are those of the picture in the docs
-                        Text(L("fun.title")).font(.app(size: 12, weight: .semibold)).foregroundStyle(model.look.soft)
-                        Flow { ForEach(Fun.allCases.filter { $0 != .none }, id: \.rawValue) { f in Button("\(f.rawValue). " + L("fun.\(f)")) { stage.show(f) }.buttonStyle(Pill(look: model.look, on: stage.only == f)) } }
-                    }
                 }.frame(maxWidth: .infinity)
 
-                Settings(model: model, tab: $tab).frame(width: 330)
+                Settings(model: model, stage: stage, tab: $tab).frame(width: 330)
             }.padding(.horizontal, 20)
 
             gallery.padding(.top, 12)
         }
-        .frame(minWidth: 940, minHeight: human ? 760 : 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
+        .frame(minWidth: 940, minHeight: 690).background(model.look.page).preferredColorScheme(.light).tint(model.look.accent)
         .onChange(of: model.toy) { _, n in if n != .none { play(.play) } }      // show it at once
         .onChange(of: model.game) { _, n in if n != .none { play(.play) } }
         .onChange(of: Plaything.of(model.current)) { _, _ in if stage.act == .play { play(.play) } }      // another pet, another toy
@@ -240,6 +237,7 @@ struct Studio: View {
 /// The settings, a few at a time. The tabs are drawn from the character itself.
 struct Settings: View {
     @ObservedObject var model: Model
+    let stage: Stage
     @Binding var tab: Int
     static let tabs: [(key: String, part: Bit)] = [("edit.coat", .coat), ("edit.face", .pupilSize), ("edit.shape", .ears), ("edit.extras", .extras), ("edit.sticker", .edge), ("tab.cursor", .size)]
     var body: some View {
@@ -253,7 +251,7 @@ struct Settings: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(s.text(Self.tabs[open].key)).font(.app(size: 15, weight: .bold)).padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 2).accessibilityAddTraits(.isHeader)
-                ScrollView { Group { if open == 5 { CursorSettings(model: model) } else { StyleEditor(model: model, tab: open) } }.padding(14) }.id(open)
+                ScrollView { Group { if open == 5 { CursorSettings(model: model, stage: stage) } else { StyleEditor(model: model, tab: open) } }.padding(14) }.id(open)
             }.background(RoundedRectangle(cornerRadius: 16).fill(look.card))
         }
     }
@@ -309,7 +307,7 @@ struct StyleEditor: View {
                 if s.animal != .bunny && s.animal != .bear && !s.isHuman { slider(L("edit.fluff"), .fluff, \.fluff, 0.8...3) }
             case 3:
                 tiles(L("edit.wearing"), Accessory.of(s.animal), s.accessory, { s.text("wear.\($0.rawValue)") }, { $0.accessory = $1 }) { $0.accessory = $1 }
-                if (s.accessory != .none && s.accessory != .ring) || s.pattern.rawValue >= 6 { color(L("edit.itsColour"), \.accessoryColor) }
+                if (s.accessory != .none && s.accessory != .ring && s.accessory != .silk) || s.pattern.rawValue >= 6 { color(L("edit.itsColour"), \.accessoryColor) }
                 Tiles(label: L("edit.power"), look: model.look, tint: .hex(s.accent), items: Power.allCases.map { p in .init(id: "\(p)", label: p.label, symbol: Self.powers[p], on: p == s.power, pick: { model.edit { $0.power = p } }) })
                 if s.power != .none { color(L("edit.powerColour"), \.accent) }
             default:
@@ -327,6 +325,7 @@ struct StyleEditor: View {
 
 struct CursorSettings: View {
     @ObservedObject var model: Model
+    @ObservedObject var stage: Stage
     private func slider(_ t: String, _ p: Bit, _ b: Binding<Double>, _ r: ClosedRange<Double>, _ done: (() -> Void)? = nil) -> some View { PlaySlider(label: L(t), part: p, look: model.look, style: model.current, range: r, value: b, done: done) }
     private func toggle(_ t: String, _ b: Binding<Bool>) -> some View { Toggle(isOn: b) { Text(L(t)) }.toggleStyle(PlayToggle(look: model.look, style: model.current)) }
     /// One switch for every kind of sound. Switching one on lets you hear it.
@@ -338,6 +337,10 @@ struct CursorSettings: View {
         let s = model.current, now = model.pastime, all = [Plaything.none, .any] + Plaything.of(s)
         return all.map { k in Tiles.Item(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46, s), on: k == now, pick: { model.pastime = k }) }
     }
+    /// What it does by itself while nothing happens. A click shows one of them in the preview. The numbers of a person are those of the picture in the docs.
+    private var idles: [Tiles.Item] {
+        Fun.of(model.current).enumerated().map { i, f in Tiles.Item(id: "\(f)", label: "\(i + 1). " + L("fun.\(f)"), on: stage.only == f, pick: { stage.show(f) }) }
+    }
     /// What the dot looks like.
     private var dots: [Tiles.Item] {
         [(false, "dot.dark"), (true, "dot.laser")].map { l, k in Tiles.Item(id: k, label: model.current.text(k), picture: SystemPointer.picture(l, 46, spear: model.spear), on: model.laser == l, pick: { model.laser = l }) }
@@ -348,6 +351,7 @@ struct CursorSettings: View {
             Divider()
             Tiles(label: model.current.text("toy.title"), look: model.look, tint: model.look.accent, items: toys, across: 3)
             Text(L("toy.note")).font(.app(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+            if !idles.isEmpty { Tiles(label: L("fun.title"), look: model.look, tint: model.look.accent, items: idles, across: 3) }
             Divider()
             toggle("cursor.hideArrow", $model.hidePointer)
             toggle("cursor.dot", $model.showDot).disabled(!model.hidePointer)

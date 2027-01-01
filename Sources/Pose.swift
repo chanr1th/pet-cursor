@@ -114,10 +114,11 @@ final class Animator {
     var person = false {
         didSet { if person != oldValue { pose = person ? Moves.stand : Pose(); motion = Pose.still; mood = Mood(); feel = Mood.still; fun = .none } }
     }
-    var fun = Fun.none, funTime: Float = 0      // what a person does to pass the time
-    private(set) var only = Fun.none            // the one that he does again and again, because somebody wants to see it
+    var fun = Fun.none, funTime: Float = 0      // what it does to pass the time. Only people take turns with it, and pets when somebody asks
+    private(set) var only = Fun.none            // the one that it does again and again, because somebody wants to see it
+    private var posing: Bool { !person && only != .none }      // a pet shows one idle action, and leaves out the others
     private var lastFun = Fun.none, nextFun: Float = 3
-    var blink: Bool { time > blinkAt }
+    var blink: Bool { posing ? fun == .blink : time > blinkAt }
     var prop: Prop { Prop(what: toy, t: toyTime, show: toyShow, fed: fed) }
 
     var finished: Bool { act.duration.map { t >= $0 } ?? false }
@@ -134,14 +135,14 @@ final class Animator {
         case (_, .stretch), (_, .wake): motion.squash += 1
         default: break
         }
-        act = a; t = 0; only = .none
+        act = a; t = 0; only = .none; if !person { fun = .none }
         if a == .play { toy = toys.pick(suits); fed = false } else if a == .treat { fed = true; toyShow = 0 }
         if a == .roll { rollAngle = 0 }
         if person && a == .idle && restart { fun = .none; nextFun = 0 }       // asked for in the settings: the next one, right away
     }
-    /// Does one of his idle actions again and again, until he is asked for something else.
-    func show(_ f: Fun) { play(.idle, restart: true); only = f }
-    func snap() { pose = target(); mood = wish; motion = Pose.still; feel = Mood.still; fun = .none; flapL = V3(); flapR = V3(); back = behind; spun = spin }
+    /// Does one of its idle actions again and again, until it is asked for something else.
+    func show(_ f: Fun) { play(.idle, restart: true); only = f; nextFun = 0 }
+    func snap() { pose = target(); mood = wish; motion = Pose.still; feel = Mood.still; fun = .none; flapL = V3(); flapR = V3(); back = stage ? wrapAngle(Moves.whirl(t)) : behind; spun = spin }
     func seek(_ x: Float) { t = x; toyTime = x; toyShow = busy ? 1 : 0; time = x; rest = resting ? x : 0; phase = x * gait; rollAngle = x * rollSpeed; wind = act == .run ? 1 : act == .walk ? 0.45 : 0; snap() }
 
     func step(_ dt: Float) {
@@ -153,14 +154,15 @@ final class Animator {
         if let d, t > d { t = d }
         if busy { toyTime = t }
         rest = resting ? rest + dt : 0
-        if person { amuse(dt) }
-        back += (behind - back) * (1 - exp(-10 * dt))
+        if person || posing { amuse(dt) }
+        let whirl: Float = stage ? Moves.whirl(t) : 0
+        if whirl > 0 && whirl < 2 * .pi { back = wrapAngle(whirl) } else { back += (behind - back) * (1 - exp(-10 * dt)) }       // when something stops him halfway, he turns back
         toyShow += ((busy ? 1 : 0) - toyShow) * (1 - exp(-(busy ? 9 : 16) * dt))
         phase = frac(phase + gait * dt)
         if act == .roll { rollAngle += rollSpeed * dt }
         if time > blinkAt + 0.16 { blinkAt = time + .random(in: 1.8...4.5) }
         if time > twitchAt + 0.25 { twitchAt = time + .random(in: 2.5...6) }
-        let rate: Float
+        var rate: Float
         switch act {
         case .leftPaw, .rightPaw, .bothPaws: rate = 46
         case .walk, .run, .drag, .roll: rate = 34
@@ -168,6 +170,7 @@ final class Animator {
         case .play, .treat: rate = 24
         default: rate = 19
         }
+        if stage { rate = 19 }       // snappy, but not hasty
         // Whole-body rotations wrap, so unwind them before blending back.
         if act != .roll, abs(pose.rollY) > .pi { pose.rollY = wrapAngle(pose.rollY); motion.rollY = 0 }
         let goal = target()
@@ -189,7 +192,7 @@ final class Animator {
             fun = .none; nextFun = rest + (only != .none ? 0.9 : .random(in: 3...6))
         }
         guard rest >= nextFun else { return }
-        lastFun = only != .none ? only : Fun(rawValue: lastFun.rawValue % (Fun.allCases.count - 1) + 1)!; fun = lastFun; funTime = 0; nextFun = .greatestFiniteMagnitude
+        lastFun = only != .none ? only : Fun(rawValue: lastFun.rawValue % Fun.shy.rawValue + 1)!; fun = lastFun; funTime = 0; nextFun = .greatestFiniteMagnitude
     }
 
     /// Jowls are heavy and loose. They stay behind when the head moves, swing past it when it stops, and wobble until they hang still.
@@ -232,10 +235,12 @@ final class Animator {
         default: return back
         }
     }
+    /// His kung fu show, while somebody is away.
+    private var stage: Bool { person && act == .play && toy == .opera }
     /// How far he turns away for something that is nobody's business: until we see him from behind and a little from the side, with his left arm free.
     private var behind: Float {
         guard person, act == .play, toy == .pee else { return 0 }
-        return wrapAngle(0.62 - heading) * Moves.pee(t).away
+        return wrapAngle(Moves.potAt - heading) * Moves.pee(t).away
     }
 
     private var viewSide: Float { cos(heading) <= 0 ? 1 : -1 }
@@ -335,8 +340,8 @@ final class Animator {
             p.headYaw += bend * 0.35; p.headRoll -= bend * 0.16; p.head.y += bend * 3; p.hip.y -= bend * 2
         }
         if [.idle, .sit, .walk, .loading, .play].contains(act) {
-            if time > blinkAt { p.eyeOpen = 0 }
-            if time > twitchAt { p.earBack += 0.3 }
+            if blink { p.eyeOpen = 0 }
+            if posing ? fun == .ears : time > twitchAt { p.earBack += 0.3 }
         }
         if resting { linger(&p) } else if act == .walk || act == .run { p.pant = during(time.truncatingRemainder(dividingBy: 9), 7, 8.1) }
         return p
@@ -345,7 +350,7 @@ final class Animator {
     private func during(_ x: Float, _ from: Float, _ to: Float) -> Float { smooth((x - from) / 0.15) * (1 - smooth((x - to) / 0.15)) }
     /// What a pug does when nothing happens: a sticky thread of drool sinks towards the ground, the mouth pulls it back in with three tugs, and later it pants for a while.
     private func linger(_ p: inout Pose) {
-        let r: Float = rest.truncatingRemainder(dividingBy: 12.5), sink: Float = clamp01((r - 1.4) / 2.9)
+        let r: Float = !posing ? rest.truncatingRemainder(dividingBy: 12.5) : fun == .drool ? 0.9 + funTime : fun == .pant ? 5.9 + funTime : 0, sink: Float = clamp01((r - 1.4) / 2.9)
         var left: Float = 1
         for n in 0..<3 {
             let q: Float = (r - 4.6) / 0.38 - Float(n)

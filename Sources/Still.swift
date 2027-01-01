@@ -35,9 +35,14 @@ enum Still {
     private static var things: [String: CGImage] = [:]
     /// One of the things people play with or eat, for the settings and the menu.
     static func thing(_ what: Plaything, _ s: Style, px: CGFloat) -> CGImage? {
-        let key = "\(what) \(Int(px)) \(what == .bored ? Thumbs.key(s) : "")"
+        let key = "\(what) \(Int(px)) \(what == .bored || what == .opera ? Thumbs.key(s) : "")"
         if let i = things[key] { return i }
-        let r = CGRect(x: 0, y: 0, width: 38, height: 38), i = what == .bored ? face(s, px: px, side: 84, toy: what) : Renderer.shared.image(Person.alone(what, s), crop: r, scale: px / 38)
+        let r = CGRect(x: 0, y: 0, width: 38, height: 38), i: CGImage?
+        switch what {
+        case .bored: i = face(s, px: px, side: 84, toy: what)
+        case .opera: i = image(s, act: .play, t: 8.6, heading: -1.72, scale: px / 104, crop: CGRect(x: 68, y: 46, width: 104, height: 104), shadow: 0, toy: what) { $0.eyeOpen = 1 }       // no thing at all, but himself in the last pose
+        default: i = Renderer.shared.image(Person.alone(what, s), crop: r, scale: px / 38)
+        }
         if things.count > 40 { things.removeAll() }; things[key] = i; return i
     }
 
